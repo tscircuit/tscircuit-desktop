@@ -25,6 +25,10 @@ describe("routeViewerRequest", () => {
       kind: "viewer",
       appUrl: "tscircuit-desktop://app/tscircuit-viewer/frame.html",
     });
+    expect(route("tscircuit-desktop://VIEWER/frame.html", "get")).toEqual({
+      kind: "viewer",
+      appUrl: "tscircuit-desktop://app/tscircuit-viewer/frame.html",
+    });
     expect(route("tscircuit-desktop-dev://viewer/runframe.min.js?v=1", "HEAD")).toEqual({
       kind: "viewer",
       appUrl: "tscircuit-desktop-dev://app/tscircuit-viewer/runframe.min.js",
@@ -35,6 +39,10 @@ describe("routeViewerRequest", () => {
     for (const url of [
       "tscircuit-desktop://viewer/",
       "tscircuit-desktop://viewer/index.html",
+      "tscircuit-desktop://VIEWER/index.html",
+      "tscircuit-desktop://viewer:80/index.html",
+      "tscircuit-desktop://viewer:80/frame.html",
+      "tscircuit-desktop://user@viewer/frame.html",
       "tscircuit-desktop://viewer/frame.html/x",
       "tscircuit-desktop://viewer/../index.html",
       "tscircuit-desktop://viewer/%2e%2e/index.html",
