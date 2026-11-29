@@ -1,10 +1,19 @@
-Bundles the KiCad converter with the web app so the preview can run offline.
+Bundles the native KiCad and Altium converters with the web app for local preview.
 
 diff --git a/apps/web/package.json b/apps/web/package.json
-index fd3aca76ad247c3101889df922e29f104f8de909..c37c9f50f3142e0752cfa43b2e22b77fc55d625f 100644
+index fd3aca76ad247c3101889df922e29f104f8de909..dc602d781e3137de28fea54661b112b736a29bd2 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
-@@ -72,6 +72,7 @@
+@@ -57,6 +57,8 @@
+     "@tiptap/pm": "^3.31.3",
+     "@tiptap/react": "^3.31.3",
+     "@tiptap/starter-kit": "^3.31.3",
++    "altium-to-circuit-json": "0.0.116",
++    "altiumts": "0.0.95",
+     "canvas-confetti": "1.9.4",
+     "class-variance-authority": "^0.7.1",
+     "culori": "^4.0.2",
+@@ -72,6 +74,7 @@
      "jsonc-parser": "3.3.1",
      "jszip": "3.10.1",
      "katex": "^0.18.2",

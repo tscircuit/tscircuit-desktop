@@ -1,13 +1,17 @@
-Opens a native KiCad file from the File menu.
+Adds Open KiCad File and Open Altium File to the File menu.
 
 diff --git a/apps/desktop/src/window/DesktopApplicationMenu.ts b/apps/desktop/src/window/DesktopApplicationMenu.ts
-index fa96d85320ae73bb85d7b46238dd3f1202b053f1..d5cd234bd49e4234f9be71360e6a2f44a1af420b 100644
+index fa96d85320ae73bb85d7b46238dd3f1202b053f1..545f53e554fda8090be34f5b616e69558ebe9bd9 100644
 --- a/apps/desktop/src/window/DesktopApplicationMenu.ts
 +++ b/apps/desktop/src/window/DesktopApplicationMenu.ts
-@@ -190,6 +190,10 @@ export const make = Effect.gen(function* () {
+@@ -190,6 +190,14 @@ export const make = Effect.gen(function* () {
        {
          label: "File",
          submenu: [
++          {
++            label: "Open Altium File…",
++            click: () => runMenuEffect("open-altium-file", dispatchMenuAction("open-altium-file")),
++          },
 +          {
 +            label: "Open KiCad File…",
 +            click: () => runMenuEffect("open-kicad-file", dispatchMenuAction("open-kicad-file")),

@@ -1,13 +1,14 @@
-Exposes the KiCad picker to the renderer through the desktop bridge.
+Exposes the native design file pickers to the renderer through the desktop bridge.
 
 diff --git a/apps/desktop/src/preload.ts b/apps/desktop/src/preload.ts
-index a538b821ff77c2502c22439b40bfa7b67d94743b..6c987013496f9f0db1dec6ba9f036042c9cbcc31 100644
+index a538b821ff77c2502c22439b40bfa7b67d94743b..8f4c76be6346b78128ab47610d466d412e96fab1 100644
 --- a/apps/desktop/src/preload.ts
 +++ b/apps/desktop/src/preload.ts
-@@ -237,6 +237,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
+@@ -237,6 +237,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
      ipcRenderer.invoke(IpcChannels.SET_WSL_BACKEND_ENABLED_CHANNEL, enabled),
    setWslDistro: (distro) => ipcRenderer.invoke(IpcChannels.SET_WSL_DISTRO_CHANNEL, distro),
    setWslOnly: (enabled) => ipcRenderer.invoke(IpcChannels.SET_WSL_ONLY_CHANNEL, enabled),
++  pickAltiumFile: () => ipcRenderer.invoke(IpcChannels.PICK_ALTIUM_FILE_CHANNEL, undefined),
 +  pickKiCadFile: () => ipcRenderer.invoke(IpcChannels.PICK_KICAD_FILE_CHANNEL, undefined),
    pickFolder: (options) => ipcRenderer.invoke(IpcChannels.PICK_FOLDER_CHANNEL, options),
    pickProjectFavicon: (initialPath) =>

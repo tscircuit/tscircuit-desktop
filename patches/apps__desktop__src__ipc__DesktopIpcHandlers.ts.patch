@@ -1,19 +1,20 @@
-Registers the native KiCad file picker with the desktop IPC handlers.
+Registers native KiCad and Altium file pickers with the desktop IPC handlers.
 
 diff --git a/apps/desktop/src/ipc/DesktopIpcHandlers.ts b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
-index 9f2f68be615204bf2ffda87771833b445a6798d8..32829a2de6591c9238e498f0c601ff31c6876cc7 100644
+index 9f2f68be615204bf2ffda87771833b445a6798d8..a63bf27f9e35e8e1c1495211964a1cd8d8831f2c 100644
 --- a/apps/desktop/src/ipc/DesktopIpcHandlers.ts
 +++ b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
 @@ -1,3 +1,4 @@
-+import { pickKiCadFile } from "../tscircuit/pickKiCadFile.ts";
++import { pickAltiumFile, pickKiCadFile } from "../tscircuit/pickNativeDesignFile.ts";
  import * as Effect from "effect/Effect";
  
  import { receiveProviderAuthCallback, cancelProviderAuthCallback } from "./methods/providerAuth.ts";
-@@ -144,6 +145,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
+@@ -144,6 +145,8 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
    yield* ipc.handle(setWslDistro);
    yield* ipc.handle(setWslOnly);
  
 +  yield* ipc.handle(pickKiCadFile);
++  yield* ipc.handle(pickAltiumFile);
    yield* ipc.handle(pickFolder);
    yield* ipc.handle(pickProjectFavicon);
    yield* ipc.handle(pickThemeFiles);

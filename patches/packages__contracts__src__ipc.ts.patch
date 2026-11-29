@@ -1,14 +1,15 @@
-Types the file selection returned by the native KiCad picker.
+Types selections returned by the native KiCad and Altium file pickers.
 
 diff --git a/packages/contracts/src/ipc.ts b/packages/contracts/src/ipc.ts
-index 163c34a6520dea80ee2219daa79d6961705591da..2aa65d8676a9f3a256e7054b9cda47cec817118d 100644
+index 163c34a6520dea80ee2219daa79d6961705591da..80ee0b169d4a3a29d27d640d66cba9d23e607494 100644
 --- a/packages/contracts/src/ipc.ts
 +++ b/packages/contracts/src/ipc.ts
-@@ -1127,6 +1127,7 @@ export interface DesktopBridge {
+@@ -1127,6 +1127,8 @@ export interface DesktopBridge {
    setWslDistro: (distro: string | null) => Promise<DesktopWslState>;
    setWslOnly: (enabled: boolean) => Promise<DesktopWslState>;
    pickFolder: (options?: PickFolderOptions) => Promise<string | null>;
 +  pickKiCadFile: () => Promise<{ workspaceRoot: string; name: string } | null>;
++  pickAltiumFile: () => Promise<{ workspaceRoot: string; name: string } | null>;
    pickProjectFavicon: (initialPath?: string) => Promise<string | null>;
    pickThemeFiles: () => Promise<readonly PickedThemeFile[] | null>;
    setTheme: (theme: DesktopTheme) => Promise<void>;

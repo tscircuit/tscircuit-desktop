@@ -1,10 +1,11 @@
-Names the KiCad picker channel shared by the main process and preload.
+Names the KiCad and Altium picker channels shared by the main process and preload.
 
 diff --git a/apps/desktop/src/ipc/channels.ts b/apps/desktop/src/ipc/channels.ts
-index 80053c78caee4446b14e1e87823facaeeb479d7c..08e94925e5c7fc3b244c53d66f9ccea3d89d4423 100644
+index 80053c78caee4446b14e1e87823facaeeb479d7c..43a588f7cc4f636fe4bac1e59b575feca9bef6f7 100644
 --- a/apps/desktop/src/ipc/channels.ts
 +++ b/apps/desktop/src/ipc/channels.ts
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
++export const PICK_ALTIUM_FILE_CHANNEL = "desktop:pick-altium-file";
 +export const PICK_KICAD_FILE_CHANNEL = "desktop:pick-kicad-file";
  export const PICK_FOLDER_CHANNEL = "desktop:pick-folder";
  export const SET_NOTIFICATION_BADGE_CHANNEL = "desktop:set-notification-badge";

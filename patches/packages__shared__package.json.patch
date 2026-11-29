@@ -1,13 +1,17 @@
-Shares the supported KiCad extensions between the picker, file reader, and viewer.
+Exports the KiCad and Altium extension helpers used by the picker and viewer.
 
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index 9df772f66d238133484b213f76a6047df97c3b8f..2b20d2c2e6797f45daebd66d80fa57787c463a2c 100644
+index 9df772f66d238133484b213f76a6047df97c3b8f..cc80237ad4bacafa33764ae6e93a7bfa2a4699ae 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
-@@ -43,6 +43,10 @@
+@@ -43,6 +43,14 @@
        "types": "./src/textDirection.ts",
        "import": "./src/textDirection.ts"
      },
++    "./altium": {
++      "types": "./src/altium.ts",
++      "import": "./src/altium.ts"
++    },
 +    "./kicad": {
 +      "types": "./src/kicad.ts",
 +      "import": "./src/kicad.ts"

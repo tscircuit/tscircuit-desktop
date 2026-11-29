@@ -1,7 +1,7 @@
-Adds "Report autorouter bug" and "Order board" to the command palette. The items are built in apps/web/src/tscircuit/autorouterReportCommand.tsx and orderCommands.tsx; this file only lists them among the actions.
+Lists the Desktop commands for opening native designs, ordering a board, requesting a chip, and reporting an autorouter bug.
 
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index 68049f1f8430ec417c2f25df8d64b26f8f6f10c3..40521ad3e35fd3e6f888f72885869abf189d5a0b 100644
+index 68049f1f8430ec417c2f25df8d64b26f8f6f10c3..41ae667255b067158277fe5959efd7ba9ca82da4 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
 @@ -247,6 +247,9 @@ import {
@@ -34,10 +34,20 @@ index 68049f1f8430ec417c2f25df8d64b26f8f6f10c3..40521ad3e35fd3e6f888f72885869abf
    if (activeThreadKey !== null && supportsThreadFind) {
      actionItems.push({
        kind: "action",
-@@ -1591,6 +1600,16 @@ function OpenCommandPaletteDialog(props: {
+@@ -1591,6 +1600,26 @@ function OpenCommandPaletteDialog(props: {
      },
    };
    actionItems.push(addProjectAction);
++  if (window.desktopBridge?.pickAltiumFile) {
++    actionItems.push({
++      kind: "action",
++      value: "action:open-altium-file",
++      title: "Open Altium File",
++      searchTerms: ["Altium Designer", "PcbDoc", "SchDoc", "PrjPcb", "PCB", "schematic"],
++      icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
++      run: async () => dispatchMenuAction("open-altium-file"),
++    });
++  }
 +  if (window.desktopBridge?.pickKiCadFile) {
 +    actionItems.push({
 +      kind: "action",

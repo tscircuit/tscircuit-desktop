@@ -1,13 +1,34 @@
-Identifies the MIT license distributed with the KiCad converter.
+Identifies the third-party licenses for the native KiCad and Altium converters and includes notices omitted from their dependency tarballs.
 
 diff --git a/third-party-licenses.config.json b/third-party-licenses.config.json
-index 66eed772bebbf701b6d5bff4a9418eb441d70be8..6d44dbe0f2a9b2880c888fc86fe71829957a9325 100644
+index 66eed772bebbf701b6d5bff4a9418eb441d70be8..c1a8758787a71878c7c92d9db734e2e1bb11be3e 100644
 --- a/third-party-licenses.config.json
 +++ b/third-party-licenses.config.json
-@@ -229,6 +229,7 @@
+@@ -229,6 +229,28 @@
      }
    ],
    "packageOverrides": [
++    { "name": "@tscircuit/math-utils", "version": "0.0.9", "license": "MIT" },
++    { "name": "format-si-unit", "version": "0.0.11", "license": "MIT" },
++    { "name": "schematic-symbols", "version": "0.0.238", "license": "MIT" },
++    {
++      "name": "circuit-json",
++      "version": "0.0.486",
++      "sourceUrl": "https://github.com/tscircuit/circuit-json/blob/4548acb09d73728118b000098ad28dd269c1bf6b/LICENSE",
++      "generatedNotice": {
++        "licenseId": "ISC",
++        "copyrights": ["Copyright (c) 2024 tscircuit Inc."]
++      }
++    },
++    {
++      "name": "splaytree",
++      "version": "3.2.4",
++      "sourceUrl": "https://github.com/w8r/splay-tree/blob/9e077cc9eafe5812e747d4f75edb847e608b587c/Readme.md",
++      "generatedNotice": {
++        "licenseId": "MIT",
++        "copyrights": ["Copyright (c) 2019 Alexander Milevski <info@w8r.name>"]
++      }
++    },
 +    { "name": "kicad-to-circuit-json", "version": "0.0.154", "license": "MIT" },
      {
        "name": "entities",

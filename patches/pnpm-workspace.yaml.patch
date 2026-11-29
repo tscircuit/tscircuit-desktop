@@ -1,21 +1,28 @@
-Supplies the runtime imports omitted from the KiCad converter’s npm dependencies.
+Supplies missing KiCad runtime imports and keeps only the runtime dependencies needed by the bundled Altium converter.
 
 diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
-index c93a9b4ad7f4979e6d156ce366ec8e3623ae3916..245850962ca4cce8b5b49a1906d575da7512786a 100644
+index c93a9b4ad7f4979e6d156ce366ec8e3623ae3916..04582e6ab741923372b1014a683e407648481ab4 100644
 --- a/pnpm-workspace.yaml
 +++ b/pnpm-workspace.yaml
-@@ -99,6 +99,10 @@ catalog:
+@@ -99,6 +99,17 @@ catalog:
    unified: 11.0.5
  
  overrides:
 +  # These compiled libraries only use TypeScript during development.
++  "altium-to-circuit-json>typescript": "-"
++  "altiumts>typescript": "-"
++  "@tscircuit/math-utils@0.0.9>typescript": "-"
++  "schematic-symbols@0.0.238>typescript": "-"
++  "circuit-json@0.0.486>typescript": "-"
 +  "kicad-to-circuit-json>typescript": "-"
 +  "kicadts>typescript": "-"
 +  "format-si-unit>typescript": "-"
++  # Keep the existing KiCad schema formatter when Altium brings its own older version.
++  "circuit-json@0.0.560>format-si-unit": 0.0.14
    # Pin every patched package, including transitive dependencies, so lockfile-free
    # release installs cannot drift past the patch. Update these with patchedDependencies.
    react-native-image-viewing: 0.2.2
-@@ -213,6 +217,15 @@ overrides:
+@@ -213,6 +224,15 @@ overrides:
    "@vercel/config>zod": 4.6.7
  
  packageExtensions:

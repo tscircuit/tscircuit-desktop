@@ -1,3 +1,4 @@
+import { altiumExtension } from "@t3tools/shared/altium";
 import { kiCadExtension } from "@t3tools/shared/kicad";
 import type { ThreadRightPanelState } from "../rightPanelStore";
 
@@ -34,7 +35,10 @@ export const isCircuitJsonPath = (path: string): boolean =>
   /(^|[\\/])(?:[^\\/]*\.)?circuit\.json$/i.test(path);
 
 const isCircuitSourcePath = (path: string): boolean =>
-  /\.tsx$/i.test(path) || isCircuitJsonPath(path) || kiCadExtension(path) !== undefined;
+  /\.tsx$/i.test(path) ||
+  isCircuitJsonPath(path) ||
+  kiCadExtension(path) !== undefined ||
+  altiumExtension(path) !== undefined;
 
 /**
  * Opening a .tsx or Circuit JSON shows it in the Circuit tab. Returns null to fall through to
