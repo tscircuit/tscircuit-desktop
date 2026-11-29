@@ -271,7 +271,7 @@ export function CircuithubQuotePanel(props: {
 
   return (
     <section aria-label="CircuitHub manufacturing" className="flex min-w-0 flex-col gap-6">
-      <Dialog open={namingProject} onOpenChange={setNamingProject}>
+      <Dialog open={active && namingProject} onOpenChange={setNamingProject}>
         <DialogContent>
           <form
             onSubmit={(event) => {

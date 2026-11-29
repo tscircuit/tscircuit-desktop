@@ -1,10 +1,20 @@
-Renders the content of the Circuit, Order and CircuitHub tabs (CircuitPanel.tsx and OrderPanel.tsx in apps/web/src/tscircuit/, loaded lazily). The Circuit tab gets the thread's composer target so its "Add to prompt" can write to the prompt. Both get the thread: the Circuit tab opens the Order tab in its panel, and the Order tab keeps its choice of file there.
+Renders the content of the Circuit, Order and CircuitHub tabs (CircuitPanel.tsx and OrderPanel.tsx in apps/web/src/tscircuit/, loaded lazily). The Circuit tab gets the thread's composer target so its "Add to prompt" can write to the prompt. Both get the thread: the Circuit tab opens the Order tab in its panel, and the Order tab keeps its choice of file there. Keeps the CircuitHub surface mounted while its tab is open so file preparation, uploads, quote results, and form state survive selection of another panel tab. Hidden surfaces receive visible=false; other tab content retains its normal lifetime.
 
 diff --git a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
-index 358be56d994f24b11a0aea722830db5881877deb..2fc3d32ac2c3dacfff324bc766715a37f5eebfbe 100644
+index 358be56d994f24b11a0aea722830db5881877deb..077e1fdf1dd29846777e582f55117bc472bc567b 100644
 --- a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
 +++ b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
-@@ -33,6 +33,8 @@ const DevicePanel = lazy(() =>
+@@ -9,7 +9,8 @@ import type {
+   ThreadPullRequestLink,
+ } from "@t3tools/contracts";
+ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+-import { lazy, Suspense } from "react";
++import { lazy, Suspense, type ComponentProps } from "react";
++import { PersistentQuoteSurface } from "../../tscircuit/PersistentQuoteSurface";
+ import SideChatPane from "./SideChatPane";
+ import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
+ import type { ShortcutMatchContext } from "../../keybindings";
+@@ -33,6 +34,8 @@ const DevicePanel = lazy(() =>
    import("../device/DevicePanel").then((module) => ({ default: module.DevicePanel })),
  );
  const FilePreviewPanel = lazy(() => import("../files/FilePreviewPanel"));
@@ -13,7 +23,35 @@ index 358be56d994f24b11a0aea722830db5881877deb..2fc3d32ac2c3dacfff324bc766715a37
  
  type RightPanelTerminalProps = Omit<
    PersistentThreadTerminalPanelProps,
-@@ -200,6 +202,37 @@ export function RightPanelSurfaceContent(props: {
+@@ -59,7 +62,26 @@ interface RightPanelFileProps {
+   readonly onPendingChange: (relativePath: string, pending: boolean) => void;
+ }
+ 
+-export function RightPanelSurfaceContent(props: {
++export function RightPanelSurfaceContent(
++  props: ComponentProps<typeof ActiveRightPanelSurfaceContent> & {
++    readonly surfaces: ReadonlyArray<RightPanelSurface>;
++  },
++) {
++  return (
++    <PersistentQuoteSurface
++      surface={props.surface}
++      surfaces={props.surfaces}
++      scopeKey={`${scopedThreadKey(props.threadRef)}:${props.environmentId}:${props.files.workspaceRoot}`}
++      visible={props.visible}
++    >
++      {(surface, visible) => (
++        <ActiveRightPanelSurfaceContent {...props} surface={surface} visible={visible} />
++      )}
++    </PersistentQuoteSurface>
++  );
++}
++
++function ActiveRightPanelSurfaceContent(props: {
+   readonly surface: RightPanelSurface | null;
+   readonly activeSurfaceId: string | null;
+   readonly threadRef: ScopedThreadRef;
+@@ -200,6 +222,37 @@ export function RightPanelSurfaceContent(props: {
            />
          </Suspense>
        );
