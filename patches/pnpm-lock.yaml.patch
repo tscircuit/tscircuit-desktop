@@ -1,7 +1,7 @@
 Pins the native design converters and their runtime dependencies for the bundled preview.
 
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798bc7d0a79 100644
+index 744838ebefa9b571ab2bcd6bf696bf764546b22f..0f4778b0c0c6ec86dc426ae5d5e4ad084698f756 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
 @@ -268,6 +268,15 @@ catalogs:
@@ -16,7 +16,7 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798
 +  kicad-to-circuit-json>typescript: '-'
 +  kicadts>typescript: '-'
 +  format-si-unit>typescript: '-'
-+  circuit-json@0.0.560>format-si-unit: 0.0.14
++  circuit-json@0.0.564>format-si-unit: 0.0.14
    react-native-image-viewing: 0.2.2
    mdast-util-math: 3.0.0
    micromark-extension-llm-math: 3.1.0
@@ -25,7 +25,7 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798
    '@vercel/config>zod': 4.6.7
  
 -packageExtensionsChecksum: sha256-18pwcgTDbqYFYAzCw8OfBYuC2btyq6aJSLhE/gjTJb4=
-+packageExtensionsChecksum: sha256-622XcutJNL/ygtJll8w/B31vdbEOnN0J/KqlhsueRN8=
++packageExtensionsChecksum: sha256-u8UEfHiojf+xspe/0c+YR9I2UrLe40ZaMAll1tApKhs=
  
  pnpmfileChecksum: sha256-h8NLkl2dhhbQKbAHnoo4rQ3tYV96igLQxJ7la6dsbSc=
  
@@ -47,8 +47,8 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798
          specifier: ^0.18.2
          version: 0.18.10
 +      kicad-to-circuit-json:
-+        specifier: 0.0.154
-+        version: 0.0.154(format-si-unit@0.0.14)
++        specifier: 0.0.155
++        version: 0.0.155(format-si-unit@0.0.14)
        lucide-react:
          specifier: ^0.564.0
          version: 0.564.0(react@19.3.0)
@@ -71,10 +71,10 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798
    '@ts-morph/common@0.29.0':
      resolution: {integrity: sha512-35oUmphHbJvQ/+UTwFNme/t2p3FoKiGJ5auTjjpNTop2dyREspirjMy82PLSC1pnDJ8ah1GU98hwpVt64YXQsg==}
  
-+  '@tscircuit/circuit-json-util@0.0.135':
-+    resolution: {integrity: sha512-4sQvqHpeh5m4YTjUHSWP0pBzw0u29m/+AXTLEKOqNGR7qlGinUyQKI8s+7y9V37YbYOuuwfhny9KO6FU4T2u8Q==}
++  '@tscircuit/circuit-json-util@0.0.137':
++    resolution: {integrity: sha512-6mhYeQGsvdW9/NQPGElBTo9gyKJOV11R68Gj2X30FQQnjiL0D+/8zbEop6Qj/SPudp7Y8cy7jPRHipScyO7yRQ==}
 +    peerDependencies:
-+      circuit-json: '>=0.0.560'
++      circuit-json: '>=0.0.564'
 +      transformation-matrix: '*'
 +      zod: '3'
 +
@@ -131,8 +131,8 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798
 +    peerDependencies:
 +      format-si-unit: '*'
 +
-+  circuit-json@0.0.560:
-+    resolution: {integrity: sha512-J1xEIGCpjuefl92FxPJOk+JirC8wm/J3tAag8V4xG+HOj7THSOz/fnIPk2n2ExUM8xVLm5sOuGkN0Lj8Gd7Z4g==}
++  circuit-json@0.0.564:
++    resolution: {integrity: sha512-PTE4iMyPApHpQjnZAFSrB2wL3gtyjFnlYSuMDQjCilNjlO1EZs/wQ+oEQQGcJsRmESDprxxh2U/ELR+I1lPwBw==}
 +    peerDependencies:
 +      format-si-unit: 0.0.14
 +
@@ -168,8 +168,8 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798
    keyv@4.5.4:
      resolution: {integrity: sha512-oxVHkHR/EJf2CNXnWxRLW6mg7JyCCUcG0DtEGmL2ctUo1PNTin1PUil+r/+4r5MpVgC/fn1kjsx7mjSujKqIpw==}
  
-+  kicad-to-circuit-json@0.0.154:
-+    resolution: {integrity: sha512-BcvlphWYRRQKUDKCR+QbEDgeSNHr9q6S2HBxjERNmrgS2tQn7gemYtuEq+SzxYp0me4LCkGuXldtRiM9z/JZzQ==}
++  kicad-to-circuit-json@0.0.155:
++    resolution: {integrity: sha512-yQyZ4/wAz7FV0xjwgJs2D/ZS0rT4/IOijsLHXSgMUD/grYS/kQ+yrQ4i5fiP9rv6tf2y07PL8+R9gh2PDuluIw==}
 +
 +  kicadts@0.0.64:
 +    resolution: {integrity: sha512-7MOW2ZEGWEliozK/cdTndyJaDNYYdgMqa/PDxbSdErGB2zTZYwaPUri1QwRHr3YgjJFSZGBMWPoxBfIQQio9GQ==}
@@ -279,10 +279,10 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798
        path-browserify: 1.0.1
        tinyglobby: 0.2.17
  
-+  '@tscircuit/circuit-json-util@0.0.135(circuit-json@0.0.560(format-si-unit@0.0.14))(transformation-matrix@2.16.1)(zod@3.25.76)':
++  '@tscircuit/circuit-json-util@0.0.137(circuit-json@0.0.564(format-si-unit@0.0.14))(transformation-matrix@2.16.1)(zod@3.25.76)':
 +    dependencies:
 +      '@flatten-js/core': 1.6.14
-+      circuit-json: 0.0.560(format-si-unit@0.0.14)
++      circuit-json: 0.0.564(format-si-unit@0.0.14)
 +      parsel-js: 1.2.3
 +      transformation-matrix: 2.16.1
 +      zod: 3.25.76
@@ -336,7 +336,7 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798
    chai@6.3.0: {}
  
    chalk@2.4.2:
-@@ -18512,6 +18657,15 @@ snapshots:
+@@ -18512,6 +18657,14 @@ snapshots:
  
    ci-info@4.4.0: {}
  
@@ -344,15 +344,14 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798
 +    dependencies:
 +      format-si-unit: 0.0.11
 +
-+  circuit-json@0.0.560(format-si-unit@0.0.14):
++  circuit-json@0.0.564(format-si-unit@0.0.14):
 +    dependencies:
 +      format-si-unit: 0.0.14
-+      zod: 3.25.76
 +
    class-variance-authority@0.7.1:
      dependencies:
        clsx: 2.1.1
-@@ -18683,6 +18837,8 @@ snapshots:
+@@ -18683,6 +18836,8 @@ snapshots:
        object-assign: 4.1.1
        vary: 1.1.2
  
@@ -361,7 +360,7 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798
    cross-dirname@0.1.0:
      optional: true
  
-@@ -19837,6 +19993,10 @@ snapshots:
+@@ -19837,6 +19992,10 @@ snapshots:
        hasown: 2.0.4
        mime-types: 2.1.35
  
@@ -372,15 +371,15 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798
    format@0.2.2: {}
  
    formatly@0.7.0:
-@@ -20565,6 +20725,19 @@ snapshots:
+@@ -20565,6 +20724,19 @@ snapshots:
      dependencies:
        json-buffer: 3.0.1
  
-+  kicad-to-circuit-json@0.0.154(format-si-unit@0.0.14):
++  kicad-to-circuit-json@0.0.155(format-si-unit@0.0.14):
 +    dependencies:
 +      '@flatten-js/core': 1.6.14
-+      '@tscircuit/circuit-json-util': 0.0.135(circuit-json@0.0.560(format-si-unit@0.0.14))(transformation-matrix@2.16.1)(zod@3.25.76)
-+      circuit-json: 0.0.560(format-si-unit@0.0.14)
++      '@tscircuit/circuit-json-util': 0.0.137(circuit-json@0.0.564(format-si-unit@0.0.14))(transformation-matrix@2.16.1)(zod@3.25.76)
++      circuit-json: 0.0.564(format-si-unit@0.0.14)
 +      kicadts: 0.0.64
 +      transformation-matrix: 2.16.1
 +      zod: 3.25.76
@@ -392,7 +391,7 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798
    kleur@3.0.3: {}
  
    kleur@4.1.5: {}
-@@ -22028,6 +22201,8 @@ snapshots:
+@@ -22028,6 +22200,8 @@ snapshots:
      dependencies:
        entities: 8.1.0
  
@@ -401,7 +400,7 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798
    parseurl@1.3.3: {}
  
    path-browserify@1.0.1: {}
-@@ -22194,6 +22369,11 @@ snapshots:
+@@ -22194,6 +22368,11 @@ snapshots:
  
    pngjs@7.0.0: {}
  
@@ -413,7 +412,7 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798
    postcss@8.5.30:
      dependencies:
        nanoid: 3.3.20
-@@ -22824,6 +23004,8 @@ snapshots:
+@@ -22824,6 +23003,8 @@ snapshots:
        sprintf-js: 1.1.3
      optional: true
  
@@ -422,7 +421,7 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798
    rolldown@1.0.0-rc.17:
      dependencies:
        '@oxc-project/types': 0.127.0
-@@ -22931,6 +23113,8 @@ snapshots:
+@@ -22931,6 +23112,8 @@ snapshots:
        ajv-formats: 2.1.1
        ajv-keywords: 5.1.0(ajv@8.20.0)
  
@@ -431,7 +430,7 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798
    secure-json-parse@4.1.1: {}
  
    semver-compare@1.0.0:
-@@ -23172,6 +23356,8 @@ snapshots:
+@@ -23172,6 +23355,8 @@ snapshots:
  
    space-separated-tokens@2.0.2: {}
  
@@ -440,7 +439,7 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798
    split2@4.2.0: {}
  
    split@0.3.3:
-@@ -23452,6 +23638,8 @@ snapshots:
+@@ -23452,6 +23637,8 @@ snapshots:
        '@transcribe-cpp/linux-x64-cpu-vulkan': 0.4.1
        '@transcribe-cpp/win32-x64-cpu-vulkan': 0.4.1
  
@@ -449,7 +448,7 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..4acf1ca9690c440c4c6c850591cdb798
    trim-lines@3.0.1: {}
  
    trough@2.2.0: {}
-@@ -24156,6 +24344,8 @@ snapshots:
+@@ -24156,6 +24343,8 @@ snapshots:
      dependencies:
        zod: 4.6.7
  

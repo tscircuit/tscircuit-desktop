@@ -37,6 +37,30 @@ describe("native KiCad previews", () => {
     },
   );
 
+  it("preserves the net label size and do-not-populate mark in a standalone schematic", () => {
+    const path = "usb.kicad_sch";
+    const source = `(kicad_sch (version 20250114) (generator "eeschema") (paper "A4") (lib_symbols)
+      (global_label "PB7" (shape input) (at 30 20 0) (effects (font (size 1.27 1.27))))
+      (symbol (lib_id "Device:R") (at 20 20 0) (unit 1) (dnp yes)
+        (uuid 40af7da8-d014-4e80-8208-839041ca7792)
+        (property "Reference" "R1" (at 20 20 0)) (property "Value" "1M" (at 20 22 0))))`;
+    const json = JSON.parse(convertKiCad({ path, files: { [path]: source } }).json);
+    expect(json).toContainEqual(
+      expect.objectContaining({
+        type: "schematic_net_label",
+        text: "PB7",
+        font_size: expect.closeTo(0.11289, 5),
+      }),
+    );
+    expect(json).toContainEqual(
+      expect.objectContaining({
+        type: "schematic_component",
+        symbol_display_value: "1M",
+        do_not_place: true,
+      }),
+    );
+  });
+
   it("opens the matching board and schematic of a project and picks up a native edit", async () => {
     const path = "nested/Rev 01.kicad_pro";
     const files: Record<string, string> = {
