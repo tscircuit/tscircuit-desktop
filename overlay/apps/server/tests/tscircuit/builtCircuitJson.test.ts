@@ -19,6 +19,8 @@ const USUAL_MAX_BYTES = 1024 * 1024;
 
 describe("readFileMaxBytes", () => {
   it.each([
+    "boards/large.KICAD_PCB",
+    "schematics/large.kicad_sch",
     "dist/main-board/circuit.json",
     "main-board.circuit.json",
     "circuit.json",

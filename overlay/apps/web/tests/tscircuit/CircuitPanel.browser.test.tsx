@@ -15,6 +15,8 @@ const workspace = vi.hoisted(() => ({
   read: async (_path: string): Promise<string | null> => null,
 }));
 function setup() {
+  useRightPanelStore.setState({ byThreadKey: {} });
+  useRightPanelStore.getState().openFile(props.threadRef, "index.tsx");
   workspace.source = "export default () => null";
   workspace.truncated = false;
   workspace.builds = [];
@@ -29,6 +31,7 @@ vi.mock(import("../../src/tscircuit/projectFsMap"), () => ({
   }),
   pickEntryFile: () => "index.tsx",
   readBuiltCircuitJson: async (_env: unknown, _cwd: string, path: string) => workspace.read(path),
+  readWorkspacePreviewFile: async () => null,
 }));
 vi.mock(import("../../src/tscircuit/circuitBuildHistory"), () => ({
   loadCircuitBuildHistory: async (_env: unknown, cwd: string) =>

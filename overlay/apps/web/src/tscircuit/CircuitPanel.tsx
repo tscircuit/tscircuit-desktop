@@ -1,4 +1,15 @@
-import { isCircuitJsonPath } from "./circuitSurface";
+import { altiumExtension } from "@t3tools/shared/altium";
+import { AltiumProjectFiles } from "./AltiumProjectFiles";
+import { rightPanelHostRef, useRightPanelStore } from "~/rightPanelStore";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { kiCadExtension } from "@t3tools/shared/kicad";
+import { useNativeDesignPreview } from "./useNativeDesignPreview";
+import {
+  type DesignCompanion,
+  type DesignCompanionInput,
+  useDesignCompanion,
+} from "./useDesignCompanion";
+import { isCircuitJsonPath, type PlaybackSelection } from "./circuitSurface";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { CheckIcon, EllipsisIcon, ShoppingCart } from "lucide-react";
@@ -6,6 +17,7 @@ import {
   type Dispatch,
   type RefObject,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useReducer,
   useRef,
@@ -68,8 +80,9 @@ import {
 } from "./runframeMessages";
 import { viewerFrame } from "./viewerFrame";
 import { CircuitPlaybackControls } from "./CircuitPlaybackControls";
-import { secondCircuitView } from "./circuitSplit";
+import type { SavedCircuitBuild } from "./savedCircuitBuild";
 import { useSavedCircuitBuild, useCircuitBuildHistory } from "./useCircuitBuildHistory";
+import { secondCircuitView } from "./circuitSplit";
 
 /**
  * The app's own copy of RunFrame, a bare viewer that takes files over
@@ -100,6 +113,7 @@ interface FilePhases {
 }
 
 let phaseInputRequestCount = 0;
+
 /**
  * Asks the viewer frame for the Simple Route JSON a phase of its last run
  * started from. Null when the viewer has none, or does not answer.
@@ -257,15 +271,119 @@ interface CircuitPanelProps {
 }
 
 export default function CircuitPanel(props: CircuitPanelProps) {
+  const key = scopedThreadKey(rightPanelHostRef(props.threadRef));
+  const selection = useRightPanelStore(
+    (state) =>
+      state.byThreadKey[key]?.surfaces.find((surface) => surface.kind === "circuit")
+        ?.playbackSelection ?? null,
+  );
+  const setSelection = (playbackSelection: PlaybackSelection | null) => {
+    useRightPanelStore.setState((state) => {
+      const panel = state.byThreadKey[key];
+      if (!panel) return state;
+      return {
+        byThreadKey: {
+          ...state.byThreadKey,
+          [key]: {
+            ...panel,
+            surfaces: panel.surfaces.map((surface) =>
+              surface.kind === "circuit" ? { ...surface, playbackSelection } : surface,
+            ),
+          },
+        },
+      };
+    });
+  };
+  return props.relativePath !== null &&
+    (kiCadExtension(props.relativePath) || altiumExtension(props.relativePath)) ? (
+    <NativeDesignPanel {...props} relativePath={props.relativePath} />
+  ) : (
+    <ProjectCircuitPanel {...props} selection={selection} onSelect={setSelection} />
+  );
+}
+
+function NativeDesignPanel(props: CircuitPanelProps & { relativePath: string }) {
+  const preview = useNativeDesignPreview(props);
+  const [openedProject, setOpenedProject] = useState<{
+    cwd: string | undefined;
+    environmentId: EnvironmentId;
+    path: string;
+  } | null>(null);
+  if (preview?.documents) {
+    return (
+      <AltiumProjectFiles
+        documents={preview.documents}
+        openFile={(path) => {
+          setOpenedProject({
+            cwd: props.cwd,
+            environmentId: props.environmentId,
+            path: props.relativePath,
+          });
+          useRightPanelStore.getState().openFile(props.threadRef, path);
+        }}
+      />
+    );
+  }
+  if (altiumExtension(props.relativePath) === "prjpcb") {
+    return preview?.error ? (
+      <Notice title="Couldn’t open this Altium project" description={preview.error} />
+    ) : (
+      <Notice title="Reading Altium project" busy />
+    );
+  }
+  const panes = {
+    ...props,
+    entryFile: props.relativePath,
+    project: preview?.project ?? null,
+    viewerFiles: preview?.viewerFiles ?? null,
+    failed: false,
+    nativeError: preview?.error ?? null,
+  };
+  const ext = kiCadExtension(props.relativePath) ?? altiumExtension(props.relativePath);
+  if (
+    props.cwd &&
+    (ext === "kicad_pcb" ||
+      ext === "kicad_sch" ||
+      ext === "kicad_pro" ||
+      ext === "pcbdoc" ||
+      ext === "schdoc")
+  ) {
+    return (
+      <LinkedDesignPanes
+        {...panes}
+        key={props.threadRef.threadId}
+        cwd={props.cwd}
+        screen={ext === "kicad_sch" || ext === "schdoc" ? "pcb" : "schematic"}
+        rootSchematic={preview?.rootSchematic ?? null}
+        altiumProject={
+          openedProject?.cwd === props.cwd && openedProject?.environmentId === props.environmentId
+            ? openedProject.path
+            : null
+        }
+      />
+    );
+  }
+  return <CircuitPanes {...panes} />;
+}
+
+function LinkedDesignPanes(props: CircuitPanesProps & DesignCompanionInput) {
+  const companion = useDesignCompanion(props);
+  // A newly opened Altium document starts on its own layout, even after reading Source.
+  const document = altiumExtension(props.relativePath ?? "") ? props.relativePath : null;
+  return <CircuitPanes key={document} {...props} companion={companion} />;
+}
+
+function ProjectCircuitPanel(
+  props: CircuitPanelProps & {
+    readonly selection: PlaybackSelection | null;
+    readonly onSelect: (selection: PlaybackSelection | null) => void;
+  },
+) {
   const { environmentId, cwd, relativePath, visible, workspaceMutationId } = props;
   const scope = JSON.stringify([environmentId, cwd]);
-  const [panelState, dispatch] = useReducer(
-    circuitPanelReducer,
-    preferredViewFrom(getLocalStorageItem(PREFERRED_VIEW_STORAGE_KEY, Schema.String)),
-    initialCircuitPanelState,
-  );
+  const [initialArchiveScope] = useState(props.selection?.scope ?? null);
+  const [liveRequested, setLiveRequested] = useState(false);
   const [projectState, setProjectState] = useState<ProjectState>({ status: "loading" });
-  const reporting = useAutorouterReportRequest((request) => request.requested) && visible;
 
   const project =
     projectState.status === "ready" && projectState.scope === scope ? projectState.project : null;
@@ -325,10 +443,7 @@ export default function CircuitPanel(props: CircuitPanelProps) {
 
   const historyScope =
     entryFile === null ? null : JSON.stringify([scope, props.threadRef.threadId, entryFile]);
-  const [selection, setSelection] = useState<{
-    readonly scope: string;
-    readonly id: string;
-  } | null>(null);
+  const { selection } = props;
   const savedBuilds = useCircuitBuildHistory({
     environmentId,
     cwd,
@@ -340,8 +455,7 @@ export default function CircuitPanel(props: CircuitPanelProps) {
         : circuitBuildOutput(entryFile, project.hashedFiles ?? project.fsMap),
   });
   const steps = savedBuilds.steps;
-  const selectedId =
-    reporting || selection === null || selection.scope !== historyScope ? null : selection.id;
+  const selectedId = selection === null || selection.scope !== historyScope ? null : selection.id;
   const selected = steps.find((step) => step.id === selectedId);
   const archive = useSavedCircuitBuild({
     environmentId,
@@ -359,8 +473,9 @@ export default function CircuitPanel(props: CircuitPanelProps) {
           mainComponentPath: "playback.circuit.json",
         };
   const select = (id: string | null) => {
+    if (id === null) setLiveRequested(true);
     if (historyScope !== null)
-      setSelection(
+      props.onSelect(
         id === null
           ? null
           : {
@@ -391,6 +506,74 @@ export default function CircuitPanel(props: CircuitPanelProps) {
         : { fsMap: project.fsMap, mainComponentPath: entryFile };
 
   return (
+    <CircuitPanes
+      {...props}
+      entryFile={entryFile}
+      project={project}
+      viewerFiles={initialArchiveScope === historyScope && !liveRequested ? null : viewerFiles}
+      failed={projectState.status === "failed" && projectState.scope === scope}
+      playback={{
+        scope: historyScope,
+        steps,
+        selectedId,
+        selected,
+        archive,
+        files: historicalFiles,
+        select,
+        failed: savedBuilds.failed,
+      }}
+    />
+  );
+}
+
+interface CircuitPlayback {
+  readonly scope: string | null;
+  readonly steps: ReadonlyArray<SavedCircuitBuild>;
+  readonly selectedId: string | null;
+  readonly selected: SavedCircuitBuild | undefined;
+  readonly archive: { readonly loading: boolean; readonly text: string | null };
+  readonly files: ViewerFiles | null;
+  readonly select: (id: string | null) => void;
+  readonly failed: boolean;
+}
+
+interface CircuitPanesProps extends CircuitPanelProps {
+  readonly playback?: CircuitPlayback;
+  readonly entryFile: string | null;
+  readonly project: LoadedProject | null;
+  readonly viewerFiles: ViewerFiles | null;
+  readonly failed: boolean;
+  readonly nativeError?: string | null;
+  readonly companion?: DesignCompanion;
+}
+
+function CircuitPanes(props: CircuitPanesProps) {
+  const { project, entryFile, viewerFiles, cwd, visible } = props;
+  const native = props.nativeError !== undefined;
+  const reporting = useAutorouterReportRequest((request) => request.requested) && visible;
+  const altium = entryFile && altiumExtension(entryFile);
+  const [panelState, dispatch] = useReducer(
+    circuitPanelReducer,
+    altium === "pcbdoc"
+      ? "pcb"
+      : altium === "schdoc"
+        ? "schematic"
+        : preferredViewFrom(getLocalStorageItem(PREFERRED_VIEW_STORAGE_KEY, Schema.String)),
+    initialCircuitPanelState,
+  );
+  const openCompanion = () => {
+    const link = props.companion;
+    if (!link?.path) return;
+    dispatch({ type: "user_picked", file: link.path, screen: link.screen });
+    link.open();
+  };
+  const playback = props.playback;
+  const selectedId = reporting ? null : (playback?.selectedId ?? null);
+  const historyScope = playback?.scope;
+  const selected = playback?.selected;
+  const archive = playback?.archive ?? { loading: false, text: null };
+  const historicalFiles = playback?.files ?? null;
+  return (
     <div
       className="flex min-h-0 min-w-0 flex-1 flex-col divide-y divide-border/60 bg-background"
       data-circuit-panel
@@ -405,16 +588,19 @@ export default function CircuitPanel(props: CircuitPanelProps) {
           project={project}
           entryFile={entryFile}
           viewerFiles={
-            reporting && project !== null && entryFile !== null
+            !native && reporting && viewerFiles !== null && project !== null && entryFile !== null
               ? { fsMap: project.fsMap, mainComponentPath: entryFile }
               : viewerFiles
           }
           reportOwner
-          showOrder
+          showOrder={!native}
           historical={false}
+          nativeError={props.nativeError}
+          companion={props.companion}
+          onOpenCompanion={openCompanion}
           reporting={reporting}
           cwd={cwd}
-          failed={projectState.status === "failed" && projectState.scope === scope}
+          failed={props.failed}
           composerDraftTarget={props.composerDraftTarget}
           threadRef={props.threadRef}
           panelState={panelState}
@@ -432,8 +618,11 @@ export default function CircuitPanel(props: CircuitPanelProps) {
             showOrder={false}
             reporting={false}
             historical={false}
+            nativeError={props.nativeError}
+            companion={props.companion}
+            onOpenCompanion={openCompanion}
             cwd={cwd}
-            failed={projectState.status === "failed" && projectState.scope === scope}
+            failed={props.failed}
             composerDraftTarget={props.composerDraftTarget}
             threadRef={props.threadRef}
             initialView={secondCircuitView(viewStateForFile(panelState, entryFile))}
@@ -467,6 +656,8 @@ export default function CircuitPanel(props: CircuitPanelProps) {
                 showOrder={false}
                 reporting={false}
                 historical
+                companion={undefined}
+                onOpenCompanion={openCompanion}
                 cwd={cwd}
                 failed={false}
                 composerDraftTarget={props.composerDraftTarget}
@@ -488,6 +679,8 @@ export default function CircuitPanel(props: CircuitPanelProps) {
                   showOrder={false}
                   reporting={false}
                   historical
+                  companion={undefined}
+                  onOpenCompanion={openCompanion}
                   cwd={cwd}
                   failed={false}
                   composerDraftTarget={props.composerDraftTarget}
@@ -501,18 +694,18 @@ export default function CircuitPanel(props: CircuitPanelProps) {
           )}
         </div>
       )}
-      {savedBuilds.failed && !reporting ? (
+      {playback?.failed && !reporting ? (
         <p role="status" className="px-3 py-2 text-xs">
           Couldn't refresh saved builds. Refocus the app to retry.
         </p>
       ) : null}
-      {reporting ? null : (
+      {reporting || !playback ? null : (
         <CircuitPlaybackControls
           key={historyScope}
-          steps={steps}
+          steps={playback.steps}
           loading={archive.loading}
           selectedId={selectedId}
-          onSelect={select}
+          onSelect={playback.select}
           visible={visible}
         />
       )}
@@ -521,6 +714,10 @@ export default function CircuitPanel(props: CircuitPanelProps) {
 }
 
 interface CircuitPaneProps {
+  readonly historical?: boolean;
+  readonly companion: DesignCompanion | undefined;
+  readonly onOpenCompanion: () => void;
+  readonly nativeError?: string | null | undefined;
   readonly threadRef: ScopedThreadRef;
   readonly project: LoadedProject | null;
   readonly entryFile: string | null;
@@ -535,7 +732,6 @@ interface CircuitPaneProps {
   readonly reportOwner: boolean;
   readonly showOrder: boolean;
   readonly reporting: boolean;
-  readonly historical: boolean;
 }
 
 function CircuitPaneWithLocalState(
@@ -545,7 +741,7 @@ function CircuitPaneWithLocalState(
 ) {
   const [panelState, dispatch] = useReducer(
     circuitPanelReducer,
-    props.initialView,
+    props.historical && props.initialView === "source" ? "schematic" : props.initialView,
     initialCircuitPanelState,
   );
   return <CircuitPane {...props} panelState={panelState} dispatch={dispatch} />;
@@ -559,7 +755,17 @@ function CircuitPane(props: CircuitPaneProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [viewerAttempt, setViewerAttempt] = useState(0);
   const [helpFor, setHelpFor] = useState<StandingViewId | null>(null);
-  const view = viewStateForFile(panelState, entryFile);
+  const fileView = viewStateForFile(panelState, entryFile);
+  // A saved preference for the other layout must not switch native files on open.
+  const view: CircuitPanelState["view"] =
+    props.companion?.screen === fileView.screen &&
+    entryFile &&
+    kiCadExtension(entryFile) !== "kicad_pro"
+      ? {
+          ...fileView,
+          screen: fileView.screen === "pcb" ? "schematic" : "pcb",
+        }
+      : fileView;
   const notice =
     props.historical && viewerFiles === null ? (
       <Notice
@@ -568,6 +774,11 @@ function CircuitPane(props: CircuitPaneProps) {
       />
     ) : !cwd ? (
       <Notice title="No project folder" description="Open a project to see its circuit here." />
+    ) : props.nativeError && (view.screen !== "source" || project === null) ? (
+      <Notice
+        title={`Couldn’t preview this ${entryFile && altiumExtension(entryFile) ? "Altium" : "KiCad"} file`}
+        description={props.nativeError}
+      />
     ) : props.failed ? (
       <Notice
         title="Couldn't read the project"
@@ -587,15 +798,24 @@ function CircuitPane(props: CircuitPaneProps) {
 
   // Null until the viewer has started a run of this file's sources.
   const phases = filePhases !== null && filePhases.file === entryFile ? filePhases.phases : null;
-  const source = entryFile === null ? null : (project?.fsMap[entryFile] ?? null);
-  const unmuted = unmutedViews(view);
+  const source =
+    props.historical || entryFile === null ? null : (project?.fsMap[entryFile] ?? null);
+  const unmuted = new Set(unmutedViews(view));
+  if (props.companion) {
+    if (props.companion.path) unmuted.add(props.companion.screen);
+    else unmuted.delete(props.companion.screen);
+  }
   const help =
     helpFor === null || entryFile === null ? null : helpForView(helpFor, view, entryFile);
 
   const pickScreen = (screen: CircuitScreen) => {
     if (entryFile === null) return;
+    if (screen === props.companion?.screen) {
+      props.onOpenCompanion();
+      return;
+    }
     if (screen !== "source" && screen !== "errors" && !unmuted.has(screen)) {
-      if (!props.historical && hasStandingTab(screen)) setHelpFor(screen);
+      if (hasStandingTab(screen)) setHelpFor(screen);
       return;
     }
     if (props.persistPreference && canBePreferred(screen)) {
@@ -620,9 +840,14 @@ function CircuitPane(props: CircuitPaneProps) {
         tabs={
           entryFile === null
             ? []
-            : viewTabs(view).filter((tab) => !props.historical || tab.id !== "source")
+            : viewTabs(view).filter(
+                ({ id }) =>
+                  (!props.historical || id !== "source") &&
+                  (props.nativeError === undefined || id === "source" || unmuted.has(id)),
+              )
         }
         screen={view.screen}
+        companionScreen={props.companion?.path ? props.companion.screen : null}
         unmuted={unmuted}
         errorCount={countErrors(view.counts) + (view.executionError === null ? 0 : 1)}
         running={view.running}
@@ -635,6 +860,11 @@ function CircuitPane(props: CircuitPaneProps) {
           file={entryFile}
           files={viewerFiles}
           screen={view.screen}
+          onTabRequest={(file, tab) => {
+            if (file !== entryFile || tab !== props.companion?.screen) return false;
+            props.onOpenCompanion();
+            return true;
+          }}
           covered={notice !== null || view.screen === "source"}
           rebuilds={rebuilds}
           dispatch={dispatch}
@@ -652,6 +882,16 @@ function CircuitPane(props: CircuitPaneProps) {
           <div className="absolute inset-0 flex min-h-0 flex-col bg-background">
             <ReadOnlySourcePreview name={entryFile} text={source} />
           </div>
+        ) : view.screen === "source" &&
+          entryFile &&
+          altiumExtension(entryFile) &&
+          project !== null ? (
+          <Cover>
+            <Notice
+              title="Binary Altium document"
+              description="This document is view-only. Save an ASCII copy from Altium Designer to edit it by prompting."
+            />
+          </Cover>
         ) : null}
       </div>
       {notice === null && project?.truncated ? (
@@ -670,27 +910,36 @@ function CircuitPane(props: CircuitPaneProps) {
           cwd={cwd}
           file={entryFile}
           build={
-            !cwd
-              ? { state: "unavailable", reason: "Open a project to report its circuit's routing." }
-              : props.failed
+            props.nativeError !== undefined
+              ? {
+                  state: "unavailable",
+                  reason: "Native design previews contain the saved routing.",
+                }
+              : !cwd
                 ? {
                     state: "unavailable",
-                    reason: "The project's files could not be read, so its circuit was not built.",
+                    reason: "Open a project to report its circuit's routing.",
                   }
-                : project !== null && entryFile === null
-                  ? { state: "unavailable", reason: "This project has no circuit to build yet." }
-                  : viewerFailed
-                    ? {
-                        state: "unavailable",
-                        reason:
-                          "The circuit viewer didn't start, so the circuit was not built. Close this and choose Try again.",
-                      }
-                    : {
-                        state:
-                          view.running || (phases === null && view.executionError === null)
-                            ? "building"
-                            : "built",
-                      }
+                : props.failed
+                  ? {
+                      state: "unavailable",
+                      reason:
+                        "The project's files could not be read, so its circuit was not built.",
+                    }
+                  : project !== null && entryFile === null
+                    ? { state: "unavailable", reason: "This project has no circuit to build yet." }
+                    : viewerFailed
+                      ? {
+                          state: "unavailable",
+                          reason:
+                            "The circuit viewer didn't start, so the circuit was not built. Close this and choose Try again.",
+                        }
+                      : {
+                          state:
+                            view.running || (phases === null && view.executionError === null)
+                              ? "building"
+                              : "built",
+                        }
           }
           phases={phases ?? []}
           onRebuild={() => setRebuilds((count) => count + 1)}
@@ -724,6 +973,7 @@ function helpForView(
 function CircuitViewTabs(props: {
   readonly tabs: ReturnType<typeof viewTabs>;
   readonly screen: CircuitScreen;
+  readonly companionScreen: CircuitScreen | null;
   readonly unmuted: ReadonlySet<RenderedViewId>;
   readonly errorCount: number;
   readonly running: boolean;
@@ -767,7 +1017,10 @@ function CircuitViewTabs(props: {
           groupWidth - measuredTabs.reduce((total, tab) => total + tab.width, 0);
         let remaining = width - trigger.getBoundingClientRect().width - rowGap - groupOverhead;
         const pinned = new Set<CircuitScreen>();
-        for (const id of ["analog_simulation", props.screen] as const) {
+        const priority = props.companionScreen
+          ? [props.screen, props.companionScreen]
+          : (["analog_simulation", props.screen] as const);
+        for (const id of priority) {
           if (pinned.has(id)) continue;
           const tab = measuredTabs.find((tab) => tab.id === id);
           if (tab && tab.width <= remaining) {
@@ -791,7 +1044,7 @@ function CircuitViewTabs(props: {
 
     measure();
     return observeResize([row, ruler, group], measure);
-  }, [props.screen]);
+  }, [props.screen, props.companionScreen]);
 
   const isMuted = (id: CircuitScreen) =>
     id !== "source" && id !== "errors" && !props.unmuted.has(id);
@@ -811,6 +1064,7 @@ function CircuitViewTabs(props: {
             onValueChange={(value) => {
               const next = value[0] as CircuitScreen | undefined;
               if (next !== undefined) props.onPick(next);
+              else if (props.screen === props.companionScreen) props.onPick(props.screen);
             }}
           >
             {visible.map(({ id, label }) => {
@@ -904,6 +1158,7 @@ function CircuitViewer(props: {
   /** What the viewer draws for it. Null while that is not known yet. */
   readonly files: ViewerFiles | null;
   readonly screen: CircuitScreen;
+  readonly onTabRequest: (file: string, tab: string) => boolean;
   /** True while the panel shows a notice or the source over the frame. */
   readonly covered: boolean;
   /** Raised to run the same files again. */
@@ -920,13 +1175,10 @@ function CircuitViewer(props: {
   const fsMap = props.files?.fsMap ?? null;
   const mainComponentPath = props.files?.mainComponentPath ?? null;
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const onTabRequest = useEffectEvent(props.onTabRequest);
   // What the viewer last received. Its events are about the file named here.
   const sentRef = useRef<
-    | ({
-        readonly file: string;
-        readonly rebuilds: number;
-      } & ViewerFiles)
-    | null
+    ({ readonly file: string; readonly rebuilds: number } & ViewerFiles) | null
   >(null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the viewer frame's messages and gives up waiting for it after a timeout
@@ -946,6 +1198,7 @@ function CircuitViewer(props: {
       if (message.kind === "autorouter_phase_input") return;
       const sentFile = sentRef.current?.file;
       if (sentFile === undefined) return;
+      if (message.kind === "tab_requested" && onTabRequest(sentFile, message.tab)) return;
       if (message.kind === "autorouter_phases") {
         onPhases?.({ file: sentFile, phases: message.phases });
         return;
@@ -979,12 +1232,7 @@ function CircuitViewer(props: {
         runframe_type: "runframe_props_changed",
         // The files go once: resending them would run the circuit again for a change of tab.
         runframe_props: filesChanged
-          ? viewerFileProps({
-              fsMap,
-              mainComponentPath,
-              screen,
-              rebuilds,
-            })
+          ? viewerFileProps({ fsMap, mainComponentPath, screen, rebuilds })
           : viewerTabProps(screen),
       },
       VIEWER_FRAME.targetOrigin,

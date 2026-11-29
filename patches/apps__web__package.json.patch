@@ -1,0 +1,23 @@
+Bundles the native KiCad and Altium converters with the web app for local preview.
+
+diff --git a/apps/web/package.json b/apps/web/package.json
+index fd3aca76ad247c3101889df922e29f104f8de909..1dea401bd3abe5e22b9fefb4b8df7ad426469c3b 100644
+--- a/apps/web/package.json
++++ b/apps/web/package.json
+@@ -57,6 +57,8 @@
+     "@tiptap/pm": "^3.31.3",
+     "@tiptap/react": "^3.31.3",
+     "@tiptap/starter-kit": "^3.31.3",
++    "altium-to-circuit-json": "0.0.116",
++    "altiumts": "0.0.95",
+     "canvas-confetti": "1.9.4",
+     "class-variance-authority": "^0.7.1",
+     "culori": "^4.0.2",
+@@ -72,6 +74,7 @@
+     "jsonc-parser": "3.3.1",
+     "jszip": "3.10.1",
+     "katex": "^0.18.2",
++    "kicad-to-circuit-json": "0.0.155",
+     "lucide-react": "^0.564.0",
+     "mdast-util-from-markdown": "^2.0.3",
+     "micromark-util-combine-extensions": "^2.0.1",

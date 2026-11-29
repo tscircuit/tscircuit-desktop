@@ -1,4 +1,11 @@
+import { altiumExtension } from "@t3tools/shared/altium";
+import { kiCadExtension } from "@t3tools/shared/kicad";
 import type { ThreadRightPanelState } from "../rightPanelStore";
+
+export interface PlaybackSelection {
+  readonly scope: string;
+  readonly id: string;
+}
 
 /** tscircuit desktop: the right-panel tab that renders a tscircuit file with RunFrame. */
 export interface CircuitSurface {
@@ -8,6 +15,8 @@ export interface CircuitSurface {
   relativePath?: string;
   /** One optional comparison pane below the primary circuit view. */
   split?: boolean;
+  /** Paused archive selection, scoped to workspace, thread and TSX entrypoint. */
+  playbackSelection?: PlaybackSelection | null;
 }
 
 export const circuitSurface = (relativePath?: string): CircuitSurface =>
@@ -33,7 +42,10 @@ export const isCircuitJsonPath = (path: string): boolean =>
   /(^|[\\/])(?:[^\\/]*\.)?circuit\.json$/i.test(path);
 
 const isCircuitSourcePath = (path: string): boolean =>
-  /\.tsx$/i.test(path) || isCircuitJsonPath(path);
+  /\.tsx$/i.test(path) ||
+  isCircuitJsonPath(path) ||
+  kiCadExtension(path) !== undefined ||
+  altiumExtension(path) !== undefined;
 
 /**
  * Opening a .tsx or Circuit JSON shows it in the Circuit tab. Returns null to fall through to
@@ -52,7 +64,14 @@ export function openTsxInCircuitTab(
     isOpen: true,
     activeSurfaceId: surface.id,
     surfaces: alreadyOpen
-      ? current.surfaces.map((entry) => (entry.kind === "circuit" ? surface : entry))
+      ? current.surfaces.map((entry) =>
+          entry.kind === "circuit"
+            ? {
+                ...surface,
+                ...(entry.playbackSelection ? { playbackSelection: entry.playbackSelection } : {}),
+              }
+            : entry,
+        )
       : [...current.surfaces, surface],
   };
 }

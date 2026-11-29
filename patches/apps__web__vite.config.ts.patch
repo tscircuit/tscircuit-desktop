@@ -1,7 +1,7 @@
-Discover Desktop tests outside src while keeping browser tests out of the unit suite.
+Discovers Desktop tests and prebundles the native preview workers’ dependencies for browser tests.
 
 diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts
-index 08071f7eeaf64e93217e7a267a6ceb6c59223157..dc1c7ce4333433ac7bfd0d5629ceca9841dc134c 100644
+index 08071f7eeaf64e93217e7a267a6ceb6c59223157..e4aa99a3ca45c4d85a4a64b5b57396685071bb24 100644
 --- a/apps/web/vite.config.ts
 +++ b/apps/web/vite.config.ts
 @@ -44,7 +44,9 @@ const configuredRelayTracingDataset = repoEnv.VITE_RELAY_OTLP_TRACES_DATASET?.tr
@@ -26,7 +26,17 @@ index 08071f7eeaf64e93217e7a267a6ceb6c59223157..dc1c7ce4333433ac7bfd0d5629ceca98
      hookTimeout: 15_000,
      testTimeout: 15_000,
      setupFiles: [
-@@ -131,7 +133,7 @@ const browserTestProject = {
+@@ -109,6 +111,9 @@ const browserTestProject = {
+   optimizeDeps: {
+     include: [
+       "vite-plus/test/browser",
++      "altium-to-circuit-json",
++      "altiumts",
++      "kicad-to-circuit-json",
+       "@base-ui/react/autocomplete",
+       "saxes",
+       "@betteroffice/docx/editor",
+@@ -131,7 +136,7 @@ const browserTestProject = {
    },
    test: {
      name: "browser",

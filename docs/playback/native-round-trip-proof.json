@@ -1,0 +1,324 @@
+{
+  "basePr": "78e37a45975b60bb95cdecce4514b50cc426faf1",
+  "main": "a317878",
+  "viewer": "0.0.3303",
+  "platform": "Linux x86_64 production Web build, isolated local server; not packaged Electron",
+  "delayedReadHeld": true,
+  "restoredHash": "5b50f67d9a8848f54f8ee04df3872f62fdafd2d37a03d7b24eefd6dc003d8776",
+  "baseline": {
+    "eval": 1,
+    "viewerWorkers": 1,
+    "nativeWorkers": [],
+    "viewerWorkerDetails": [
+      {
+        "bytes": 566,
+        "kind": "other",
+        "prefix": "\n            const early = [];\n            const keep = (event) => early.push(event);\n            se"
+      }
+    ]
+  },
+  "beforeRestore": {
+    "eval": 1,
+    "viewerWorkers": 3,
+    "nativeWorkers": [
+      "http://127.0.0.1:3777/assets/kiCad.worker-B2RCEs0e.js",
+      "http://127.0.0.1:3777/assets/kiCad.worker-B2RCEs0e.js",
+      "/assets/worker-CPu5BpZb.js",
+      "/assets/worker-CPu5BpZb.js",
+      "/assets/worker-CPu5BpZb.js",
+      "/assets/worker-CPu5BpZb.js",
+      "http://127.0.0.1:3777/assets/kiCad.worker-B2RCEs0e.js"
+    ],
+    "viewerWorkerDetails": [
+      {
+        "bytes": 566,
+        "kind": "other",
+        "prefix": "\n            const early = [];\n            const keep = (event) => early.push(event);\n            se"
+      },
+      {
+        "bytes": 534950,
+        "kind": "other",
+        "prefix": "\"use strict\";(()=>{var z4=Object.create;var i5=Object.defineProperty;var $4=Object.getOwnPropertyDes"
+      },
+      {
+        "bytes": 534950,
+        "kind": "other",
+        "prefix": "\"use strict\";(()=>{var z4=Object.create;var i5=Object.defineProperty;var $4=Object.getOwnPropertyDes"
+      }
+    ]
+  },
+  "afterArchive": {
+    "eval": 1,
+    "viewerWorkers": 3,
+    "nativeWorkers": [
+      "http://127.0.0.1:3777/assets/kiCad.worker-B2RCEs0e.js",
+      "http://127.0.0.1:3777/assets/kiCad.worker-B2RCEs0e.js",
+      "/assets/worker-CPu5BpZb.js",
+      "/assets/worker-CPu5BpZb.js",
+      "/assets/worker-CPu5BpZb.js",
+      "/assets/worker-CPu5BpZb.js",
+      "http://127.0.0.1:3777/assets/kiCad.worker-B2RCEs0e.js"
+    ],
+    "viewerWorkerDetails": [
+      {
+        "bytes": 566,
+        "kind": "other",
+        "prefix": "\n            const early = [];\n            const keep = (event) => early.push(event);\n            se"
+      },
+      {
+        "bytes": 534950,
+        "kind": "other",
+        "prefix": "\"use strict\";(()=>{var z4=Object.create;var i5=Object.defineProperty;var $4=Object.getOwnPropertyDes"
+      },
+      {
+        "bytes": 534950,
+        "kind": "other",
+        "prefix": "\"use strict\";(()=>{var z4=Object.create;var i5=Object.defineProperty;var $4=Object.getOwnPropertyDes"
+      }
+    ]
+  },
+  "measurements": {
+    "rows": [
+      {
+        "id": "schematic_net_label_18",
+        "top": 486.99249447356755,
+        "bottom": 491.8680707119793
+      },
+      {
+        "id": "schematic_net_label_27",
+        "top": 492.97613705169255,
+        "bottom": 497.8517132901043
+      },
+      {
+        "id": "schematic_net_label_34",
+        "top": 498.9598101473957,
+        "bottom": 503.8353558682293
+      },
+      {
+        "id": "schematic_net_label_23",
+        "top": 504.9434527255207,
+        "bottom": 509.81902896393245
+      },
+      {
+        "id": "schematic_net_label_12",
+        "top": 510.9270953036457,
+        "bottom": 515.8026715420575
+      },
+      {
+        "id": "schematic_net_label_11",
+        "top": 516.9107683993487,
+        "bottom": 521.7863141201825
+      },
+      {
+        "id": "schematic_net_label_1",
+        "top": 522.8944109774737,
+        "bottom": 527.7699566983075
+      }
+    ],
+    "gaps": [
+      1.1080663397132184,
+      1.1080968572913434,
+      1.1080968572913434,
+      1.1080663397132184,
+      1.1080968572912298,
+      1.1080968572912298
+    ],
+    "crosses": [
+      "schematic_component_36"
+    ]
+  },
+  "nativeInputs": {
+    "unoInput": {
+      "source_component": 56,
+      "pcb_component": 56,
+      "pcb_port": 256,
+      "pcb_plated_hole": 85,
+      "pcb_silkscreen_text": 61,
+      "pcb_fabrication_note_text": 103,
+      "pcb_silkscreen_path": 216,
+      "pcb_fabrication_note_path": 240,
+      "pcb_courtyard_outline": 52,
+      "pcb_solder_paste": 174,
+      "pcb_smtpad": 174,
+      "pcb_hole": 2,
+      "pcb_courtyard_rect": 1,
+      "pcb_fabrication_note_rect": 2,
+      "pcb_courtyard_circle": 3,
+      "source_port": 252,
+      "source_net": 80,
+      "source_trace": 80,
+      "pcb_trace": 188,
+      "pcb_via": 75,
+      "pcb_copper_pour": 23,
+      "pcb_cutout": 4,
+      "pcb_board": 1,
+      "pcb_copper_text": 1
+    },
+    "altiumBoardInput": {
+      "source_net": 35,
+      "source_trace": 35,
+      "pcb_board": 1,
+      "source_component": 38,
+      "source_port": 144,
+      "pcb_component": 38,
+      "pcb_courtyard_outline": 35,
+      "pcb_copper_pour": 23,
+      "pcb_silkscreen_path": 37,
+      "pcb_keepout": 16,
+      "pcb_trace": 549,
+      "pcb_silkscreen_rect": 7,
+      "pcb_port": 144,
+      "pcb_smtpad": 110,
+      "pcb_plated_hole": 34,
+      "pcb_hole": 4,
+      "pcb_silkscreen_graphic": 34,
+      "pcb_silkscreen_text": 102,
+      "pcb_fabrication_note_text": 2,
+      "pcb_silkscreen_line": 7729,
+      "pcb_via": 266
+    },
+    "altiumSchematicInput": {
+      "schematic_sheet": 1,
+      "source_component": 38,
+      "source_port": 144,
+      "schematic_port": 144,
+      "schematic_component": 38,
+      "schematic_text": 143,
+      "schematic_path": 37,
+      "schematic_line": 45,
+      "schematic_rect": 5,
+      "schematic_circle": 1,
+      "source_net": 25,
+      "source_trace": 40,
+      "schematic_trace": 154,
+      "schematic_net_label": 37,
+      "schematic_graphic": 1,
+      "schematic_group": 1
+    }
+  },
+  "targets": {
+    "schematicTarget": {
+      "path": "Arduino UNO.kicad_sch",
+      "promptVerification": "Actual chat target function covered by focused browser navigation regression; no chat sent in built client."
+    },
+    "boardTarget": {
+      "path": "Arduino UNO.kicad_pcb",
+      "promptVerification": "Actual chat target function covered by focused browser navigation regression; no chat sent in built client."
+    },
+    "restoredTarget": {
+      "path": "index.tsx",
+      "promptVerification": "Actual chat target function covered by focused browser navigation regression; no chat sent in built client."
+    },
+    "sourceTarget": {
+      "path": "index.tsx",
+      "promptVerification": "Actual chat target function covered by focused browser navigation regression; no chat sent in built client."
+    },
+    "altiumBoard": {
+      "path": "NODEMCU_ESP12.PcbDoc",
+      "promptVerification": "Actual chat target function covered by focused browser navigation regression; no chat sent in built client."
+    },
+    "altiumSchematic": {
+      "path": "NODEMCU_ESP12.SchDoc",
+      "promptVerification": "Actual chat target function covered by focused browser navigation regression; no chat sent in built client."
+    }
+  },
+  "unchangedProjectFiles": {
+    "index.tsx": "79b3b43900aba85c51fb14f953fa2d7d29703dfff4f1de183b2f4bd0b4429090",
+    "package.json": "de843ec7aad6b9b59a48cd19a30737f21b8cc812324ce1eb99d9443c99f57365",
+    "ATMEGA328P-PU.kicad_sch": "0671a9e2a325c9c5ddae96d846eae1d2229cc2b00ff4d6ae3553c6df79d84e15",
+    "Arduino UNO.kicad_pcb": "1b078b77026f4e8fd5de7cc6c7b6fff3daf454014e5e0873b7a6d0cdd77958f9",
+    "Arduino UNO.kicad_sch": "06c02510f0775f6fc2f7cd8c65d4b52a5e775a8749d5180a835d1aba950c2d7b",
+    "Headers.kicad_sch": "a55c9d53fc41a284f02ff9f904f8ea9ae74b479f4cc2dc3ea073ea426a1b27b3",
+    "Power.kicad_sch": "6fb7117b7acc24c18be08c4c2122f474b11298e5c8d159829038e5e9de1c87e0",
+    "NODEMCU_ESP12.PcbDoc": "5060fb6f0e80af09c8d5af376038a4e55044b28ae1d4dfa6a1fa354a6ea1e2f2",
+    "NODEMCU_ESP12.SchDoc": "cd415e8afcc7b47f2a0d7acf1e3a41d2304c4c4f02a70744d710ce24ba09707d",
+    "dist/index/circuit.json": "96cacb6a204f8641983bc6092026828d19b02bf0319873059ed91864ea846aec",
+    ".tscircuit-build-history/2026-11-25T17-50-56.343Z/dist/index/circuit.json": "5b50f67d9a8848f54f8ee04df3872f62fdafd2d37a03d7b24eefd6dc003d8776",
+    ".tscircuit-build-history/2026-11-25T17-52-24.150Z/dist/index/circuit.json": "328ccaede48be2c5f5c18a339ad2cb859d0cbbbfcacea1c9c04f19518caf3f41"
+  },
+  "rpcTags": [
+    "Request",
+    "Ack",
+    "project-favicon",
+    "Interrupt",
+    "Ping",
+    "draft-workspace-file"
+  ],
+  "rpcNames": [
+    "orchestration.subscribeShell",
+    "projects.readFile",
+    "server.discoverSourceControl",
+    "orchestration.dispatchCommand",
+    "orchestration.getArchivedShellSnapshot",
+    "orchestration.subscribeThread",
+    "server.reportClientActivity",
+    "projects.listEntries"
+  ],
+  "nativeConversionExpected": true,
+  "fixtures": [
+    {
+      "path": "uno/ATMEGA328P-PU.kicad_sch",
+      "bytes": 103493,
+      "sha256": "0671a9e2a325c9c5ddae96d846eae1d2229cc2b00ff4d6ae3553c6df79d84e15",
+      "url": "https://raw.githubusercontent.com/sabogalc/KiCad-Arduino-Boards/0a25ca25953efb3fb045616e7c676a554ceaabc1/KiCad%20Projects/Uno/Arduino%20Uno/ATMEGA328P-PU.kicad_sch"
+    },
+    {
+      "path": "uno/Arduino UNO.kicad_pcb",
+      "bytes": 898221,
+      "sha256": "1b078b77026f4e8fd5de7cc6c7b6fff3daf454014e5e0873b7a6d0cdd77958f9",
+      "url": "https://raw.githubusercontent.com/sabogalc/KiCad-Arduino-Boards/0a25ca25953efb3fb045616e7c676a554ceaabc1/KiCad%20Projects/Uno/Arduino%20Uno/Arduino%20UNO.kicad_pcb"
+    },
+    {
+      "path": "uno/Arduino UNO.kicad_sch",
+      "bytes": 149340,
+      "sha256": "06c02510f0775f6fc2f7cd8c65d4b52a5e775a8749d5180a835d1aba950c2d7b",
+      "url": "https://raw.githubusercontent.com/sabogalc/KiCad-Arduino-Boards/0a25ca25953efb3fb045616e7c676a554ceaabc1/KiCad%20Projects/Uno/Arduino%20Uno/Arduino%20UNO.kicad_sch"
+    },
+    {
+      "path": "uno/Headers.kicad_sch",
+      "bytes": 53701,
+      "sha256": "a55c9d53fc41a284f02ff9f904f8ea9ae74b479f4cc2dc3ea073ea426a1b27b3",
+      "url": "https://raw.githubusercontent.com/sabogalc/KiCad-Arduino-Boards/0a25ca25953efb3fb045616e7c676a554ceaabc1/KiCad%20Projects/Uno/Arduino%20Uno/Headers.kicad_sch"
+    },
+    {
+      "path": "uno/Power.kicad_sch",
+      "bytes": 102809,
+      "sha256": "6fb7117b7acc24c18be08c4c2122f474b11298e5c8d159829038e5e9de1c87e0",
+      "url": "https://raw.githubusercontent.com/sabogalc/KiCad-Arduino-Boards/0a25ca25953efb3fb045616e7c676a554ceaabc1/KiCad%20Projects/Uno/Arduino%20Uno/Power.kicad_sch"
+    },
+    {
+      "path": "altium/NODEMCU_ESP12.PcbDoc",
+      "bytes": 4480512,
+      "sha256": "5060fb6f0e80af09c8d5af376038a4e55044b28ae1d4dfa6a1fa354a6ea1e2f2",
+      "url": "https://raw.githubusercontent.com/nodemcu/nodemcu-devkit/b0f19d6d1c49b6db4aef56ddba789a7f92f6ecce/NODEMCU_ESP12.PcbDoc"
+    },
+    {
+      "path": "altium/NODEMCU_ESP12.SchDoc",
+      "bytes": 258048,
+      "sha256": "cd415e8afcc7b47f2a0d7acf1e3a41d2304c4c4f02a70744d710ce24ba09707d",
+      "url": "https://raw.githubusercontent.com/nodemcu/nodemcu-devkit/b0f19d6d1c49b6db4aef56ddba789a7f92f6ecce/NODEMCU_ESP12.SchDoc"
+    }
+  ],
+  "capturedAt": "2026-11-29T21:33:56.227Z",
+  "source": {
+    "tree": "1e0cd8b308236b4cd0223f9563a44c3dce580bce",
+    "overlayTreeSha": "ca7b34e3f6a9b9b306706dfb6ca7db1204807107",
+    "prParent": "78e37a45975b60bb95cdecce4514b50cc426faf1",
+    "mainParent": "a317878baae031819d5c73370a4060bc7e827a15"
+  },
+  "viewerBundleSha256": "b97e52f3d3396cd12b0a58d805f88f668239c536b045e881496d5b53cf6b2e56",
+  "converters": {
+    "kicad-to-circuit-json": "0.0.155",
+    "altium-to-circuit-json": "0.0.116"
+  },
+  "archiveOnlyWorkerStarts": 0,
+  "archiveOnlySourceEvaluations": 0,
+  "notes": [
+    "Recording is twice real-time playback speed; all visible states are from the actual production Web build.",
+    "Native file conversion and source preview highlighting may start their own workers. Archive restoration starts zero viewer workers (3 to 3); source evaluations stay 1 to 1 throughout the native/archive round trip.",
+    "Chat prompt targeting is verified by the focused store-backed browser regression; no agent message was sent from this built client.",
+    "All project source, native inputs, disk outputs and retained archives have identical before/after hashes. App UI state changes are expected; no project-file write or terminal/build procedure was observed.",
+    "The source worker wrapper and two additional native-viewer workers were recorded, without assuming that every worker is a source evaluator.",
+    "Packaged Electron and PCB bitmap rendering were not verified."
+  ]
+}

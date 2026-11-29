@@ -20,6 +20,18 @@ To reproduce, run `tsci build` three times with those resistor values, then chan
 
 [Watch the updated controls](playback-controls.mp4) · [Build hashes and playback counters](playback-controls-proof.json). Three additional native CLI builds appeared while the panel stayed open, increasing the list from three to six saved builds. Pause held the selected artifact through five seconds of browser-clock advancement; Resume continued from that build. Source evaluations stayed **3 → 3**, and worker starts stayed **1 → 1**. The recording shows the final refresh and control interaction. The demo uses the CLI's `--disable-parts-engine` option to avoid external parts lookup.
 
+## KiCad, Altium, and a paused archive
+
+The combined candidate uses main `a317878` and pins **tscircuit 0.0.3303**, the renderer in Desktop v0.1.71. It retains the shared native preview and companion navigation from #38, #39 and #41.
+
+[Watch the native round trip](native-round-trip.mp4) (2× speed) · [Exact fixtures, hashes, counters and measurements](native-round-trip-proof.json) · [Uno schematic](uno-schematic.png).
+
+In the production Web build on Linux x86_64, a paused TSX archive read was held while Files unmounted the Circuit panel. The pinned Arduino Uno PCB converted successfully (56 components); its companion schematic opened with six positive U3 label gaps (about 1.108 SVG units each) and exactly one R1 DNP cross. Source followed the schematic and PCB. Returning through Files to `index.tsx` restored the original archive hash and a drawable saved view, even after native Source was last selected.
+
+Source evaluations stayed **1 → 1** through the native/archive round trip. Restoring the archive started **zero viewer workers (3 → 3)**. Native conversion and source highlighting use separate workers. All project source, native inputs, outputs and archives kept their hashes; no project-file write or terminal/build RPC was observed. The same run converted and navigated the pinned NodeMCU Altium PCB and companion schematic (38 components each). Chat prompt targeting is verified by the focused browser regression using the actual store-backed prompt function; no chat was sent in the built client.
+
+A single added navigation regression covers unmounting, a delayed stale read, retaining the paused build, native Source/chat targets, and keeping current source out of the historical pane. It failed first with component-local selection (`Live` instead of the saved build), then independently with the inherited Source preference; both failures are fixed.
+
 ## Validation and limits
 
 The focused browser test covers split-pane JSON loading, discarded late reads, workspace isolation, and returning live without resending source. Unit coverage checks archive discovery and entrypoint isolation, plus invalid and oversized artifacts. The native demo uses real CLI outputs and measures actual worker starts and source-evaluation calls.
