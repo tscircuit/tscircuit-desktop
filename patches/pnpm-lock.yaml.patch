@@ -1,10 +1,39 @@
-Declare jsdom for offline React DOM regressions of CircuitHub tab retention, quote details and project quote history.
+Pins the KiCad converter and its runtime dependencies for the bundled preview.
 
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 744838ebefa9b571ab2bcd6bf696bf764546b22f..0dc0f6a040d21e85616ba69dd5abefa15d7a31f5 100644
+index 744838ebefa9b571ab2bcd6bf696bf764546b22f..8b2284f47b9c1c8fa5429559e5207ae11da26720 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
-@@ -1322,6 +1322,9 @@ importers:
+@@ -268,6 +268,9 @@ catalogs:
+       version: 11.0.5
+ 
+ overrides:
++  kicad-to-circuit-json>typescript: '-'
++  kicadts>typescript: '-'
++  format-si-unit>typescript: '-'
+   react-native-image-viewing: 0.2.2
+   mdast-util-math: 3.0.0
+   micromark-extension-llm-math: 3.1.0
+@@ -354,7 +357,7 @@ overrides:
+   '@vercel/routing-utils>path-to-regexp': 6.3.0
+   '@vercel/config>zod': 4.6.7
+ 
+-packageExtensionsChecksum: sha256-18pwcgTDbqYFYAzCw8OfBYuC2btyq6aJSLhE/gjTJb4=
++packageExtensionsChecksum: sha256-622XcutJNL/ygtJll8w/B31vdbEOnN0J/KqlhsueRN8=
+ 
+ pnpmfileChecksum: sha256-h8NLkl2dhhbQKbAHnoo4rQ3tYV96igLQxJ7la6dsbSc=
+ 
+@@ -1207,6 +1210,9 @@ importers:
+       katex:
+         specifier: ^0.18.2
+         version: 0.18.10
++      kicad-to-circuit-json:
++        specifier: 0.0.154
++        version: 0.0.154(format-si-unit@0.0.14)
+       lucide-react:
+         specifier: ^0.564.0
+         version: 0.564.0(react@19.3.0)
+@@ -1322,6 +1328,9 @@ importers:
        gt:
          specifier: 2.27.0
          version: 2.27.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
@@ -14,3 +43,207 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..0dc0f6a040d21e85616ba69dd5abefa1
        micromark-util-types:
          specifier: 'catalog:'
          version: 2.0.2
+@@ -4479,6 +4488,14 @@ packages:
+     cpu: [x64, arm64]
+     os: [darwin, linux, win32, android]
+ 
++  '@flatten-js/core@1.6.14':
++    resolution: {integrity: sha512-9Aa7Y+tTDtTGjL2mH5dYAGeY43CISj0w1DxQ0MPxgWnwVuIJV6jzRlTNHGSeJEnleMngldwdZORarOMcszqpLg==}
++    engines: {node: '>=4.2.4'}
++
++  '@flatten-js/interval-tree@2.0.3':
++    resolution: {integrity: sha512-Lv3eaITqU20WD+5W8L7JeJdjDXC9hfTUEzY0cRLx/sXj1+P3XdK6Fig4UdxvsekakTK8XeOwnpAKEpTI728U4g==}
++    engines: {node: '>=16.0.0'}
++
+   '@floating-ui/core@1.7.5':
+     resolution: {integrity: sha512-1Ih4WTWyw0+lKyFMcBHGbb5U5FtuHJuujoyyr5zTaWS5EYMeT6Jb2AuDeftsCsEuchO+mM2ij5+q9crhydzLhQ==}
+ 
+@@ -7241,6 +7258,13 @@ packages:
+   '@ts-morph/common@0.29.0':
+     resolution: {integrity: sha512-35oUmphHbJvQ/+UTwFNme/t2p3FoKiGJ5auTjjpNTop2dyREspirjMy82PLSC1pnDJ8ah1GU98hwpVt64YXQsg==}
+ 
++  '@tscircuit/circuit-json-util@0.0.135':
++    resolution: {integrity: sha512-4sQvqHpeh5m4YTjUHSWP0pBzw0u29m/+AXTLEKOqNGR7qlGinUyQKI8s+7y9V37YbYOuuwfhny9KO6FU4T2u8Q==}
++    peerDependencies:
++      circuit-json: '>=0.0.560'
++      transformation-matrix: '*'
++      zod: '3'
++
+   '@tweenjs/tween.js@23.1.3':
+     resolution: {integrity: sha512-vJmvvwFxYuGnF2axRtPYocag6Clbb5YS7kLL+SO/TeVFzHqDIWrNKYtcsPMibjDx9O+bu+psAy9NKfWklassUA==}
+ 
+@@ -8299,6 +8323,11 @@ packages:
+     resolution: {integrity: sha512-77PSwercCZU2Fc4sX94eF8k8Pxte6JAwL4/ICZLFjJLqegs7kCuAsqqj/70NQF6TvDpgFjkubQB2FW2ZZddvQg==}
+     engines: {node: '>=8'}
+ 
++  circuit-json@0.0.560:
++    resolution: {integrity: sha512-J1xEIGCpjuefl92FxPJOk+JirC8wm/J3tAag8V4xG+HOj7THSOz/fnIPk2n2ExUM8xVLm5sOuGkN0Lj8Gd7Z4g==}
++    peerDependencies:
++      format-si-unit: '*'
++
+   class-variance-authority@0.7.1:
+     resolution: {integrity: sha512-Ka+9Trutv7G8M6WT6SeiRWz792K5qEqIGEGzXKhAE6xOWAY6pPH8U+9IY3oCMv6kqTmLsv7Xh/2w2RigkePMsg==}
+ 
+@@ -9637,6 +9666,9 @@ packages:
+     resolution: {integrity: sha512-vKatAh4SlVfgbv+YtmhiRjhEMJsYpsG1Y2rMQtR+SVSbytsSD1YGzDIcrAJmdFec88u/+VoGmxnl+80gL1tRCQ==}
+     engines: {node: '>= 6'}
+ 
++  format-si-unit@0.0.14:
++    resolution: {integrity: sha512-HjWPswASCwjjZtEOLugBXENtV0MeySzXVUQKJREhr5N0moWatjBYshTgfetUnPYl07nFgq3uEACsXffA9oE5Hw==}
++
+   format@0.2.2:
+     resolution: {integrity: sha512-wzsgA6WOq+09wrU1tsJ09udeR/YZRaeArL9e1wPbFg3GG2yDnC2ldKpxs4xunpFF9DgqCqOIra3bc1HWrJ37Ww==}
+     engines: {node: '>=0.4.x'}
+@@ -10226,6 +10258,12 @@ packages:
+   keyv@4.5.4:
+     resolution: {integrity: sha512-oxVHkHR/EJf2CNXnWxRLW6mg7JyCCUcG0DtEGmL2ctUo1PNTin1PUil+r/+4r5MpVgC/fn1kjsx7mjSujKqIpw==}
+ 
++  kicad-to-circuit-json@0.0.154:
++    resolution: {integrity: sha512-BcvlphWYRRQKUDKCR+QbEDgeSNHr9q6S2HBxjERNmrgS2tQn7gemYtuEq+SzxYp0me4LCkGuXldtRiM9z/JZzQ==}
++
++  kicadts@0.0.64:
++    resolution: {integrity: sha512-7MOW2ZEGWEliozK/cdTndyJaDNYYdgMqa/PDxbSdErGB2zTZYwaPUri1QwRHr3YgjJFSZGBMWPoxBfIQQio9GQ==}
++
+   kleur@3.0.3:
+     resolution: {integrity: sha512-eTIzlVOSUR+JxdDFepEYcBMtZ9Qqdef+rnzWdRZuMbOywu5tO2w2N7rqjoANZ5k9vywhL6Br1VRjUIgTQx4E8w==}
+     engines: {node: '>=6'}
+@@ -11135,6 +11173,9 @@ packages:
+   parse5@8.0.1:
+     resolution: {integrity: sha512-z1e/HMG90obSGeidlli3hj7cbocou0/wa5HacvI3ASx34PecNjNQeaHNo5WIZpWofN9kgkqV1q5YvXe3F0FoPw==}
+ 
++  parsel-js@1.2.3:
++    resolution: {integrity: sha512-kJHFmSNnujpusFfVEXjNaoJ09VYHF8Ih0aVUn7Clu+Ug8AFoA2wx7Ezh17JfW4+vhm/lauAd9A+//uFkmydZtQ==}
++
+   parseurl@1.3.3:
+     resolution: {integrity: sha512-CiyeOxFT/JZyN5m0z9PfXw4SCBJ6Sygz1Dpl0wqjlhDEGGBP1GnsUVEL0p63hoG1fcj3fHynXi9NYO4nWOL+qQ==}
+     engines: {node: '>= 0.8'}
+@@ -12329,6 +12370,9 @@ packages:
+     resolution: {integrity: sha512-6+cemagaGsOC8X3XWPCn7Ek+jjwyH2/NdTyBcEH7FtFjC3Ciyih2Xx6/GSRirZolxmxENtbvfwu1WV5RzutgCw==}
+     engines: {node: '>=22'}
+ 
++  transformation-matrix@2.16.1:
++    resolution: {integrity: sha512-tdtC3wxVEuzU7X/ydL131Q3JU5cPMEn37oqVLITjRDSDsnSHVFzW2JiCLfZLIQEgWzZHdSy3J6bZzvKEN24jGA==}
++
+   trim-lines@3.0.1:
+     resolution: {integrity: sha512-kRj8B+YHZCc9kQYdWfJB2/oUl9rA99qbowYYBtr4ui4mZyAQ2JpvVBd/6U2YloATfqBhBTSMhTpgBHtU0Mf3Rg==}
+ 
+@@ -13016,16 +13060,21 @@ packages:
+   yuku-core@0.19.0:
+     resolution: {integrity: sha512-kYK9e1XdfirNhkipzW0wmMcSWcVF/CWnuugodfVYRCUwvoBefweL9HzB96OiKEhsx78V5WbUxbJqlizMX869Qg==}
+     engines: {node: '>=14.18.0'}
++    deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
+ 
+   yuku-parser@0.19.0:
+     resolution: {integrity: sha512-XrBh9ZiQK5mJVRxZBAvD6LwRyAYrK3MFtH3+onyuxFL5hFD44EC3QOmIC1FjTj6H2MMwq46/NAI+NZxLZPZgxg==}
+     engines: {node: '>=14.18.0'}
++    deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
+ 
+   zod-to-json-schema@3.25.2:
+     resolution: {integrity: sha512-O/PgfnpT1xKSDeQYSCfRI5Gy3hPf91mKVDuYLUHZJMiDFptvP41MSnWofm8dnCm0256ZNfZIM7DSzuSMAFnjHA==}
+     peerDependencies:
+       zod: ^3.25.28 || ^4
+ 
++  zod@3.25.76:
++    resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
++
+   zod@4.6.7:
+     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
+ 
+@@ -15162,6 +15211,14 @@ snapshots:
+       '@ff-labs/fff-bin-win32-arm64': 0.11.0
+       '@ff-labs/fff-bin-win32-x64': 0.11.0
+ 
++  '@flatten-js/core@1.6.14':
++    dependencies:
++      '@flatten-js/interval-tree': 2.0.3
++
++  '@flatten-js/interval-tree@2.0.3':
++    dependencies:
++      tslib: 2.8.1
++
+   '@floating-ui/core@1.7.5':
+     dependencies:
+       '@floating-ui/utils': 0.2.11
+@@ -17279,6 +17336,14 @@ snapshots:
+       path-browserify: 1.0.1
+       tinyglobby: 0.2.17
+ 
++  '@tscircuit/circuit-json-util@0.0.135(circuit-json@0.0.560(format-si-unit@0.0.14))(transformation-matrix@2.16.1)(zod@3.25.76)':
++    dependencies:
++      '@flatten-js/core': 1.6.14
++      circuit-json: 0.0.560(format-si-unit@0.0.14)
++      parsel-js: 1.2.3
++      transformation-matrix: 2.16.1
++      zod: 3.25.76
++
+   '@tweenjs/tween.js@23.1.3': {}
+ 
+   '@tybys/wasm-util@0.10.4':
+@@ -18512,6 +18577,11 @@ snapshots:
+ 
+   ci-info@4.4.0: {}
+ 
++  circuit-json@0.0.560(format-si-unit@0.0.14):
++    dependencies:
++      format-si-unit: 0.0.14
++      zod: 3.25.76
++
+   class-variance-authority@0.7.1:
+     dependencies:
+       clsx: 2.1.1
+@@ -19837,6 +19907,8 @@ snapshots:
+       hasown: 2.0.4
+       mime-types: 2.1.35
+ 
++  format-si-unit@0.0.14: {}
++
+   format@0.2.2: {}
+ 
+   formatly@0.7.0:
+@@ -20565,6 +20637,19 @@ snapshots:
+     dependencies:
+       json-buffer: 3.0.1
+ 
++  kicad-to-circuit-json@0.0.154(format-si-unit@0.0.14):
++    dependencies:
++      '@flatten-js/core': 1.6.14
++      '@tscircuit/circuit-json-util': 0.0.135(circuit-json@0.0.560(format-si-unit@0.0.14))(transformation-matrix@2.16.1)(zod@3.25.76)
++      circuit-json: 0.0.560(format-si-unit@0.0.14)
++      kicadts: 0.0.64
++      transformation-matrix: 2.16.1
++      zod: 3.25.76
++    transitivePeerDependencies:
++      - format-si-unit
++
++  kicadts@0.0.64: {}
++
+   kleur@3.0.3: {}
+ 
+   kleur@4.1.5: {}
+@@ -22028,6 +22113,8 @@ snapshots:
+     dependencies:
+       entities: 8.1.0
+ 
++  parsel-js@1.2.3: {}
++
+   parseurl@1.3.3: {}
+ 
+   path-browserify@1.0.1: {}
+@@ -23452,6 +23539,8 @@ snapshots:
+       '@transcribe-cpp/linux-x64-cpu-vulkan': 0.4.1
+       '@transcribe-cpp/win32-x64-cpu-vulkan': 0.4.1
+ 
++  transformation-matrix@2.16.1: {}
++
+   trim-lines@3.0.1: {}
+ 
+   trough@2.2.0: {}
+@@ -24156,6 +24245,8 @@ snapshots:
+     dependencies:
+       zod: 4.6.7
+ 
++  zod@3.25.76: {}
++
+   zod@4.6.7: {}
+ 
+   zustand@5.0.14(@types/react@19.3.0)(react@19.3.0)(use-sync-external-store@1.6.0(react@19.3.0)):

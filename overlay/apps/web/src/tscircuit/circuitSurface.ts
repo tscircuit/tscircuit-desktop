@@ -1,3 +1,4 @@
+import { kiCadExtension } from "@t3tools/shared/kicad";
 import type { ThreadRightPanelState } from "../rightPanelStore";
 
 /** tscircuit desktop: the right-panel tab that renders a tscircuit file with RunFrame. */
@@ -33,7 +34,7 @@ export const isCircuitJsonPath = (path: string): boolean =>
   /(^|[\\/])(?:[^\\/]*\.)?circuit\.json$/i.test(path);
 
 const isCircuitSourcePath = (path: string): boolean =>
-  /\.tsx$/i.test(path) || isCircuitJsonPath(path);
+  /\.tsx$/i.test(path) || isCircuitJsonPath(path) || kiCadExtension(path) !== undefined;
 
 /**
  * Opening a .tsx or Circuit JSON shows it in the Circuit tab. Returns null to fall through to

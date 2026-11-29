@@ -50,6 +50,14 @@ Then, in the app:
 
 The Circuit tab reads the project's files directly, so there is no dev server to start and no address bar. It re-renders when the agent finishes an edit, when you save a file, and when the window regains focus.
 
+### Open a KiCad file
+
+Choose **File → Open KiCad File…**, or search for **Open KiCad File** in the command palette. Select a board (`.kicad_pcb`), schematic (`.kicad_sch`), footprint (`.kicad_mod`), symbol library (`.kicad_sym`), or project (`.kicad_pro`). A project previews its same-named board and schematic when they are beside the project file. KiCad files in the project's Files panel also open in the Circuit tab.
+
+The file's folder opens as a local workspace. With the KiCad preview selected, ask in chat for an edit such as “Move the R1 footprint 2 mm to the right.” The agent receives the native filename and saves the edit in KiCad format. The viewer converts the saved file to Circuit JSON in memory. **Source** shows the original KiCad text.
+
+When a board has a companion schematic in its folder, choose **Schematic** to open that file. Desktop looks for a matching filename, then for the root schematic recorded in the board. Choose **PCB** to return to the board. **Source** and chat follow the file you are viewing.
+
 ### Install it on a Mac
 
 Download the newest `.dmg` from [Releases](https://github.com/tscircuit/tscircuit-desktop/releases), open it, and drag tscircuit desktop to Applications. Builds are for Apple Silicon.

@@ -1,10 +1,21 @@
-Expose the shared Node CircuitHub workflow to desktop and server without duplicating login, expiry, cancellation or quoting behavior.
+Export both KiCad extension helpers and the shared CircuitHub account and quote workflow.
 
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index 9df772f66d238133484b213f76a6047df97c3b8f..8afd3c515a9a545e319ef6200808f516082467b8 100644
+index 9df772f66d238133484b213f76a6047df97c3b8f..a51bf2f58c6d543c2a59df077cc46d08e4534203 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
-@@ -550,6 +550,18 @@
+@@ -43,6 +43,10 @@
+       "types": "./src/textDirection.ts",
+       "import": "./src/textDirection.ts"
+     },
++    "./kicad": {
++      "types": "./src/kicad.ts",
++      "import": "./src/kicad.ts"
++    },
+     "./projectFavicon": {
+       "types": "./src/projectFavicon.ts",
+       "import": "./src/projectFavicon.ts"
+@@ -550,6 +554,18 @@
      "./speech": {
        "types": "./src/speech.ts",
        "import": "./src/speech.ts"

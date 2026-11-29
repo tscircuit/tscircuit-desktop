@@ -1,0 +1,17 @@
+Opens a native KiCad file from the File menu.
+
+diff --git a/apps/desktop/src/window/DesktopApplicationMenu.ts b/apps/desktop/src/window/DesktopApplicationMenu.ts
+index fa96d85320ae73bb85d7b46238dd3f1202b053f1..d5cd234bd49e4234f9be71360e6a2f44a1af420b 100644
+--- a/apps/desktop/src/window/DesktopApplicationMenu.ts
++++ b/apps/desktop/src/window/DesktopApplicationMenu.ts
+@@ -190,6 +190,10 @@ export const make = Effect.gen(function* () {
+       {
+         label: "File",
+         submenu: [
++          {
++            label: "Open KiCad File…",
++            click: () => runMenuEffect("open-kicad-file", dispatchMenuAction("open-kicad-file")),
++          },
+           ...(environment.platform === "darwin"
+             ? []
+             : [

@@ -1,19 +1,20 @@
 Adds "Report autorouter bug" and "Order board" to the command palette. The items are built in apps/web/src/tscircuit/autorouterReportCommand.tsx and orderCommands.tsx; this file only lists them among the actions.
 
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index 68049f1f8430ec417c2f25df8d64b26f8f6f10c3..eeb4c7071c5997d4dcca3d9cd9f31abcdd06ce62 100644
+index 68049f1f8430ec417c2f25df8d64b26f8f6f10c3..40521ad3e35fd3e6f888f72885869abf189d5a0b 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
-@@ -247,6 +247,8 @@ import {
+@@ -247,6 +247,9 @@ import {
  } from "./CommandPaletteAddProject";
  import { useCommandPaletteThreadItems } from "./CommandPaletteThreadItems";
  import { useCommandPaletteThemeItems } from "./CommandPaletteThemeItems";
 +import { useAutorouterReportItem } from "../tscircuit/autorouterReportCommand";
++import { dispatchMenuAction } from "../shortcuts/dispatcher";
 +import { orderPaletteItem } from "../tscircuit/orderCommands";
  import {
    CommandPaletteVirtualizedResults,
    scrollCommandPaletteRowIntoView,
-@@ -517,6 +519,7 @@ function OpenCommandPaletteDialog(props: {
+@@ -517,6 +520,7 @@ function OpenCommandPaletteDialog(props: {
    const keybindings = useAtomValue(primaryServerKeybindingsAtom);
    const providersByEnvironment = useEnvironmentProviders();
    const { changeThemeItem, changeAppearanceItem, themeEditorItem } = useCommandPaletteThemeItems();
@@ -21,7 +22,7 @@ index 68049f1f8430ec417c2f25df8d64b26f8f6f10c3..eeb4c7071c5997d4dcca3d9cd9f31abc
    const currentView = viewStack.at(-1)?.view ?? null;
    const threadSearchQuery = currentView === null && !isActionsOnly ? deferredQuery : "";
    const [browseGeneration, setBrowseGeneration] = useState(0);
-@@ -1348,6 +1351,11 @@ function OpenCommandPaletteDialog(props: {
+@@ -1348,6 +1352,11 @@ function OpenCommandPaletteDialog(props: {
      });
    }
  
@@ -33,3 +34,20 @@ index 68049f1f8430ec417c2f25df8d64b26f8f6f10c3..eeb4c7071c5997d4dcca3d9cd9f31abc
    if (activeThreadKey !== null && supportsThreadFind) {
      actionItems.push({
        kind: "action",
+@@ -1591,6 +1600,16 @@ function OpenCommandPaletteDialog(props: {
+     },
+   };
+   actionItems.push(addProjectAction);
++  if (window.desktopBridge?.pickKiCadFile) {
++    actionItems.push({
++      kind: "action",
++      value: "action:open-kicad-file",
++      title: "Open KiCad File",
++      searchTerms: ["KiCad", "PCB", "schematic", "footprint", "symbol library"],
++      icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
++      run: async () => dispatchMenuAction("open-kicad-file"),
++    });
++  }
+ 
+   if (wslAddProjectEnvironmentOption) {
+     actionItems.push({

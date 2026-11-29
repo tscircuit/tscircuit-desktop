@@ -280,6 +280,16 @@ export async function readBuiltCircuitJson(
   relativePath: string,
   signal: AbortSignal,
 ): Promise<string | null> {
+  const file = await readWorkspacePreviewFile(environmentId, cwd, relativePath, signal);
+  return !file || file.exists === false || file.truncated ? null : file.contents;
+}
+
+export async function readWorkspacePreviewFile(
+  environmentId: EnvironmentId,
+  cwd: string,
+  relativePath: string,
+  signal: AbortSignal,
+): Promise<FileRead | null> {
   const result = await executeAtomQuery(
     appAtomRegistry,
     projectEnvironment.readFile({
@@ -288,7 +298,5 @@ export async function readBuiltCircuitJson(
     }),
     { ...QUERY_OPTIONS, signal },
   );
-  if (result._tag !== "Success") return null;
-  const file = result.value;
-  return file.exists === false || file.truncated ? null : file.contents;
+  return result._tag === "Success" ? result.value : null;
 }

@@ -1,7 +1,7 @@
-Expose the typed CircuitHub request bridge to the trusted application renderer.
+Expose both the native KiCad picker and typed CircuitHub requests through the trusted desktop bridge.
 
 diff --git a/apps/desktop/src/preload.ts b/apps/desktop/src/preload.ts
-index a538b821ff77c2502c22439b40bfa7b67d94743b..70c1a3d1fd053bf2df22a2c4ca4f72f3e1682f52 100644
+index a538b821ff77c2502c22439b40bfa7b67d94743b..60c85880f121138d18b1b8006db2975a0f12fc9b 100644
 --- a/apps/desktop/src/preload.ts
 +++ b/apps/desktop/src/preload.ts
 @@ -104,6 +104,7 @@ function unwrapEnsureSshEnvironmentResult(result: unknown) {
@@ -12,3 +12,11 @@ index a538b821ff77c2502c22439b40bfa7b67d94743b..70c1a3d1fd053bf2df22a2c4ca4f72f3
    getAppBranding: () => {
      const result = ipcRenderer.sendSync(IpcChannels.GET_APP_BRANDING_CHANNEL);
      if (typeof result !== "object" || result === null) {
+@@ -237,6 +238,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
+     ipcRenderer.invoke(IpcChannels.SET_WSL_BACKEND_ENABLED_CHANNEL, enabled),
+   setWslDistro: (distro) => ipcRenderer.invoke(IpcChannels.SET_WSL_DISTRO_CHANNEL, distro),
+   setWslOnly: (enabled) => ipcRenderer.invoke(IpcChannels.SET_WSL_ONLY_CHANNEL, enabled),
++  pickKiCadFile: () => ipcRenderer.invoke(IpcChannels.PICK_KICAD_FILE_CHANNEL, undefined),
+   pickFolder: (options) => ipcRenderer.invoke(IpcChannels.PICK_FOLDER_CHANNEL, options),
+   pickProjectFavicon: (initialPath) =>
+     ipcRenderer.invoke(IpcChannels.PICK_PROJECT_FAVICON_CHANNEL, initialPath),

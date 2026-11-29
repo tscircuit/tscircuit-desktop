@@ -1,0 +1,33 @@
+Supplies the runtime imports omitted from the KiCad converter’s npm dependencies.
+
+diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
+index c93a9b4ad7f4979e6d156ce366ec8e3623ae3916..245850962ca4cce8b5b49a1906d575da7512786a 100644
+--- a/pnpm-workspace.yaml
++++ b/pnpm-workspace.yaml
+@@ -99,6 +99,10 @@ catalog:
+   unified: 11.0.5
+ 
+ overrides:
++  # These compiled libraries only use TypeScript during development.
++  "kicad-to-circuit-json>typescript": "-"
++  "kicadts>typescript": "-"
++  "format-si-unit>typescript": "-"
+   # Pin every patched package, including transitive dependencies, so lockfile-free
+   # release installs cannot drift past the patch. Update these with patchedDependencies.
+   react-native-image-viewing: 0.2.2
+@@ -213,6 +217,15 @@ overrides:
+   "@vercel/config>zod": 4.6.7
+ 
+ packageExtensions:
++  # The published KiCad converter lists its runtime imports as dev dependencies.
++  "kicad-to-circuit-json@0.0.154":
++    dependencies:
++      "@flatten-js/core": 1.6.14
++      "@tscircuit/circuit-json-util": 0.0.135
++      circuit-json: 0.0.560
++      kicadts: 0.0.64
++      transformation-matrix: 2.16.1
++      zod: ^3.25.76
+   "@clerk/expo@*":
+     dependencies:
+       "@expo/config-plugins": 58.0.12

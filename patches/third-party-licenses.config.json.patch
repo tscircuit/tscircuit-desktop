@@ -1,0 +1,14 @@
+Identifies the MIT license distributed with the KiCad converter.
+
+diff --git a/third-party-licenses.config.json b/third-party-licenses.config.json
+index 66eed772bebbf701b6d5bff4a9418eb441d70be8..6d44dbe0f2a9b2880c888fc86fe71829957a9325 100644
+--- a/third-party-licenses.config.json
++++ b/third-party-licenses.config.json
+@@ -229,6 +229,7 @@
+     }
+   ],
+   "packageOverrides": [
++    { "name": "kicad-to-circuit-json", "version": "0.0.154", "license": "MIT" },
+     {
+       "name": "entities",
+       "version": "8.1.0",

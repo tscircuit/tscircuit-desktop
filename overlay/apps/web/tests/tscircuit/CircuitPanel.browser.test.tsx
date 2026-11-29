@@ -15,6 +15,7 @@ vi.mock(import("../../src/tscircuit/projectFsMap"), () => ({
   }),
   pickEntryFile: () => "index.tsx",
   readBuiltCircuitJson: async () => null,
+  readWorkspacePreviewFile: async () => null,
 }));
 vi.mock(import("../../src/tscircuit/viewerFrame"), () => ({
   viewerFrame: () => ({ src: "about:blank", sandbox: "allow-scripts", targetOrigin: "*" }),
