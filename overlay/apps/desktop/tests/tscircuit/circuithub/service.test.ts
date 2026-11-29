@@ -1,3 +1,5 @@
+import * as Schema from "effect/Schema";
+import { CircuithubResponse } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import {
   createCircuithubService,
@@ -32,6 +34,7 @@ const input = (): Extract<CircuithubRequest, { action: "create" }> => ({
     content: "design",
   })),
 });
+const decodeResponse = Schema.decodeUnknownSync(CircuithubResponse);
 function setup(
   options: {
     failAuth?: boolean;
@@ -39,6 +42,7 @@ function setup(
     importFailed?: boolean;
     provisional?: boolean;
     manual?: boolean;
+    rich?: boolean;
     duplicateName?: boolean;
   } = {},
 ) {
@@ -101,6 +105,41 @@ function setup(
         quantity: body.quantity,
         status: options.manual ? "manual_quote_required" : "ready",
         state: "current",
+        ...(options.rich
+          ? {
+              revisionNumber: 3,
+              type: "assembled",
+              createdAt: "2026-11-29T12:00:00Z",
+              expiresAt: "2026-11-29T13:00:00Z",
+              locked: false,
+              blockers: [{ code: "insufficient_stock", bomLineIds: [42] }],
+              promotions: [
+                {
+                  type: "grid_proto",
+                  quantity: body.quantity,
+                  status: "out_of_capacity",
+                  summary: "Capacity unavailable",
+                  estimate: {
+                    quantity: 1,
+                    totalPrice: "10.00",
+                    unitPrice: "10.00",
+                    priorityTotalPrice: null,
+                    savings: null,
+                  },
+                },
+              ],
+              designFeedback: [
+                {
+                  id: "grid_proto",
+                  type: "grid_proto",
+                  summary: "Change board thickness",
+                  reasons: ["Use 1.6mm"],
+                  potential: null,
+                  docsUrl: "javascript:alert(1)",
+                },
+              ],
+            }
+          : {}),
         orderable: !options.manual,
         manualQuoteReasons: options.manual
           ? [{ code: "board_capabilities", message: "Board requires manual pricing." }]
@@ -112,7 +151,25 @@ function setup(
                 id: 7,
                 service: "Grid Proto",
                 checkoutUrl: "https://app.circuithub.com/checkout/7",
-                price: { manufacturingTotal: "125.50", manufacturingUnitPrice: "25.10" },
+                fabricationCountry: options.rich ? "US" : null,
+                assemblyLine: options.rich ? "us_grid" : null,
+                shipDate: { earliest: "2026-12-08", latest: "2026-12-10" },
+                price: {
+                  manufacturingTotal: "125.50",
+                  manufacturingUnitPrice: "25.10",
+                  ...(options.rich
+                    ? {
+                        lineItems: [
+                          { type: "custom", label: "Consignment handling", amount: "145.50" },
+                        ],
+                        manufacturingSubtotal: "145.50",
+                        discounts: [
+                          { type: "account", code: null, label: "Your pricing", amount: "20.00" },
+                        ],
+                        excludes: ["shipping", "tax"],
+                      }
+                    : {}),
+                },
               },
             ],
       });
@@ -135,6 +192,55 @@ function setup(
 }
 
 describe("CircuitHub integration", () => {
+  it("carries vendor quote details through the shared wire contract without inferring or re-discounting prices", async () => {
+    const { service } = setup({ rich: true });
+    try {
+      const result = decodeResponse(await service.request({ ...input(), quantities: [1] }));
+      expect(result.quote?.quotes[0]).toMatchObject({
+        revisionNumber: 3,
+        state: "current",
+        type: "assembled",
+        locked: false,
+        expiresAt: "2026-11-29T13:00:00Z",
+        blockerDetails: [{ code: "insufficient_stock", bomLineIds: [42] }],
+        promotions: [
+          { status: "out_of_capacity", estimate: { priorityTotalPrice: null, savings: null } },
+        ],
+        designFeedback: [{ docsUrl: null, potential: null, reasons: ["Use 1.6mm"] }],
+        offers: [
+          {
+            fabricationCountry: "US",
+            assemblyLine: "us_grid",
+            total: "125.50",
+            shipDate: { earliest: "2026-12-08", latest: "2026-12-10" },
+            breakdown: {
+              lineItems: [{ label: "Consignment handling", amount: "145.50" }],
+              manufacturingSubtotal: "145.50",
+              discounts: [{ amount: "20.00" }],
+              excludes: ["shipping", "tax"],
+            },
+          },
+        ],
+      });
+    } finally {
+      service.close();
+    }
+  });
+  it("keeps unavailable legacy breakdowns unknown rather than inventing zero discounts", async () => {
+    const { service } = setup();
+    try {
+      const result = decodeResponse(await service.request({ ...input(), quantities: [1] }));
+      expect(result.quote?.quotes[0]?.offers[0]?.breakdown).toEqual({
+        lineItems: null,
+        manufacturingSubtotal: null,
+        discounts: null,
+        excludes: ["shipping", "tax"],
+      });
+    } finally {
+      service.close();
+    }
+  });
+
   it("preserves manual quote status and vendor reasons without manufacturing offers", async () => {
     const { service } = setup({ manual: true });
     const result = await service.request({ ...input(), quantities: [1] });

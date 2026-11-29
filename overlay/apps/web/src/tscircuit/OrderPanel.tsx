@@ -17,6 +17,8 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
 
+import { projectQuoteHistory } from "./projectQuoteHistory";
+import type { QuoteHistoryStore } from "./quoteHistory";
 import { expectedBuild } from "./builtCircuit";
 import { Cover, Notice, useBuiltCircuit } from "./CircuitPanel";
 import { circuitTabFile } from "./circuitSurface";
@@ -96,6 +98,7 @@ export default function OrderPanel(props: {
 }) {
   const { environmentId, cwd, visible, workspaceMutationId } = props;
   const mode = props.mode ?? "order";
+  const quoteHistory = cwd ? projectQuoteHistory(environmentId, cwd) : undefined;
   const { threadRef } = props;
   const chosenFile = useRightPanelStore((state) => {
     const surface = selectThreadRightPanelState(state.byThreadKey, threadRef).surfaces.find(
@@ -173,6 +176,12 @@ export default function OrderPanel(props: {
   return (
     <OrderPage
       mode={mode}
+      quoteHistory={quoteHistory}
+      sourceHash={
+        project.hashedFiles
+          ? (expectedBuild(entryFile, project.hashedFiles)?.sourceHash ?? null)
+          : null
+      }
       visible={visible}
       onOpenCircuithub={() => openCircuithubPane(threadRef, entryFile)}
       key={viewerAttempt}
@@ -257,6 +266,8 @@ type EstimateOutcome =
   | { readonly status: "failed"; readonly message: string };
 
 function OrderPage(props: {
+  readonly quoteHistory: QuoteHistoryStore | undefined;
+  readonly sourceHash: string | null;
   readonly mode: "order" | "circuithub";
   readonly visible: boolean;
   readonly onOpenCircuithub: () => void;
@@ -456,6 +467,9 @@ function OrderPage(props: {
             <CircuithubQuotePanel
               key={`${entryFile}:circuithub`}
               projectName={projectName}
+              history={props.quoteHistory}
+              sourceFile={entryFile}
+              sourceHash={props.sourceHash}
               run={run}
               circuitJsonText={circuitJsonText}
               visible={props.visible}

@@ -1,3 +1,4 @@
+import type { CircuithubQuoteMetadata, CircuithubPriceBreakdown } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 /** CircuitHub v1 operations shared with tscircuit/cli's CircuitHub integration (MIT). */
 export interface Upload {
@@ -6,7 +7,7 @@ export interface Upload {
   uploadUrl: string;
   headers?: readonly (readonly [string, string])[];
 }
-export interface Quote {
+export interface Quote extends CircuithubQuoteMetadata {
   id: number;
   quantity: number;
   currency?: string;
@@ -16,10 +17,15 @@ export interface Quote {
     id: number;
     service: string;
     checkoutUrl?: string;
-    price: { manufacturingTotal: string; manufacturingUnitPrice?: string };
+    price: Partial<CircuithubPriceBreakdown> & {
+      manufacturingTotal: string;
+      manufacturingUnitPrice?: string;
+    };
+    fabricationCountry?: string | null;
+    assemblyLine?: string | null;
     shipDate?: { earliest?: string; latest?: string };
   }[];
-  blockers?: { code: string }[];
+  blockers?: { code: string; bomLineIds?: number[] }[];
   manualQuoteReasons?: { code: string; message: string }[];
 }
 export interface Board {

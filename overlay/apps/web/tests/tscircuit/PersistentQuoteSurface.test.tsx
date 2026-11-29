@@ -40,10 +40,47 @@ const quote: CircuithubResponse = {
         status: "ready",
         orderable: true,
         blockers: [],
+        revisionNumber: 3,
+        state: "current",
+        type: "assembled",
+        locked: false,
+        createdAt: "2026-11-29T12:00:00Z",
+        expiresAt: "2099-11-29T13:00:00Z",
+        promotions: [
+          {
+            type: "grid_proto",
+            quantity: 1,
+            status: "requires_changes",
+            summary: "Change the design to qualify",
+            designFeedbackId: "grid_proto",
+          },
+        ],
+        designFeedback: [
+          {
+            id: "grid_proto",
+            type: "grid_proto",
+            summary: "Use thinner boards",
+            reasons: ["Change thickness to 1.6mm"],
+            potential: null,
+            docsUrl: "https://api.circuithub.com/docs/guides/design-feedback",
+          },
+        ],
         offers: [
           {
             id: 1,
-            service: "Standard",
+            service: "priority",
+            fabricationCountry: "US",
+            assemblyLine: "us_grid",
+            shipDate: { earliest: "2026-12-08", latest: "2026-12-10" },
+            breakdown: {
+              lineItems: [
+                { type: "boards", label: "Boards", amount: "100" },
+                { type: "future", label: "Special handling", amount: "45" },
+              ],
+              manufacturingSubtotal: "145",
+              discounts: [{ type: "account", code: null, label: "Your pricing", amount: "20" }],
+              excludes: ["shipping", "tax"],
+            },
             total: "125",
             unitPrice: "125",
             ships: null,
@@ -173,6 +210,18 @@ it.each([
       expect(container.textContent).toContain("Project 12 · revision 24");
       expect(container.textContent).toContain("$125.00");
       expect(container.textContent).toContain("Prices ready");
+      expect(container.textContent).toContain("United States");
+      expect(container.textContent).toContain("us_grid");
+      expect(container.textContent).toContain("2026-12-08 – 2026-12-10");
+      const details = container.querySelector("details")!;
+      await act(async () => details.querySelector("summary")!.click());
+      expect(details.open).toBe(true);
+      expect(details.textContent).toContain("Special handling");
+      expect(details.textContent).toContain("Your pricing");
+      expect(details.textContent).toContain("−$20.00");
+      expect(details.textContent).toContain("2099-11-29T13:00:00Z");
+      expect(details.textContent).toContain("Change thickness to 1.6mm");
+      expect(details.textContent).toContain("shipping, tax");
     }
     expect(button("Quote new revision").disabled).toBe(false);
     expect(prepareFiles).toHaveBeenCalledTimes(1);
@@ -187,5 +236,133 @@ it.each([
     expect(container.textContent).not.toContain("CircuitHub could not process this design");
     await render(circuit, [circuit], "thread-b");
     expect(container.querySelector('section[aria-label="CircuitHub manufacturing"]')).toBeNull();
+  },
+);
+
+it.each(["browser", "native"])(
+  "restores project history after remount and refreshes the saved revision without uploading (%s)",
+  async (mode) => {
+    const records: import("../../src/tscircuit/quoteHistory").SavedQuote[] = [];
+    let failSave = mode === "browser";
+    const history = {
+      load: vi.fn(async () => [...records]),
+      save: vi.fn(async (record: import("../../src/tscircuit/quoteHistory").SavedQuote) => {
+        if (failSave) {
+          failSave = false;
+          throw new Error("Read-only project");
+        }
+        records.unshift(record);
+      }),
+    };
+    let uploads = 0;
+    const api = vi.fn(async (request) => {
+      if (request.action === "workspaces")
+        return { ...response, workspaces: [{ slug: "test-team", name: "Test team" }] };
+      if (request.action === "create")
+        return ++uploads === 1
+          ? quote
+          : {
+              ...quote,
+              quote: {
+                ...quote.quote!,
+                revisionId: 25,
+                quotes: quote.quote!.quotes.map((entry) => ({ ...entry, id: 3 })),
+              },
+            };
+      if (request.action === "refresh")
+        return {
+          ...quote,
+          quote: {
+            ...quote.quote!,
+            quotes: quote.quote!.quotes.map((entry) => ({ ...entry, id: 2 })),
+          },
+        };
+      return response;
+    });
+    if (mode === "native")
+      Object.defineProperty(window, "desktopBridge", {
+        configurable: true,
+        value: { circuithub: api } as unknown as DesktopBridge,
+      });
+    else requestBrowser.mockImplementation(api);
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    roots.push(root);
+    const prepare = vi.fn(async () => ({ "board.kicad_pcb": "pcb" }));
+    const renderPanel = (sourceHash: string) =>
+      root.render(
+        <CircuithubQuotePanel
+          projectName="board"
+          sourceFile="index.tsx"
+          sourceHash={sourceHash}
+          history={history}
+          ready
+          run={1}
+          circuitJsonText={null}
+          files={prepare}
+        />,
+      );
+    const button = (text: string) =>
+      Array.from(container.querySelectorAll("button")).find((node) => node.textContent === text)!;
+    await act(async () => renderPanel("hash-a"));
+    await act(async () => {
+      const projectId = container.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        projectId,
+        "12",
+      );
+      projectId.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => button("Quote new revision").click());
+    if (mode === "browser") {
+      expect(container.textContent).toContain("Read-only project");
+      expect(container.textContent).toContain("Project 12 · revision 24");
+      await act(async () => button("Retry saving quote").click());
+    }
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      sourceHash: "hash-a",
+      result: { projectId: 12, revisionId: 24 },
+    });
+    await act(async () => root.render(null));
+    await act(async () => renderPanel("hash-b"));
+    expect(container.textContent).toContain("Project 12 · revision 24");
+    expect(container.textContent).toContain("Quote is for an earlier version");
+    expect(container.querySelector<HTMLInputElement>('input[inputmode="numeric"]')?.value).toBe(
+      "12",
+    );
+    await act(async () => button("Refresh prices").click());
+    expect(api).toHaveBeenCalledWith({
+      action: "refresh",
+      projectId: 12,
+      revisionId: 24,
+      quantities: [1],
+    });
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(records).toHaveLength(2);
+    expect(records[0]?.sourceHash).toBe("hash-a");
+    expect(records[0]?.result.quotes[0]?.id).toBe(2);
+    expect(records[1]?.result.quotes[0]?.id).toBe(1);
+    expect(container.textContent).toContain("Quote is for an earlier version");
+    await act(async () => button("Quote new revision").click());
+    expect(prepare).toHaveBeenCalledTimes(2);
+    expect(records).toHaveLength(3);
+    expect(records[0]).toMatchObject({ sourceHash: "hash-b", result: { revisionId: 25 } });
+    expect(records[1]?.result.revisionId).toBe(24);
+    expect(container.textContent).toContain("Project 12 · revision 25");
+    expect(container.textContent).not.toContain("Quote is for an earlier version");
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Saved quotes"]')!
+        .click(),
+    );
+    const oldQuote = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
+      (node) => node.textContent?.includes("Revision 24"),
+    );
+    expect(oldQuote).toBeDefined();
+    await act(async () => oldQuote!.click());
+    expect(container.textContent).toContain("Project 12 · revision 24");
+    expect(container.textContent).toContain("Quote is for an earlier version");
   },
 );

@@ -272,6 +272,20 @@ export function createCircuithubService(options: Options) {
           quantity: result.quantity,
           currency: result.currency ?? "USD",
           status: result.status,
+          revisionNumber: result.revisionNumber ?? null,
+          createdAt: result.createdAt ?? null,
+          expiresAt: result.expiresAt ?? null,
+          state: result.state ?? null,
+          type: result.type ?? null,
+          locked: result.locked ?? null,
+          superseded: result.superseded ?? null,
+          promotions: result.promotions ?? [],
+          designFeedback: (result.designFeedback ?? []).map((feedback) => ({
+            ...feedback,
+            reasons: feedback.reasons ?? [],
+            potential: feedback.potential ?? null,
+            docsUrl: circuithubDocsUrl(feedback.docsUrl),
+          })),
           orderable: result.orderable === true,
           offers: result.offers.map((offer) => ({
             id: offer.id,
@@ -280,8 +294,26 @@ export function createCircuithubService(options: Options) {
             total: offer.price.manufacturingTotal,
             unitPrice: offer.price.manufacturingUnitPrice ?? null,
             ships: offer.shipDate?.latest ?? offer.shipDate?.earliest ?? null,
+            shipDate: offer.shipDate
+              ? {
+                  earliest: offer.shipDate.earliest ?? null,
+                  latest: offer.shipDate.latest ?? null,
+                }
+              : null,
+            fabricationCountry: offer.fabricationCountry ?? null,
+            assemblyLine: offer.assemblyLine ?? null,
+            breakdown: {
+              lineItems: offer.price.lineItems ?? null,
+              manufacturingSubtotal: offer.price.manufacturingSubtotal ?? null,
+              discounts: offer.price.discounts ?? null,
+              excludes: offer.price.excludes ?? ["shipping", "tax"],
+            },
           })),
           blockers: (result.blockers ?? []).map((blocker) => blocker.code),
+          blockerDetails: (result.blockers ?? []).map((blocker) => ({
+            code: blocker.code,
+            bomLineIds: blocker.bomLineIds ?? [],
+          })),
           manualQuoteReasons: result.manualQuoteReasons ?? [],
         });
       }
@@ -386,4 +418,19 @@ export function createCircuithubService(options: Options) {
       active?.abort();
     },
   };
+}
+
+/** Documentation is rendered as a link only for CircuitHub's HTTPS documentation hosts. */
+function circuithubDocsUrl(value: string | null): string | null {
+  try {
+    const url = new URL(value ?? "");
+    return url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      (url.hostname === "api.circuithub.com" || url.hostname === "docs.circuithub.com")
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
 }

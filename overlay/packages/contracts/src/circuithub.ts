@@ -47,12 +47,81 @@ export const CircuithubAccount = Schema.Struct({
 });
 export type CircuithubAccount = typeof CircuithubAccount.Type;
 
+// Optional metadata keeps older server/desktop responses compatible with newer clients.
+const MoneyLine = Schema.Struct({
+  type: Schema.String,
+  label: Schema.String,
+  amount: Schema.String,
+});
+export const CircuithubPriceBreakdown = Schema.Struct({
+  lineItems: Schema.NullOr(Schema.Array(MoneyLine)),
+  manufacturingSubtotal: Schema.NullOr(Schema.String),
+  discounts: Schema.NullOr(
+    Schema.Array(Schema.Struct({ ...MoneyLine.fields, code: Schema.NullOr(Schema.String) })),
+  ),
+  excludes: Schema.Array(Schema.String),
+});
+export type CircuithubPriceBreakdown = typeof CircuithubPriceBreakdown.Type;
+const PromotionEstimate = Schema.Struct({
+  quantity: Id,
+  totalPrice: Schema.String,
+  unitPrice: Schema.String,
+  priorityTotalPrice: Schema.NullOr(Schema.String),
+  savings: Schema.NullOr(Schema.String),
+});
+export const CircuithubQuoteMetadata = Schema.Struct({
+  revisionNumber: Schema.optional(Schema.NullOr(Id)),
+  createdAt: Schema.optional(Schema.NullOr(Schema.String)),
+  expiresAt: Schema.optional(Schema.NullOr(Schema.String)),
+  state: Schema.optional(Schema.NullOr(Schema.String)),
+  type: Schema.optional(Schema.NullOr(Schema.String)),
+  locked: Schema.optional(Schema.NullOr(Schema.Boolean)),
+  superseded: Schema.optional(
+    Schema.NullOr(Schema.Struct({ reason: Schema.String, replacedBy: Schema.NullOr(Id) })),
+  ),
+  promotions: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        type: Schema.String,
+        quantity: Id,
+        status: Schema.String,
+        summary: Schema.String,
+        offerId: Schema.optional(Id),
+        designFeedbackId: Schema.optional(Schema.String),
+        estimate: Schema.optional(Schema.NullOr(PromotionEstimate)),
+      }),
+    ),
+  ),
+  designFeedback: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        id: Schema.optional(Schema.String),
+        type: Schema.String,
+        summary: Schema.String,
+        reasons: Schema.Array(Schema.String),
+        docsUrl: Schema.NullOr(Schema.String),
+        potential: Schema.NullOr(
+          Schema.Struct({
+            quantity: Id,
+            totalPrice: Schema.String,
+            shipDate: Schema.String,
+            leadTimeBusinessDays: Schema.Number,
+            savings: Schema.NullOr(Schema.String),
+          }),
+        ),
+      }),
+    ),
+  ),
+});
+export type CircuithubQuoteMetadata = typeof CircuithubQuoteMetadata.Type;
+
 export const CircuithubQuoteResult = Schema.Struct({
   projectId: Id,
   revisionId: Id,
   camReady: Schema.Boolean,
   quotes: Schema.Array(
     Schema.Struct({
+      ...CircuithubQuoteMetadata.fields,
       id: Id,
       quantity: Id,
       currency: Schema.String,
@@ -66,9 +135,23 @@ export const CircuithubQuoteResult = Schema.Struct({
           total: Schema.String,
           unitPrice: Schema.NullOr(Schema.String),
           ships: Schema.NullOr(Schema.String),
+          fabricationCountry: Schema.optional(Schema.NullOr(Schema.String)),
+          assemblyLine: Schema.optional(Schema.NullOr(Schema.String)),
+          shipDate: Schema.optional(
+            Schema.NullOr(
+              Schema.Struct({
+                earliest: Schema.NullOr(Schema.String),
+                latest: Schema.NullOr(Schema.String),
+              }),
+            ),
+          ),
+          breakdown: Schema.optional(CircuithubPriceBreakdown),
         }),
       ),
       blockers: Schema.Array(Schema.String),
+      blockerDetails: Schema.optional(
+        Schema.Array(Schema.Struct({ code: Schema.String, bomLineIds: Schema.Array(Id) })),
+      ),
       manualQuoteReasons: Schema.optional(
         Schema.Array(Schema.Struct({ code: Schema.String, message: Schema.String })),
       ),

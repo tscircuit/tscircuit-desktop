@@ -1,0 +1,16 @@
+Declare jsdom for offline React DOM regressions of CircuitHub tab retention, quote details and project quote history.
+
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index 744838ebefa9b571ab2bcd6bf696bf764546b22f..0dc0f6a040d21e85616ba69dd5abefa15d7a31f5 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -1322,6 +1322,9 @@ importers:
+       gt:
+         specifier: 2.27.0
+         version: 2.27.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
++      jsdom:
++        specifier: ^30.0.1
++        version: 30.1.0(@noble/hashes@1.8.0)
+       micromark-util-types:
+         specifier: 'catalog:'
+         version: 2.0.2

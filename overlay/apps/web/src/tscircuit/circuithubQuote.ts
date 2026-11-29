@@ -33,3 +33,30 @@ export function chooseCircuithubWorkspace(
   if (workspaces.some((workspace) => workspace.slug === previous)) return previous;
   return workspaces.length === 1 ? workspaces[0]!.slug : "";
 }
+
+/** Revalidate links at the display boundary, including links read from editable project history. */
+export function safeCircuithubLink(value: string | null | undefined): string | null {
+  try {
+    const url = new URL(value ?? "");
+    return url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      (url.hostname === "circuithub.com" || url.hostname.endsWith(".circuithub.com"))
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function effectiveQuoteState(
+  quote: {
+    readonly state?: string | null | undefined;
+    readonly expiresAt?: string | null | undefined;
+  },
+  now: number,
+): string | null {
+  if (quote.state != null && quote.state !== "current") return quote.state;
+  const expires = quote.expiresAt == null ? NaN : Date.parse(quote.expiresAt);
+  return Number.isFinite(expires) && expires <= now ? "expired" : (quote.state ?? null);
+}
