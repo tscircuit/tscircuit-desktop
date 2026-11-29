@@ -22,9 +22,16 @@ export function routeViewerRequest(input: {
 }): ViewerRoute {
   if (!URL.canParse(input.requestUrl)) return { kind: "app" };
   const url = new URL(input.requestUrl);
-  if (url.host !== VIEWER_HOST) return { kind: "app" };
+  if (url.hostname.toLowerCase() !== VIEWER_HOST) return { kind: "app" };
+  const hasExtraAuthority =
+    url.port !== "" || url.username !== "" || url.password !== "";
+  const method = input.method.toUpperCase();
   // Anything else would fall through to the app's own page, and run it in the viewer's origin.
-  if (!VIEWER_FILES.has(url.pathname) || (input.method !== "GET" && input.method !== "HEAD")) {
+  if (
+    hasExtraAuthority ||
+    !VIEWER_FILES.has(url.pathname) ||
+    (method !== "GET" && method !== "HEAD")
+  ) {
     return { kind: "not_found" };
   }
   return { kind: "viewer", appUrl: `${url.protocol}//${input.appHost}${VIEWER_FOLDER}${url.pathname}` };
