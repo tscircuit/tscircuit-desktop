@@ -155,5 +155,8 @@ it.each([
   { seconds: 3600, renewAt: 3_301_000 },
   { seconds: 60, renewAt: 31_000 },
 ])("renews a $seconds second token without a short-token refresh loop", ({ seconds, renewAt }) => {
-  expect(tokenPair({ ...rotated, expires_in: seconds }, 1000, initial).renewAt).toBe(renewAt);
+  expect(
+    tokenPair({ body: { ...rotated, expires_in: seconds }, sentAt: 1000, previous: initial })
+      .renewAt,
+  ).toBe(renewAt);
 });

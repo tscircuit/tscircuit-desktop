@@ -46,7 +46,15 @@ function readCredentials(value: string): Credentials | null {
     return null;
   }
 }
-export function tokenPair(body: unknown, sentAt: number, previous: Pick<Credentials, "scope">) {
+export function tokenPair({
+  body,
+  sentAt,
+  previous,
+}: {
+  readonly body: unknown;
+  readonly sentAt: number;
+  readonly previous: Pick<Credentials, "scope">;
+}) {
   const t = body as {
     access_token?: unknown;
     refresh_token?: unknown;
@@ -75,7 +83,15 @@ export function tokenPair(body: unknown, sentAt: number, previous: Pick<Credenti
     scope: typeof t.scope === "string" ? t.scope : previous.scope,
   };
 }
-export async function postForm(fetchFn: typeof fetch, url: string, values: Record<string, string>) {
+export async function postForm({
+  fetch: fetchFn,
+  url,
+  values,
+}: {
+  readonly fetch: typeof fetch;
+  readonly url: string;
+  readonly values: Record<string, string>;
+}) {
   const response = await fetchFn(providerEndpoint(url), {
     method: "POST",
     redirect: "error",
@@ -169,12 +185,16 @@ export function createOAuthAccount(store: Store) {
         const previous = current;
         const sentAt = now();
         const refresh = async () => {
-          const result = await postForm(store.fetch, previous.tokenEndpoint, {
-            grant_type: "refresh_token",
-            refresh_token: previous.refreshToken,
-            client_id: previous.clientId,
+          const result = await postForm({
+            fetch: store.fetch,
+            url: previous.tokenEndpoint,
+            values: {
+              grant_type: "refresh_token",
+              refresh_token: previous.refreshToken,
+              client_id: previous.clientId,
+            },
           });
-          if (result.ok) tokenPair(result.body, sentAt, previous);
+          if (result.ok) tokenPair({ body: result.body, sentAt: sentAt, previous: previous });
           return result;
         };
         // CircuitHub permits one immediate retry of a lost refresh response within 30 seconds.
@@ -191,7 +211,10 @@ export function createOAuthAccount(store: Store) {
           throw new Error(
             `Could not renew CircuitHub sign-in (HTTP ${result.status}). Please try again.`,
           );
-        await save({ ...previous, ...tokenPair(result.body, sentAt, previous) });
+        await save({
+          ...previous,
+          ...tokenPair({ body: result.body, sentAt: sentAt, previous: previous }),
+        });
         return current!.accessToken;
       });
     },
@@ -199,9 +222,13 @@ export function createOAuthAccount(store: Store) {
       await load();
       return locked(async () => {
         if (current) {
-          const result = await postForm(store.fetch, current.revocationEndpoint, {
-            token: current.refreshToken,
-            client_id: current.clientId,
+          const result = await postForm({
+            fetch: store.fetch,
+            url: current.revocationEndpoint,
+            values: {
+              token: current.refreshToken,
+              client_id: current.clientId,
+            },
           });
           if (!result.ok)
             throw new Error(

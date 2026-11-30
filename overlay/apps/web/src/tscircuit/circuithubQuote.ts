@@ -1,3 +1,4 @@
+import type { CircuithubQuoteResult } from "@t3tools/contracts";
 export function parseCircuithubQuantities(text: string): readonly number[] {
   const values = text.split(",").map((value) => value.trim());
   if (
@@ -59,4 +60,41 @@ export function effectiveQuoteState(
   if (quote.state != null && quote.state !== "current") return quote.state;
   const expires = quote.expiresAt == null ? NaN : Date.parse(quote.expiresAt);
   return Number.isFinite(expires) && expires <= now ? "expired" : (quote.state ?? null);
+}
+
+export function mergeCircuithubResults(options: {
+  previous: CircuithubQuoteResult | null;
+  incoming: CircuithubQuoteResult;
+  requestedQuantities: readonly number[];
+  pendingQuantities: readonly number[];
+}): CircuithubQuoteResult {
+  const { previous, incoming, requestedQuantities, pendingQuantities } = options;
+  const sameRevision =
+    previous?.projectId === incoming.projectId && previous?.revisionId === incoming.revisionId;
+  const quotes = new Map(
+    (sameRevision ? previous.quotes : []).map((quote) => [quote.quantity, quote]),
+  );
+  for (const quote of incoming.quotes) quotes.set(quote.quantity, quote);
+  return {
+    ...incoming,
+    quotes: [...quotes.values()],
+    requestedQuantities: [
+      ...new Set([
+        ...(sameRevision
+          ? (previous.requestedQuantities ?? previous.quotes.map((quote) => quote.quantity))
+          : []),
+        ...requestedQuantities,
+      ]),
+    ],
+    pendingQuantities: [
+      ...new Set([
+        ...(sameRevision
+          ? (previous.pendingQuantities ?? []).filter(
+              (quantity) => !requestedQuantities.includes(quantity),
+            )
+          : []),
+        ...pendingQuantities,
+      ]),
+    ],
+  };
 }

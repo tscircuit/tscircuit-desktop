@@ -44,6 +44,7 @@ import {
   chooseCircuithubWorkspace,
   isCircuithubPriceReady,
   parseCircuithubQuantities,
+  mergeCircuithubResults,
   quotePrice,
   effectiveQuoteState,
   safeCircuithubLink,
@@ -136,7 +137,13 @@ export function CircuithubQuotePanel(props: {
       setClassificationChoice("other");
       setCustomClassification(record.exportClassification);
     }
-    setQuantities(record.result.quotes.map((quote) => quote.quantity).join(","));
+    setQuantities(
+      (record.result.pendingQuantities?.length
+        ? record.result.pendingQuantities
+        : (record.result.requestedQuantities ?? record.result.quotes.map((quote) => quote.quantity))
+      ).join(","),
+    );
+    setError(record.result.recoveryError ?? null);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- restores project-backed quote records independently of sign-in; never writes on load
   useEffect(() => {
@@ -170,7 +177,7 @@ export function CircuithubQuotePanel(props: {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- historyRefresh explicitly retries the project filesystem read
   }, [props.history, sourceFile, historyRefresh, restoreQuote]);
   const persistQuote = async (record: SavedQuote) => {
-    if (!props.history) return;
+    if (!props.history) return true;
     setUnsavedQuote(record);
     try {
       await props.history.save(record);
@@ -178,16 +185,19 @@ export function CircuithubQuotePanel(props: {
       setSelectedSavedId(record.id);
       setUnsavedQuote(null);
       setHistoryError(null);
+      return true;
     } catch (error) {
       setHistoryError(
         error instanceof Error
           ? error.message
           : "Quote received, but saving to the project failed.",
       );
+      return false;
     }
   };
   const readOnly = account.scope != null && !account.scope.split(/\s+/).includes("design");
   const quoteAttempt = useRef(0);
+  const cancelledAttempt = useRef<number | null>(null);
   const id = useId();
   const stale =
     result !== null &&
@@ -278,7 +288,7 @@ export function CircuithubQuotePanel(props: {
         ? response.authorizationUrl
         : null,
     );
-    if (!response.ok) {
+    if (!response.ok && !response.quote) {
       if (response.errorCode === "project_name_conflict") {
         setNameError(
           "A project with this name already exists in this workspace. Choose another name.",
@@ -291,7 +301,10 @@ export function CircuithubQuotePanel(props: {
   };
   const accountAction = async (action: "login" | "logout" | "cancel") => {
     setError(null);
-    if (action === "cancel" || action === "logout") quoteAttempt.current += 1;
+    if (action === "cancel" || action === "logout") {
+      cancelledAttempt.current = action === "cancel" ? quoteAttempt.current : null;
+      quoteAttempt.current += 1;
+    }
     try {
       await invoke({ action });
       if (action === "logout") {
@@ -306,25 +319,67 @@ export function CircuithubQuotePanel(props: {
   };
   const getQuote = async (refresh: boolean) => {
     const attempt = ++quoteAttempt.current;
+    cancelledAttempt.current = null;
     setBusy(true);
     setError(null);
-    const snapshot = {
-      run: props.run,
-      circuitJsonText: props.circuitJsonText,
-      sourceHash: props.sourceHash,
-      sourceFile,
-    };
-    const runQuote = async () => {
+    const snapshot =
+      refresh && result
+        ? {
+            run: result.run,
+            circuitJsonText: result.circuitJsonText,
+            sourceHash: result.sourceHash,
+            sourceFile: result.sourceFile,
+          }
+        : {
+            run: props.run,
+            circuitJsonText: props.circuitJsonText,
+            sourceHash: props.sourceHash,
+            sourceFile,
+          };
+    let current = refresh && result ? result.quote : null;
+    const requestPrices = async () => {
       const counts = parseCircuithubQuantities(quantities);
-      let request: CircuithubRequest;
-      if (refresh && result) {
-        request = {
-          action: "refresh",
-          quantities: counts,
-          projectId: result.quote.projectId,
-          revisionId: result.quote.revisionId,
-        };
-      } else {
+      const pending = new Set(counts);
+      const receive = async (response: Awaited<ReturnType<typeof api>>) => {
+        if (attempt !== quoteAttempt.current && attempt !== cancelledAttempt.current) return false;
+        if (response.quote) {
+          for (const quote of response.quote.quotes) pending.delete(quote.quantity);
+          current = mergeCircuithubResults({
+            previous: current,
+            incoming: response.quote,
+            requestedQuantities: counts,
+            pendingQuantities: [...pending],
+          });
+          setResult({ quote: current, ...snapshot });
+          setProjectId(String(current.projectId));
+          setLocalStorageItem(WORKSPACE_KEY, workspace.trim(), Schema.String);
+          const saved = await persistQuote({
+            version: 1,
+            id: randomUUID(),
+            savedAt: new Date().toISOString(),
+            sourceFile: snapshot.sourceFile ?? sourceFile,
+            sourceHash: snapshot.sourceHash ?? null,
+            workspace: workspace.trim(),
+            projectTitle,
+            exportClassification: classification,
+            result: current,
+          });
+          if (!saved)
+            throw new Error(
+              "Quote received, but saving failed. Retry saving before refreshing the remaining quantities.",
+            );
+        }
+        if (!response.ok) {
+          if (current?.pendingQuantities?.length)
+            setQuantities(current.pendingQuantities.join(","));
+          throw new Error(
+            response.error ??
+              "CircuitHub could not complete this quote. Refresh the saved revision to continue.",
+          );
+        }
+        return attempt === quoteAttempt.current;
+      };
+      if (!refresh) {
         const existingProject = projectId.trim() === "" ? null : Number(projectId);
         if (
           existingProject !== null &&
@@ -338,8 +393,9 @@ export function CircuithubQuotePanel(props: {
           );
         const files = await props.files();
         if (attempt !== quoteAttempt.current) return;
-        request = {
+        const response = await invoke({
           action: "create",
+          prepareOnly: true,
           workspace: workspace.trim(),
           projectName: props.projectName,
           projectTitle: projectTitle.trim(),
@@ -347,44 +403,33 @@ export function CircuithubQuotePanel(props: {
           projectId: existingProject,
           quantities: counts,
           files: Object.entries(files).map(([filename, content]) => ({ filename, content })),
-        };
-      }
-      const response = await invoke(request);
-      if (attempt !== quoteAttempt.current) return;
-      if (response.quote) {
-        setResult({
-          quote: response.quote,
-          ...(refresh && result
-            ? {
-                run: result.run,
-                circuitJsonText: result.circuitJsonText,
-                sourceHash: result.sourceHash,
-                sourceFile: result.sourceFile,
-              }
-            : snapshot),
         });
-        if (props.history)
-          await persistQuote({
-            version: 1,
-            id: randomUUID(),
-            savedAt: new Date().toISOString(),
-            sourceFile: refresh && result ? (result.sourceFile ?? sourceFile) : sourceFile,
-            sourceHash: (refresh && result ? result.sourceHash : props.sourceHash) ?? null,
-            workspace: workspace.trim(),
-            projectTitle,
-            exportClassification: classification,
-            result: response.quote,
-          });
-        setProjectId(String(response.quote.projectId));
-        setLocalStorageItem(WORKSPACE_KEY, workspace.trim(), Schema.String);
+        if (!(await receive(response))) return;
+      }
+      if (!current)
+        throw new Error("CircuitHub did not return an uploaded revision. Please try again.");
+      for (const quantity of pending) {
+        if (attempt !== quoteAttempt.current) return;
+        const response = await invoke({
+          action: "refresh",
+          projectId: current.projectId,
+          revisionId: current.revisionId,
+          quantities: [quantity],
+        });
+        if (!(await receive(response))) return;
+        if (pending.has(quantity))
+          throw new Error(
+            `CircuitHub did not return a price for ${quantity} boards. Refresh the remaining quantities.`,
+          );
       }
     };
     try {
-      await runQuote();
+      await requestPrices();
     } catch (error) {
-      setError(error instanceof Error ? error.message : "CircuitHub could not quote this board.");
+      if (attempt === quoteAttempt.current || attempt === cancelledAttempt.current)
+        setError(error instanceof Error ? error.message : "CircuitHub could not quote this board.");
     }
-    setBusy(false);
+    if (attempt === quoteAttempt.current || attempt === cancelledAttempt.current) setBusy(false);
   };
 
   return (
@@ -838,6 +883,13 @@ export function CircuithubQuotePanel(props: {
             </span>
           ) : null}
         </div>
+        {result?.quote.pendingQuantities?.length ? (
+          <p role="status" className="border-b bg-warning/10 px-5 py-3 text-xs">
+            Saved revision {result.quote.revisionId}. Prices still needed for{" "}
+            {result.quote.pendingQuantities.join(", ")} boards. Set these quantities and use Refresh
+            prices to continue without uploading again.
+          </p>
+        ) : null}
         {stale ? (
           <div
             role="status"

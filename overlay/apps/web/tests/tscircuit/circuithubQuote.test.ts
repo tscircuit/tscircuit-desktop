@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   chooseCircuithubWorkspace,
   isCircuithubPriceReady,
+  mergeCircuithubResults,
   parseCircuithubQuantities,
   quotePrice,
 } from "../../src/tscircuit/circuithubQuote";
@@ -45,5 +46,35 @@ describe("CircuitHub workspace selection", () => {
     expect(chooseCircuithubWorkspace(choices, "another-account")).toBe("");
     expect(chooseCircuithubWorkspace([{ slug: "only-team" }], "")).toBe("only-team");
     expect(chooseCircuithubWorkspace([], "beta")).toBe("");
+  });
+});
+
+describe("CircuitHub recovery checkpoints", () => {
+  const checkpoint = {
+    projectId: 12,
+    revisionId: 24,
+    camReady: true,
+    unresolvedParts: [],
+    quotes: [],
+  };
+  it("retains unrequested pending quantities when retrying a subset", () => {
+    expect(
+      mergeCircuithubResults({
+        previous: { ...checkpoint, requestedQuantities: [1, 5, 10], pendingQuantities: [5, 10] },
+        incoming: checkpoint,
+        requestedQuantities: [5],
+        pendingQuantities: [],
+      }),
+    ).toMatchObject({ requestedQuantities: [1, 5, 10], pendingQuantities: [10] });
+  });
+  it("does not carry recovery metadata into another revision", () => {
+    expect(
+      mergeCircuithubResults({
+        previous: { ...checkpoint, requestedQuantities: [1, 5, 10], pendingQuantities: [5, 10] },
+        incoming: { ...checkpoint, revisionId: 25 },
+        requestedQuantities: [2],
+        pendingQuantities: [2],
+      }),
+    ).toMatchObject({ requestedQuantities: [2], pendingQuantities: [2] });
   });
 });

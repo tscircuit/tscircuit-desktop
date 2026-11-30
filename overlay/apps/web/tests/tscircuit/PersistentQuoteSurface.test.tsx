@@ -179,6 +179,12 @@ it.each([
         "12",
       );
       projectId.dispatchEvent(new Event("input", { bubbles: true }));
+      const quantities = container.querySelector<HTMLInputElement>('input[placeholder="1,5,10"]')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        quantities,
+        "1",
+      );
+      quantities.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(button("Quote new revision").disabled).toBe(false);
     await act(async () => button("Quote new revision").click());
@@ -313,6 +319,12 @@ it.each(["browser", "native"])(
         "12",
       );
       projectId.dispatchEvent(new Event("input", { bubbles: true }));
+      const quantities = container.querySelector<HTMLInputElement>('input[placeholder="1,5,10"]')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        quantities,
+        "1",
+      );
+      quantities.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => button("Quote new revision").click());
     if (mode === "browser") {
@@ -364,5 +376,122 @@ it.each(["browser", "native"])(
     await act(async () => oldQuote!.click());
     expect(container.textContent).toContain("Project 12 · revision 24");
     expect(container.textContent).toContain("Quote is for an earlier version");
+  },
+);
+
+it.each(["browser", "native"])(
+  "saves the uploaded revision and partial quantities, then resumes after reload without another upload (%s)",
+  async (mode) => {
+    const records: import("../../src/tscircuit/quoteHistory").SavedQuote[] = [];
+    const history = {
+      load: async () => [...records],
+      save: async (record: import("../../src/tscircuit/quoteHistory").SavedQuote) => {
+        records.unshift(record);
+      },
+    };
+    const checkpoint = {
+      ...quote.quote!,
+      quotes: [],
+      requestedQuantities: [1, 5, 10],
+      pendingQuantities: [1, 5, 10],
+    };
+    let failed = false;
+    const api = vi.fn(async (request) => {
+      if (request.action === "workspaces")
+        return { ...response, workspaces: [{ slug: "test-team", name: "Test team" }] };
+      if (request.action === "create") {
+        expect(request.prepareOnly).toBe(true);
+        return { ...response, quote: checkpoint };
+      }
+      if (request.action === "refresh") {
+        // The project/revision checkpoint must already be durable before a price request starts.
+        expect(records[0]?.result.revisionId).toBe(24);
+        const quantity = request.quantities[0];
+        expect(request.quantities).toHaveLength(1);
+        if (quantity === 5 && !failed) {
+          failed = true;
+          return {
+            ...response,
+            ok: false,
+            error: "Quantity 5 timed out",
+            quote: {
+              ...checkpoint,
+              requestedQuantities: [5],
+              pendingQuantities: [5],
+              recoveryError: "Quantity 5 timed out",
+            },
+          };
+        }
+        return {
+          ...response,
+          quote: {
+            ...checkpoint,
+            pendingQuantities: [],
+            requestedQuantities: [quantity],
+            quotes: quote.quote!.quotes.map((item) => ({ ...item, id: quantity, quantity })),
+          },
+        };
+      }
+      return response;
+    });
+    if (mode === "native")
+      Object.defineProperty(window, "desktopBridge", {
+        configurable: true,
+        value: { circuithub: api } as unknown as DesktopBridge,
+      });
+    else requestBrowser.mockImplementation(api);
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    roots.push(root);
+    const files = vi.fn(async () => ({
+      "board.kicad_pcb": "pcb",
+      "board.kicad_sch": "sch",
+      "board.kicad_pro": "pro",
+    }));
+    const mount = () =>
+      root.render(
+        <CircuithubQuotePanel
+          projectName="board"
+          sourceFile="index.tsx"
+          sourceHash="same-design"
+          run={1}
+          circuitJsonText={null}
+          history={history}
+          ready
+          files={files}
+        />,
+      );
+    const button = (text: string) =>
+      Array.from(container.querySelectorAll("button")).find((node) => node.textContent === text)!;
+    await act(async () => mount());
+    await act(async () => {
+      const projectId = container.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        projectId,
+        "12",
+      );
+      projectId.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => button("Quote new revision").click());
+    expect(container.textContent).toContain("Quantity 5 timed out");
+    expect(records[0]?.result.quotes.map((item) => item.quantity)).toEqual([1]);
+    expect(records[0]?.result.pendingQuantities).toEqual([5, 10]);
+    expect(
+      api.mock.calls
+        .filter(([request]) => request.action === "refresh")
+        .map(([request]) => request.quantities),
+    ).toEqual([[1], [5]]);
+    await act(async () => root.render(null));
+    await act(async () => mount());
+    expect(container.textContent).toContain("Saved revision 24");
+    expect(container.querySelector<HTMLInputElement>('input[placeholder="1,5,10"]')?.value).toBe(
+      "5,10",
+    );
+    await act(async () => button("Refresh prices").click());
+    expect(records[0]?.result.quotes.map((item) => item.quantity)).toEqual([1, 5, 10]);
+    expect(records[0]?.result.pendingQuantities).toEqual([]);
+    expect(api.mock.calls.filter(([request]) => request.action === "create")).toHaveLength(1);
+    expect(files).toHaveBeenCalledTimes(1);
   },
 );

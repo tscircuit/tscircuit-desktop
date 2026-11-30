@@ -9,9 +9,11 @@ it.each([false, true])(
     const body = nested
       ? { error: { message, code: "VALIDATION_ERROR" } }
       : { error: message, code: "VALIDATION_ERROR" };
-    const api = createApi(TOKEN, new AbortController().signal, async () =>
-      Response.json(body, { status: 400 }),
-    );
+    const api = createApi({
+      auth: TOKEN,
+      signal: new AbortController().signal,
+      fetch: async () => Response.json(body, { status: 400 }),
+    });
     const error = await api
       .create({ name: "board", workspace: "team", exportClassification: "EAR99", files: [] })
       .catch((cause: unknown) => cause);
@@ -27,11 +29,11 @@ it.each([false, true])(
 );
 
 it("never echoes non-JSON error pages", async () => {
-  const api = createApi(
-    TOKEN,
-    new AbortController().signal,
-    async () => new Response(`<html>${TOKEN}</html>`, { status: 400 }),
-  );
+  const api = createApi({
+    auth: TOKEN,
+    signal: new AbortController().signal,
+    fetch: async () => new Response(`<html>${TOKEN}</html>`, { status: 400 }),
+  });
   const error = await api.board(1).catch((cause: unknown) => cause);
   expect(String(error)).toContain("GET /revisions/1/board");
   expect(String(error)).not.toContain(TOKEN);
@@ -45,14 +47,18 @@ it.each([
 ])(
   "creates a project using CircuitHub's tagged export declaration: $input",
   async ({ input, declaration }) => {
-    const api = createApi(TOKEN, new AbortController().signal, async (_url, init) => {
-      const body = JSON.parse(String(init?.body));
-      if (JSON.stringify(body.exportClassification) !== JSON.stringify(declaration))
-        return new Response(
-          "Error in $.exportClassification: expected an Object, encountered String",
-          { status: 400, headers: { "Content-Type": "text/plain;charset=utf-8" } },
-        );
-      return Response.json({ projectId: 12, revisionId: 24 });
+    const api = createApi({
+      auth: TOKEN,
+      signal: new AbortController().signal,
+      fetch: async (_url, init) => {
+        const body = JSON.parse(String(init?.body));
+        if (JSON.stringify(body.exportClassification) !== JSON.stringify(declaration))
+          return new Response(
+            "Error in $.exportClassification: expected an Object, encountered String",
+            { status: 400, headers: { "Content-Type": "text/plain;charset=utf-8" } },
+          );
+        return Response.json({ projectId: 12, revisionId: 24 });
+      },
     });
     await expect(
       api.create({
@@ -73,15 +79,15 @@ it.each([
 ])(
   "shows safe plain-text validation only for client errors: $status $contentType",
   async ({ status, contentType, visible }) => {
-    const api = createApi(
-      TOKEN,
-      new AbortController().signal,
-      async () =>
+    const api = createApi({
+      auth: TOKEN,
+      signal: new AbortController().signal,
+      fetch: async () =>
         new Response(
           `Error in $.exportClassification: expected an Object, encountered String. Bearer ${TOKEN} https://storage.example/?sig=secret`,
           { status, headers: { "Content-Type": contentType } },
         ),
-    );
+    });
     const error = await api.board(1).catch((cause: unknown) => cause);
     expect(String(error).includes("expected an Object")).toBe(visible);
     expect(String(error)).not.toContain(TOKEN);
@@ -97,20 +103,20 @@ it.each([
   async ({ challenge, expectedRequests }) => {
     const rejected: (string | undefined)[] = [];
     let requests = 0;
-    const api = createApi(
-      async (options) => {
+    const api = createApi({
+      auth: async (options) => {
         rejected.push(options.rejected);
         return options.rejected ? "cha_renewed" : "cha_first";
       },
-      new AbortController().signal,
-      async (_url, init) => {
+      signal: new AbortController().signal,
+      fetch: async (_url, init) => {
         requests++;
         expect(new Headers(init?.headers).get("Authorization")).toBe(
           requests === 1 ? "Bearer cha_first" : "Bearer cha_renewed",
         );
         return new Response(null, { status: 401, headers: { "WWW-Authenticate": challenge } });
       },
-    );
+    });
     await expect(api.workspaces()).rejects.toBeInstanceOf(CircuitHubHttpError);
     expect(requests).toBe(expectedRequests);
     expect(rejected).toEqual(expectedRequests === 2 ? [undefined, "cha_first"] : [undefined]);

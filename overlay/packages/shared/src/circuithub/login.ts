@@ -172,13 +172,17 @@ export async function startLogin(fetchFn = globalThis.fetch, callbackUri?: strin
     if (!code) throw new Error("CircuitHub did not return a sign-in code.");
     controller.signal.throwIfAborted();
     const sentAt = Date.now();
-    const result = await postForm(fetchFn, tokenEndpoint, {
-      grant_type: "authorization_code",
-      code,
-      redirect_uri: redirect,
-      client_id: clientId,
-      code_verifier: verifier,
-      resource: RESOURCE,
+    const result = await postForm({
+      fetch: fetchFn,
+      url: tokenEndpoint,
+      values: {
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: redirect,
+        client_id: clientId,
+        code_verifier: verifier,
+        resource: RESOURCE,
+      },
     });
     controller.signal.throwIfAborted();
     if (!result.ok)
@@ -191,7 +195,7 @@ export async function startLogin(fetchFn = globalThis.fetch, callbackUri?: strin
       tokenEndpoint,
       revocationEndpoint,
       resource: RESOURCE,
-      ...tokenPair(result.body, sentAt, { scope: SCOPE }),
+      ...tokenPair({ body: result.body, sentAt: sentAt, previous: { scope: SCOPE } }),
     };
   });
   void credentials.catch(() => {});

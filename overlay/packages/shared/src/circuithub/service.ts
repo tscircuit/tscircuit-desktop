@@ -1,4 +1,6 @@
 // @effect-diagnostics globalTimers:off -- Abortable native fetch workflow schedules its import polling outside Effect fibers.
+import * as Schema from "effect/Schema";
+import { CircuithubQuoteResult as QuoteResultSchema } from "@t3tools/contracts";
 import type {
   CircuithubAccount,
   CircuithubWorkspace,
@@ -24,6 +26,28 @@ interface Options {
   readonly fetch?: typeof fetch;
   readonly login?: typeof startLogin;
   readonly pause?: (signal: AbortSignal) => Promise<void>;
+}
+
+class QuoteFailure extends Schema.TaggedError<QuoteFailure>()("CircuithubQuoteFailure", {
+  message: Schema.String,
+  partial: Schema.NullOr(QuoteResultSchema),
+  cause: Schema.Defect(),
+}) {}
+
+function revisionCheckpoint(options: {
+  projectId: number;
+  revisionId: number;
+  quantities: readonly number[];
+}): CircuithubQuoteResult {
+  return {
+    projectId: options.projectId,
+    revisionId: options.revisionId,
+    camReady: false,
+    quotes: [],
+    unresolvedParts: [],
+    requestedQuantities: [...new Set(options.quantities)],
+    pendingQuantities: [...new Set(options.quantities)],
+  };
 }
 
 const pause = (signal: AbortSignal) =>
@@ -97,8 +121,8 @@ export function createCircuithubService(options: Options) {
     progress,
   });
   const apiFor = (signal: AbortSignal, expected: number) =>
-    createApi(
-      async (request) => {
+    createApi({
+      auth: async (request) => {
         if (expected !== generation)
           throw new Error("The CircuitHub account changed. Please try again.");
         const token = await oauth.accessToken(request);
@@ -106,9 +130,9 @@ export function createCircuithubService(options: Options) {
           throw new Error("The CircuitHub account changed. Please try again.");
         return token;
       },
-      signal,
-      options.fetch,
-    );
+      signal: signal,
+      fetch: options.fetch,
+    });
   const resetLogin = () => {
     generation += 1;
     login?.close();
@@ -199,8 +223,9 @@ export function createCircuithubService(options: Options) {
     const controller = new AbortController();
     const requestGeneration = generation;
     active = controller;
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12 * 60_000)]);
-    const api = apiFor(signal, requestGeneration);
+    let signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12 * 60_000)]);
+    let api = apiFor(signal, requestGeneration);
+    let recovery: CircuithubQuoteResult | null = null;
     const sleep = options.pause ?? pause;
     try {
       let projectId: number;
@@ -244,6 +269,7 @@ export function createCircuithubService(options: Options) {
           revisionId < 1
         )
           throw new Error("CircuitHub returned an invalid project revision.");
+        recovery = revisionCheckpoint({ projectId, revisionId, quantities: request.quantities });
         progress = "CircuitHub is importing the design";
         for (let attempt = 0; ; attempt += 1) {
           const status = await api.status(projectId);
@@ -261,11 +287,20 @@ export function createCircuithubService(options: Options) {
       } else {
         projectId = request.projectId;
         revisionId = request.revisionId;
+        recovery = revisionCheckpoint({ projectId, revisionId, quantities: request.quantities });
       }
-      progress = "Fetching prices and part availability";
+      if (!recovery) throw new Error("CircuitHub did not return a project revision.");
+      if (request.action === "create" && request.prepareOnly) return recovery;
+      signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]);
+      api = apiFor(signal, requestGeneration);
       const board = await api.board(revisionId);
-      const quotes = [];
+      recovery = { ...recovery, camReady: isBoardMeasured(board) };
+      const quotes: CircuithubQuoteResult["quotes"][number][] = [];
       for (const quantity of new Set(request.quantities)) {
+        progress = `Fetching prices for ${quantity} boards`;
+        // Each vendor quote can take five minutes; no earlier quantity consumes this budget.
+        signal = AbortSignal.any([controller.signal, AbortSignal.timeout(6 * 60_000)]);
+        api = apiFor(signal, requestGeneration);
         const result = await api.quote(revisionId, quantity);
         quotes.push({
           id: result.id,
@@ -316,29 +351,42 @@ export function createCircuithubService(options: Options) {
           })),
           manualQuoteReasons: result.manualQuoteReasons ?? [],
         });
+        recovery = {
+          ...recovery,
+          quotes: [...quotes],
+          pendingQuantities: [...new Set(request.quantities)].filter(
+            (count) => !quotes.some((quote) => quote.quantity === count),
+          ),
+        };
       }
+      signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]);
+      api = apiFor(signal, requestGeneration);
       const bom = await api.bom(projectId);
       signal.throwIfAborted();
       if (requestGeneration !== generation)
         throw new Error("The CircuitHub account changed. Request a new quote.");
       return {
-        projectId,
-        revisionId,
-        camReady: isBoardMeasured(board),
-        quotes,
+        ...recovery,
         unresolvedParts: bom.bomLines
           .filter((line) => line.status === "unresolved" || line.status === "errored")
           .flatMap((line) => line.placements?.map((p) => p.ref) ?? line.referenceDesignators ?? []),
       };
     } catch (error) {
-      if (signal.aborted)
-        throw new Error(
-          controller.signal.aborted
-            ? "CircuitHub quote cancelled. A project already uploaded to CircuitHub is kept there."
-            : "CircuitHub took too long to respond. Please try again.",
-          { cause: error },
-        );
-      throw error;
+      const message = signal.aborted
+        ? controller.signal.aborted
+          ? "CircuitHub quote cancelled. Refresh the saved revision to continue without uploading again."
+          : "CircuitHub took too long to respond. The uploaded revision and completed prices are preserved. Refresh this revision to retry."
+        : error instanceof Error
+          ? error.message
+          : "CircuitHub could not complete this request.";
+      throw new QuoteFailure({
+        message,
+        partial:
+          requestGeneration === generation && recovery
+            ? { ...recovery, recoveryError: message }
+            : null,
+        cause: error,
+      });
     } finally {
       if (active === controller) {
         active = null;
@@ -383,7 +431,7 @@ export function createCircuithubService(options: Options) {
             await logout();
             break;
           case "cancel":
-            resetLogin();
+            if (login !== null) resetLogin();
             active?.abort();
             authError = null;
             break;
@@ -402,9 +450,11 @@ export function createCircuithubService(options: Options) {
       } catch (error) {
         return {
           ok: false,
-          ...(isProjectNameConflict(error) ? { errorCode: "project_name_conflict" as const } : {}),
+          ...(isProjectNameConflict(Schema.is(QuoteFailure)(error) ? error.cause : error)
+            ? { errorCode: "project_name_conflict" as const }
+            : {}),
           account: account(),
-          quote: null,
+          quote: Schema.is(QuoteFailure)(error) ? error.partial : null,
           error:
             error instanceof Error ? error.message : "CircuitHub could not complete this request.",
         };

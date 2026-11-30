@@ -148,6 +148,8 @@ To change the icon, edit `branding/app-icon.svg` and run `sh branding/make-icons
 
 ### CircuitHub quotes
 
+Uploading/importing a design saves its CircuitHub project and revision before pricing begins. Each quantity is then requested separately, with its own six-minute quote budget. Completed prices and the missing-quantity list are saved after every response. If a quantity fails or is cancelled, use **Refresh prices** to retry the remaining quantities on that saved revision without uploading the design again. Shared-service callers that submit a batch also receive completed prices and the uploaded revision in a failed response.
+
 The quote comparison includes fabrication country, assembly line and the complete dispatch-date range. Expand each quantity's details for quote/revision identifiers, validity, price locks, manufacturing line items, discounts, exclusions, promotions, design feedback and ordering blockers. Missing legacy breakdowns stay marked unavailable; totals are CircuitHub's returned amounts, excluding shipping and tax.
 
 Completed quotes are saved as separate JSON records in `.circuithub-quotes/` inside the project. **Saved quotes** reopens earlier results after page refresh or an app restart. It retains CircuitHub project, revision, quote and offer IDs, settings, source fingerprints and pricing snapshots, with no account credentials. **Refresh prices** creates a fresh saved result for the selected uploaded revision; **Quote new revision** uploads the current design while retaining older results. Source changes mark older snapshots accordingly. Share or commit that directory with the project to carry its quote history; prices may expire and require a refresh. Save failures keep the result visible with **Retry saving quote**.

@@ -188,9 +188,13 @@ it("selects an account workspace and submits EAR99 by default or a custom classi
 it("asks for a new project name, supports cancel and duplicate recovery, then reuses the project for revisions", async () => {
   using _bridge = withDesktopBridge(undefined);
   let creations = 0;
+  let prices = 0;
   const connectedAccount = { ...account, connected: true, scope: "read design issues" };
   requestBrowser.mockImplementation(async (request) => {
     const duplicate = request.action === "create" && ++creations === 1;
+    const revisionId =
+      request.action === "refresh" ? request.revisionId : 24 + Math.max(0, creations - 2);
+    const priced = request.action === "refresh";
     return {
       ok: !duplicate,
       account: connectedAccount,
@@ -199,61 +203,38 @@ it("asks for a new project name, supports cancel and duplicate recovery, then re
       workspaces:
         request.action === "workspaces" ? [{ slug: "seveibar", name: "Seve's team" }] : undefined,
       quote:
-        request.action === "create" && !duplicate
+        (request.action === "create" && !duplicate) || priced
           ? {
               projectId: 12,
-              revisionId: 24,
+              revisionId,
               camReady: true,
-              quotes: [
-                {
-                  id: 1,
-                  quantity: 5,
-                  currency: "USD",
-                  status: "pending",
-                  orderable: true,
-                  blockers: [],
-                  offers: [
+              requestedQuantities: [5],
+              pendingQuantities: priced ? [] : [5],
+              quotes: priced
+                ? [
                     {
-                      id: 1,
-                      service: "Standard",
-                      total: "125",
-                      unitPrice: "25",
-                      ships: "Dec 12",
-                      checkoutUrl: "https://app.circuithub.com/quote/1",
+                      id: ++prices,
+                      quantity: 5,
+                      currency: "USD",
+                      status: prices === 1 ? "pending" : "ready",
+                      orderable: true,
+                      blockers: [],
+                      offers: [
+                        {
+                          id: 1,
+                          service: "Standard",
+                          total: "125",
+                          unitPrice: "25",
+                          ships: "Dec 12",
+                          checkoutUrl: "https://app.circuithub.com/quote/1",
+                        },
+                      ],
                     },
-                  ],
-                },
-              ],
+                  ]
+                : [],
               unresolvedParts: [],
             }
-          : request.action === "refresh"
-            ? {
-                projectId: 12,
-                revisionId: 24,
-                camReady: true,
-                quotes: [
-                  {
-                    id: 1,
-                    quantity: 5,
-                    currency: "USD",
-                    status: "ready",
-                    orderable: true,
-                    blockers: [],
-                    offers: [
-                      {
-                        id: 1,
-                        service: "Standard",
-                        total: "125",
-                        unitPrice: "25",
-                        ships: "Dec 12",
-                        checkoutUrl: "https://app.circuithub.com/quote/1",
-                      },
-                    ],
-                  },
-                ],
-                unresolvedParts: [],
-              }
-            : null,
+          : null,
     };
   });
   await using screen = await render(
@@ -269,6 +250,7 @@ it("asks for a new project name, supports cancel and duplicate recovery, then re
     </div>,
     { router: false },
   );
+  await screen.getByRole("textbox", { name: "Board quantities", exact: true }).fill("5");
   await screen.getByRole("button", { name: "Get quote", exact: true }).click();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(creations).toBe(0);
@@ -301,6 +283,12 @@ it("asks for a new project name, supports cancel and duplicate recovery, then re
   );
   const serviceCell = screen.getByRole("cell", { name: /^Standard\b/ });
   await expect.element(serviceCell).toBeVisible();
+  expect(requestBrowser).toHaveBeenCalledWith({
+    action: "refresh",
+    projectId: 12,
+    revisionId: 24,
+    quantities: [5],
+  });
   await expect.element(serviceCell).toMatchTextContent("Origin not provided");
   await expect.element(serviceCell).toMatchTextContent("Assembly line not provided");
   await expect
@@ -391,7 +379,7 @@ it.each([
           : null,
     }));
     await using screen = await render(<CircuithubQuotePanel {...props} />, { router: false });
-    await screen.getByRole("textbox", { name: "Board quantities" }).fill("1");
+    await screen.getByRole("textbox", { name: "Board quantities", exact: true }).fill("1");
     await screen.getByRole("button", { name: "Get quote", exact: true }).click();
     await page
       .getByRole("textbox", { name: "CircuitHub project name" })
@@ -422,3 +410,105 @@ it.each([
     }
   },
 );
+
+it("saves partial prices and resumes the uploaded revision after reloading", async () => {
+  using _bridge = withDesktopBridge(undefined);
+  const records: import("../../src/tscircuit/quoteHistory").SavedQuote[] = [];
+  const history = {
+    load: async () => [...records],
+    save: async (record: import("../../src/tscircuit/quoteHistory").SavedQuote) => {
+      records.unshift(record);
+    },
+  };
+  const checkpoint = {
+    projectId: 12,
+    revisionId: 24,
+    camReady: true,
+    unresolvedParts: [],
+    quotes: [],
+    requestedQuantities: [1, 5, 10],
+    pendingQuantities: [1, 5, 10],
+  };
+  const connected = { ...account, connected: true, scope: "read design issues" };
+  let failed = false;
+  requestBrowser.mockImplementation(async (request) => {
+    const base = { ok: true, account: connected, error: null, quote: null };
+    if (request.action === "workspaces")
+      return { ...base, workspaces: [{ slug: "team", name: "Team" }] };
+    if (request.action === "create") return { ...base, quote: checkpoint };
+    if (request.action === "refresh") {
+      expect(records[0]?.result.revisionId).toBe(24);
+      expect(request.quantities).toHaveLength(1);
+      const quantity = request.quantities[0];
+      if (quantity === 5 && !failed) {
+        failed = true;
+        return {
+          ...base,
+          ok: false,
+          error: "Quantity 5 timed out",
+          quote: {
+            ...checkpoint,
+            recoveryError: "Quantity 5 timed out",
+            requestedQuantities: [5],
+            pendingQuantities: [5],
+          },
+        };
+      }
+      return {
+        ...base,
+        quote: {
+          ...checkpoint,
+          pendingQuantities: [],
+          quotes: [
+            {
+              id: quantity,
+              quantity,
+              currency: "USD",
+              status: "ready",
+              orderable: false,
+              blockers: [],
+              offers: [],
+            },
+          ],
+        },
+      };
+    }
+    return base;
+  });
+  const files = vi.fn(async () => ({}));
+  {
+    await using screen = await render(
+      <CircuithubQuotePanel {...props} files={files} history={history} />,
+      { router: false },
+    );
+    await expect
+      .element(screen.getByRole("combobox", { name: "Workspace", exact: true }))
+      .toMatchTextContent("Team");
+    await screen.getByRole("textbox", { name: "Board quantities", exact: true }).fill("1,5,10");
+    await screen.getByRole("button", { name: "Get quote", exact: true }).click();
+    await page
+      .getByRole("textbox", { name: "CircuitHub project name", exact: true })
+      .fill("Recovery board");
+    await page.getByRole("button", { name: "Create project and get quote", exact: true }).click();
+    await expect.element(screen.getByText("Quantity 5 timed out", { exact: true })).toBeVisible();
+    expect(records[0]?.result.quotes.map((quote) => quote.quantity)).toEqual([1]);
+    expect(records[0]?.result.pendingQuantities).toEqual([5, 10]);
+  }
+  await using restored = await render(
+    <CircuithubQuotePanel {...props} files={files} history={history} />,
+    { router: false },
+  );
+  await expect
+    .element(restored.getByRole("textbox", { name: "Board quantities", exact: true }))
+    .toHaveValue("5,10");
+  await restored.getByRole("button", { name: "Refresh prices", exact: true }).click();
+  await expect
+    .element(restored.getByRole("button", { name: "Refresh prices", exact: true }))
+    .toBeEnabled();
+  expect(records[0]?.result.quotes.map((quote) => quote.quantity)).toEqual([1, 5, 10]);
+  expect(records[0]?.result.pendingQuantities).toEqual([]);
+  expect(files).toHaveBeenCalledTimes(1);
+  expect(requestBrowser.mock.calls.filter(([request]) => request.action === "create")).toHaveLength(
+    1,
+  );
+});

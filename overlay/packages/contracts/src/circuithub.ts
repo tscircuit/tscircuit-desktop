@@ -19,6 +19,7 @@ export const CircuithubRequest = Schema.Union([
   Schema.Struct({ action: Schema.Literals(["status", "login", "logout", "cancel", "workspaces"]) }),
   Schema.Struct({
     action: Schema.Literal("create"),
+    prepareOnly: Schema.optional(Schema.Boolean),
     workspace: Text,
     projectName: Text,
     projectTitle: Schema.optional(Schema.String.check(Schema.isMaxLength(100))),
@@ -158,6 +159,9 @@ export const CircuithubQuoteResult = Schema.Struct({
     }),
   ),
   unresolvedParts: Schema.Array(Schema.String),
+  recoveryError: Schema.optional(Schema.NullOr(Schema.String)),
+  requestedQuantities: Schema.optional(Schema.Array(Id)),
+  pendingQuantities: Schema.optional(Schema.Array(Id)),
 });
 export type CircuithubQuoteResult = typeof CircuithubQuoteResult.Type;
 

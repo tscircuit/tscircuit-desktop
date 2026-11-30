@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import { CircuithubResponse } from "@t3tools/contracts";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   createCircuithubService,
   validateProject,
@@ -43,10 +43,14 @@ function setup(
     provisional?: boolean;
     manual?: boolean;
     rich?: boolean;
+    quoteFailure?: number;
+    bomFailure?: boolean;
+    onQuote?: (options: { quantity: number; signal: AbortSignal | null | undefined }) => void;
     duplicateName?: boolean;
   } = {},
 ) {
   const calls: { url: string; method: string; headers: Headers; body: unknown }[] = [];
+  let quoteFailed = false;
   let stored = options.initialToken === undefined ? TOKEN : options.initialToken;
   const fetchFn: typeof fetch = async (url, init) => {
     const value = String(url);
@@ -96,10 +100,16 @@ function setup(
         hasCamReport: !options.provisional,
         spec: { minPitchMM: 0.15, minHoleSizeMM: 0.3 },
       });
+    if (endpoint.endsWith("/bom") && options.bomFailure) return new Response(null, { status: 503 });
     if (endpoint.endsWith("/bom"))
       return json({ bomLines: [{ status: "unresolved", placements: [{ ref: "U1" }] }] });
     if (endpoint === "/v1/quotes") {
       const body = JSON.parse(String(init?.body));
+      options.onQuote?.({ quantity: body.quantity, signal: init?.signal });
+      if (body.quantity === options.quoteFailure && !quoteFailed) {
+        quoteFailed = true;
+        return new Response(null, { status: 503 });
+      }
       return json({
         id: body.quantity,
         quantity: body.quantity,
@@ -412,7 +422,14 @@ describe("CircuitHub integration", () => {
 
   it("does not ask for prices when CircuitHub cannot import the design", async () => {
     const { service, calls } = setup({ importFailed: true });
-    expect((await service.request(input())).error).toMatch(/could not import/);
+    const failed = await service.request(input());
+    expect(failed.error).toMatch(/could not import/);
+    expect(failed.quote).toMatchObject({
+      projectId: 12,
+      revisionId: 24,
+      quotes: [],
+      pendingQuantities: [1, 5],
+    });
     expect(calls.some((call) => call.url.endsWith("/quotes"))).toBe(false);
     service.close();
   });
@@ -456,7 +473,14 @@ describe("CircuitHub integration", () => {
     expect((await service.request(input())).error).toMatch(/already running/);
     await service.request({ action: "cancel" });
     resume.resolve();
-    expect((await pending).error).toMatch(/cancelled/);
+    const cancelled = await pending;
+    expect(cancelled.error).toMatch(/cancelled/);
+    expect(cancelled.quote).toMatchObject({
+      projectId: 12,
+      revisionId: 24,
+      quotes: [],
+      pendingQuantities: [1, 5],
+    });
     expect((await service.request({ action: "status" })).account.progress).toBeNull();
     service.close();
   });
@@ -537,6 +561,97 @@ it("identifies a duplicate project title so the UI can ask for another name", as
     const result = await service.request(input());
     expect(result.ok).toBe(false);
     expect(result.errorCode).toBe("project_name_conflict");
+  } finally {
+    service.close();
+  }
+});
+
+it("returns completed quantities and the uploaded revision after a later quantity fails, then refreshes without uploading", async () => {
+  const { service, calls } = setup({ quoteFailure: 5 });
+  try {
+    const response = decodeResponse(await service.request({ ...input(), quantities: [1, 5, 10] }));
+    expect(response.ok).toBe(false);
+    expect(response.quote).toMatchObject({
+      projectId: 12,
+      revisionId: 24,
+      requestedQuantities: [1, 5, 10],
+      pendingQuantities: [5, 10],
+      quotes: [{ quantity: 1 }],
+    });
+    const uploaded = calls.filter(
+      (call) => call.method === "PUT" || call.url.endsWith("/v1/projects"),
+    ).length;
+    const retry = decodeResponse(
+      await service.request({
+        action: "refresh",
+        projectId: 12,
+        revisionId: 24,
+        quantities: [5, 10],
+      }),
+    );
+    expect(retry.ok).toBe(true);
+    expect(retry.quote?.quotes.map((quote) => quote.quantity)).toEqual([5, 10]);
+    expect(retry.quote?.pendingQuantities).toEqual([]);
+    expect(
+      calls.filter((call) => call.method === "PUT" || call.url.endsWith("/v1/projects")),
+    ).toHaveLength(uploaded);
+  } finally {
+    service.close();
+  }
+});
+it("returns an uploaded revision checkpoint before pricing any quantities", async () => {
+  const { service, calls } = setup();
+  try {
+    const response = decodeResponse(
+      await service.request({ ...input(), prepareOnly: true, quantities: [1, 5, 10] }),
+    );
+    expect(response.ok).toBe(true);
+    expect(response.quote).toMatchObject({
+      projectId: 12,
+      revisionId: 24,
+      quotes: [],
+      requestedQuantities: [1, 5, 10],
+      pendingQuantities: [1, 5, 10],
+    });
+    expect(calls.some((call) => call.url.endsWith("/v1/quotes"))).toBe(false);
+  } finally {
+    service.close();
+  }
+});
+it("gives each of three quantity requests an independent six-minute budget", async () => {
+  const budgets: number[] = [];
+  let uploadDeadline: AbortController | undefined;
+  const signals: AbortSignal[] = [];
+  using _timeouts = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+    budgets.push(ms);
+    const controller = new AbortController();
+    if (ms === 12 * 60_000) uploadDeadline = controller;
+    const signal = controller.signal;
+    signals.push(signal);
+    return signal;
+  });
+  const { service } = setup({
+    onQuote: ({ quantity, signal }) => {
+      if (quantity === 5) uploadDeadline?.abort();
+      signal?.throwIfAborted();
+    },
+  });
+  try {
+    const response = await service.request({ ...input(), quantities: [1, 5, 10] });
+    expect(response.ok).toBe(true);
+    expect(budgets.filter((ms) => ms === 6 * 60_000)).toHaveLength(3);
+    expect(new Set(signals).size).toBe(signals.length);
+  } finally {
+    service.close();
+  }
+});
+it("retains all completed prices even when the final BOM read fails", async () => {
+  const { service } = setup({ bomFailure: true });
+  try {
+    const response = decodeResponse(await service.request(input()));
+    expect(response.ok).toBe(false);
+    expect(response.quote?.quotes.map((quote) => quote.quantity)).toEqual([1, 5]);
+    expect(response.quote?.pendingQuantities).toEqual([]);
   } finally {
     service.close();
   }

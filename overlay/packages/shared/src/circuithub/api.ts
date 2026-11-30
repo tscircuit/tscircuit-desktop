@@ -65,12 +65,24 @@ export function parseExportClassification(
   throw new Error("Choose EAR99, NotExportControlled, or enter an ECCN such as 3A001.");
 }
 
-export function createApi(
-  auth: string | ((options: { rejected?: string }) => Promise<string>),
-  signal: AbortSignal,
-  fetchFn = globalThis.fetch,
-) {
-  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+export function createApi({
+  auth,
+  signal,
+  fetch: fetchFn = globalThis.fetch,
+}: {
+  readonly auth: string | ((options: { rejected?: string }) => Promise<string>);
+  readonly signal: AbortSignal;
+  readonly fetch?: typeof fetch | undefined;
+}) {
+  async function call<T>({
+    method,
+    path,
+    body,
+  }: {
+    method: string;
+    path: string;
+    body?: unknown;
+  }): Promise<T> {
     signal.throwIfAborted();
     const token = typeof auth === "string" ? auth : await auth({});
     signal.throwIfAborted();
@@ -154,9 +166,17 @@ export function createApi(
     return (await response.json()) as T;
   }
   return {
-    workspaces: () => call<{ workspaces: { slug: string; name?: string }[] }>("GET", "/workspaces"),
+    workspaces: () =>
+      call<{ workspaces: { slug: string; name?: string }[] }>({
+        method: "GET",
+        path: "/workspaces",
+      }),
     uploads: (workspace: string, files: { filename: string; size: number }[]) =>
-      call<{ uploads: Upload[] }>("POST", "/projects/upload-urls", { workspace, files }),
+      call<{ uploads: Upload[] }>({
+        method: "POST",
+        path: "/projects/upload-urls",
+        body: { workspace, files },
+      }),
     upload: async (upload: Upload, content: Uint8Array) => {
       const url = new URL(upload.uploadUrl);
       if (url.protocol !== "https:") throw new Error("CircuitHub returned an unsafe upload URL.");
@@ -175,19 +195,29 @@ export function createApi(
       exportClassification: string;
       files: { filename: string; objectKey: string }[];
     }) =>
-      call<{ projectId: number; revisionId: number }>("POST", "/projects", {
-        ...input,
-        exportClassification: parseExportClassification(input.exportClassification),
+      call<{ projectId: number; revisionId: number }>({
+        method: "POST",
+        path: "/projects",
+        body: {
+          ...input,
+          exportClassification: parseExportClassification(input.exportClassification),
+        },
       }),
     revision: (projectId: number, files: { filename: string; objectKey: string }[]) =>
-      call<{ projectId: number; revisionId: number }>("POST", `/projects/${projectId}/revisions`, {
-        files,
+      call<{ projectId: number; revisionId: number }>({
+        method: "POST",
+        path: `/projects/${projectId}/revisions`,
+        body: {
+          files,
+        },
       }),
-    status: (projectId: number) => call<{ status: string }>("GET", `/projects/${projectId}/status`),
-    board: (revisionId: number) => call<Board>("GET", `/revisions/${revisionId}/board`),
+    status: (projectId: number) =>
+      call<{ status: string }>({ method: "GET", path: `/projects/${projectId}/status` }),
+    board: (revisionId: number) =>
+      call<Board>({ method: "GET", path: `/revisions/${revisionId}/board` }),
     quote: (revisionId: number, quantity: number) =>
-      call<Quote>("POST", "/quotes", { revisionId, quantity }),
-    bom: (projectId: number) => call<Bom>("GET", `/projects/${projectId}/bom`),
+      call<Quote>({ method: "POST", path: "/quotes", body: { revisionId, quantity } }),
+    bom: (projectId: number) => call<Bom>({ method: "GET", path: `/projects/${projectId}/bom` }),
   };
 }
 
