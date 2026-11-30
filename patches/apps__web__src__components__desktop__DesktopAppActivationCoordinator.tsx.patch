@@ -1,11 +1,11 @@
-Handles the KiCad File menu while the desktop shell is connected.
+Handles the native design file menu actions while the desktop shell is connected.
 
 diff --git a/apps/web/src/components/desktop/DesktopAppActivationCoordinator.tsx b/apps/web/src/components/desktop/DesktopAppActivationCoordinator.tsx
-index 71b97501255611d0191b437552f336381ab3a435..e0ba5d128b42849a8cbfb0bedad8643f54092958 100644
+index 71b97501255611d0191b437552f336381ab3a435..462700f19f3b543c7eebe3c376c9fbbdc75d29a5 100644
 --- a/apps/web/src/components/desktop/DesktopAppActivationCoordinator.tsx
 +++ b/apps/web/src/components/desktop/DesktopAppActivationCoordinator.tsx
 @@ -1,3 +1,4 @@
-+import { useKiCadFileMenu } from "../../tscircuit/useKiCadFileMenu";
++import { useNativeDesignFileMenu } from "../../tscircuit/useNativeDesignFileMenu";
  import type { DesktopAppActivationRequest } from "@t3tools/contracts";
  import { useEffect, useEffectEvent, useRef } from "react";
  
@@ -13,7 +13,7 @@ index 71b97501255611d0191b437552f336381ab3a435..e0ba5d128b42849a8cbfb0bedad8643f
  
  export function DesktopAppActivationCoordinator() {
    const openLocalWorkspace = useOpenLocalWorkspace();
-+  useKiCadFileMenu(openLocalWorkspace);
++  useNativeDesignFileMenu(openLocalWorkspace);
    const queueRef = useRef(Promise.resolve());
    const activation = window.desktopBridge?.appActivation;
    const ready = activation !== undefined && openLocalWorkspace.ready;

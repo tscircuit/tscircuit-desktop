@@ -6,11 +6,12 @@ import type { ComposerThreadTarget } from "~/composerDraftStore";
 import { useRightPanelStore } from "~/rightPanelStore";
 import CircuitPanel from "../../src/tscircuit/CircuitPanel";
 import { circuitTabFile } from "../../src/tscircuit/circuitSurface";
-import { withFocusedKiCadFile } from "../../src/tscircuit/kiCadPrompt";
+import { withFocusedNativeDesignFile } from "../../src/tscircuit/nativeDesignPrompt";
 
-const { entries, read, refresh } = vi.hoisted(() => ({
+const { entries, read, readAltium, refresh } = vi.hoisted(() => ({
   entries: [] as ProjectEntry[],
   read: vi.fn(),
+  readAltium: vi.fn(),
   refresh: vi.fn(),
 }));
 vi.mock(import("../../src/components/files/projectFilesQueryState"), async (original) => ({
@@ -26,6 +27,7 @@ vi.mock(import("../../src/tscircuit/projectFsMap"), async (original) => ({
   ...(await original()),
   readWorkspacePreviewFile: read,
 }));
+vi.mock(import("../../src/tscircuit/readAltiumFile"), () => ({ readAltiumFile: readAltium }));
 vi.mock(import("../../src/tscircuit/viewerFrame"), () => ({
   viewerFrame: () => ({ src: "about:blank", sandbox: "allow-scripts", targetOrigin: "*" }),
 }));
@@ -58,7 +60,7 @@ it("opens the companion native document, retargets chat and source, and hides mi
   const setFiles = (...names: string[]) => {
     entries.splice(0, entries.length, ...names.map((path) => ({ path, kind: "file" as const })));
   };
-  const prompt = () => withFocusedKiCadFile("Change R1", thread);
+  const prompt = () => withFocusedNativeDesignFile("Change R1", thread);
   const other = "boards/Other.kicad_sch";
   const child = "boards/Child.kicad_sch";
   const standard = "boards/Power Rev A.KICAD_SCH";
@@ -117,4 +119,59 @@ it("opens the companion native document, retargets chat and source, and hides mi
   await act(() => useRightPanelStore.getState().openFile(thread, project));
   await schTab.click();
   expect(prompt()).toContain(JSON.stringify(standard));
+});
+
+it("opens a project sheet, retargets the prompt and refreshes native Altium changes in a worker", async () => {
+  const project = "Amp.PrjPcb";
+  const sheet = "Sheets/Driver.ScHdOc";
+  const board = "Layout/Rev A.PcbDoc";
+  let projectText =
+    "[Design]\nVersion=1.0\n[Document1]\nDocumentPath=Sheets\\Driver.ScHdOc\n[Document2]\nDocumentPath=Layout\\Rev A.PcbDoc";
+  let label = "Supply A";
+  readAltium.mockImplementation(
+    async (_env, _cwd, path: string) =>
+      new TextEncoder().encode(
+        path === project
+          ? projectText
+          : path === board
+            ? "|RECORD=Board|KIND=Protel_Advanced_PCB|VERSION=5.00\r\n"
+            : `|HEADER=Protel for Windows - Schematic Capture Ascii File Version 5.0\r\n|RECORD=4|LOCATION.X=40|LOCATION.Y=90|TEXT=${label}\r\n`,
+      ).buffer,
+  );
+  entries.splice(
+    0,
+    entries.length,
+    ...[sheet, board].map((path) => ({ path, kind: "file" as const })),
+  );
+  useRightPanelStore.getState().openFile(thread, project);
+  await using screen = await render(<Workspace revision="project" />, { router: false });
+  await screen.getByRole("button", { name: "Sheets\\Driver.ScHdOc" }).click();
+  await expect
+    .element(screen.getByRole("button", { name: "Schematic", exact: true }))
+    .toHaveAttribute("aria-pressed", "true");
+  expect(withFocusedNativeDesignFile("change a label", thread)).toContain(JSON.stringify(sheet));
+  await screen.getByRole("button", { name: "Source", exact: true }).click();
+  await expect.element(screen.getByText(/Supply A/).first()).toBeVisible();
+  label = "Supply B";
+  await screen.rerender(<Workspace revision="edited" />);
+  await expect.element(screen.getByText(/Supply B/).first()).toBeVisible();
+  // Opening another document from Files starts in its layout even when Source was last chosen.
+  await act(() => useRightPanelStore.getState().openFile(thread, board));
+  await expect
+    .element(screen.getByRole("button", { name: "PCB", exact: true }))
+    .toHaveAttribute("aria-pressed", "true");
+  await act(() => useRightPanelStore.getState().openFile(thread, sheet));
+  await screen.getByRole("button", { name: "PCB", exact: true }).click();
+  expect(withFocusedNativeDesignFile("inspect", thread)).toContain(JSON.stringify(board));
+  await expect
+    .element(screen.getByRole("button", { name: "PCB", exact: true }))
+    .toHaveAttribute("aria-pressed", "true");
+  await screen.getByRole("button", { name: "Schematic", exact: true }).click();
+  expect(withFocusedNativeDesignFile("inspect", thread)).toContain(JSON.stringify(sheet));
+
+  projectText += "\n[Document3]\nDocumentPath=Power.SchDoc";
+  await screen.rerender(<Workspace revision="another-sheet" />);
+  await screen.getByRole("button", { name: "PCB", exact: true }).click();
+  await screen.getByRole("button", { name: "Schematic", exact: true }).click();
+  await expect.element(screen.getByRole("button", { name: "Power.SchDoc" })).toBeVisible();
 });

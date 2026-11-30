@@ -1,10 +1,13 @@
+import { altiumExtension } from "@t3tools/shared/altium";
+import { AltiumProjectFiles } from "./AltiumProjectFiles";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { kiCadExtension } from "@t3tools/shared/kicad";
-import { useKiCadPreview } from "./useKiCadPreview";
+import { useNativeDesignPreview } from "./useNativeDesignPreview";
 import {
-  type KiCadCompanion,
-  type KiCadCompanionInput,
-  useKiCadCompanion,
-} from "./useKiCadCompanion";
+  type DesignCompanion,
+  type DesignCompanionInput,
+  useDesignCompanion,
+} from "./useDesignCompanion";
 import { isCircuitJsonPath } from "./circuitSurface";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
@@ -259,41 +262,83 @@ interface CircuitPanelProps {
 }
 
 export default function CircuitPanel(props: CircuitPanelProps) {
-  return props.relativePath !== null && kiCadExtension(props.relativePath) ? (
-    <KiCadPanel {...props} relativePath={props.relativePath} />
+  return props.relativePath !== null &&
+    (kiCadExtension(props.relativePath) || altiumExtension(props.relativePath)) ? (
+    <NativeDesignPanel {...props} relativePath={props.relativePath} />
   ) : (
     <ProjectCircuitPanel {...props} />
   );
 }
 
-function KiCadPanel(props: CircuitPanelProps & { relativePath: string }) {
-  const preview = useKiCadPreview(props);
+function NativeDesignPanel(props: CircuitPanelProps & { relativePath: string }) {
+  const preview = useNativeDesignPreview(props);
+  const [openedProject, setOpenedProject] = useState<{
+    cwd: string | undefined;
+    environmentId: EnvironmentId;
+    path: string;
+  } | null>(null);
+  if (preview?.documents) {
+    return (
+      <AltiumProjectFiles
+        documents={preview.documents}
+        openFile={(path) => {
+          setOpenedProject({
+            cwd: props.cwd,
+            environmentId: props.environmentId,
+            path: props.relativePath,
+          });
+          useRightPanelStore.getState().openFile(props.threadRef, path);
+        }}
+      />
+    );
+  }
+  if (altiumExtension(props.relativePath) === "prjpcb") {
+    return preview?.error ? (
+      <Notice title="Couldn’t open this Altium project" description={preview.error} />
+    ) : (
+      <Notice title="Reading Altium project" busy />
+    );
+  }
   const panes = {
     ...props,
     entryFile: props.relativePath,
     project: preview?.project ?? null,
     viewerFiles: preview?.viewerFiles ?? null,
     failed: false,
-    kiCadError: preview?.error ?? null,
+    nativeError: preview?.error ?? null,
   };
-  const ext = kiCadExtension(props.relativePath);
-  if (props.cwd && (ext === "kicad_pcb" || ext === "kicad_sch" || ext === "kicad_pro")) {
+  const ext = kiCadExtension(props.relativePath) ?? altiumExtension(props.relativePath);
+  if (
+    props.cwd &&
+    (ext === "kicad_pcb" ||
+      ext === "kicad_sch" ||
+      ext === "kicad_pro" ||
+      ext === "pcbdoc" ||
+      ext === "schdoc")
+  ) {
     return (
-      <LinkedKiCadPanes
+      <LinkedDesignPanes
         {...panes}
         key={props.threadRef.threadId}
         cwd={props.cwd}
-        screen={ext === "kicad_sch" ? "pcb" : "schematic"}
+        screen={ext === "kicad_sch" || ext === "schdoc" ? "pcb" : "schematic"}
         rootSchematic={preview?.rootSchematic ?? null}
+        altiumProject={
+          openedProject?.cwd === props.cwd && openedProject?.environmentId === props.environmentId
+            ? openedProject.path
+            : null
+        }
       />
     );
   }
   return <CircuitPanes {...panes} />;
 }
 
-function LinkedKiCadPanes(props: CircuitPanesProps & KiCadCompanionInput) {
-  const companion = useKiCadCompanion(props);
-  return <CircuitPanes {...props} companion={companion} />;
+function LinkedDesignPanes(props: CircuitPanesProps & DesignCompanionInput) {
+  const companion = useDesignCompanion(props);
+  // A newly opened Altium document starts on its own layout, even after reading Source.
+  const document = altiumExtension(props.relativePath ?? "") ? props.relativePath : null;
+  return <CircuitPanes key={document} {...props} companion={companion} />;
 }
 
 function ProjectCircuitPanel(props: CircuitPanelProps) {
@@ -387,17 +432,22 @@ interface CircuitPanesProps extends CircuitPanelProps {
   readonly project: LoadedProject | null;
   readonly viewerFiles: ViewerFiles | null;
   readonly failed: boolean;
-  readonly kiCadError?: string | null;
-  readonly companion?: KiCadCompanion;
+  readonly nativeError?: string | null;
+  readonly companion?: DesignCompanion;
 }
 
 function CircuitPanes(props: CircuitPanesProps) {
   const { project, entryFile, viewerFiles, cwd, visible } = props;
-  const native = props.kiCadError !== undefined;
+  const native = props.nativeError !== undefined;
   const reporting = useAutorouterReportRequest((request) => request.requested) && visible;
+  const altium = entryFile && altiumExtension(entryFile);
   const [panelState, dispatch] = useReducer(
     circuitPanelReducer,
-    preferredViewFrom(getLocalStorageItem(PREFERRED_VIEW_STORAGE_KEY, Schema.String)),
+    altium === "pcbdoc"
+      ? "pcb"
+      : altium === "schdoc"
+        ? "schematic"
+        : preferredViewFrom(getLocalStorageItem(PREFERRED_VIEW_STORAGE_KEY, Schema.String)),
     initialCircuitPanelState,
   );
   const openCompanion = () => {
@@ -425,7 +475,7 @@ function CircuitPanes(props: CircuitPanesProps) {
         reporting={reporting}
         cwd={cwd}
         failed={props.failed}
-        kiCadError={props.kiCadError}
+        nativeError={props.nativeError}
         companion={props.companion}
         onOpenCompanion={openCompanion}
         composerDraftTarget={props.composerDraftTarget}
@@ -445,7 +495,7 @@ function CircuitPanes(props: CircuitPanesProps) {
           reporting={false}
           cwd={cwd}
           failed={props.failed}
-          kiCadError={props.kiCadError}
+          nativeError={props.nativeError}
           companion={props.companion}
           onOpenCompanion={openCompanion}
           composerDraftTarget={props.composerDraftTarget}
@@ -460,9 +510,9 @@ function CircuitPanes(props: CircuitPanesProps) {
 }
 
 interface CircuitPaneProps {
-  readonly companion: KiCadCompanion | undefined;
+  readonly companion: DesignCompanion | undefined;
   readonly onOpenCompanion: () => void;
-  readonly kiCadError?: string | null | undefined;
+  readonly nativeError?: string | null | undefined;
   readonly threadRef: ScopedThreadRef;
   readonly project: LoadedProject | null;
   readonly entryFile: string | null;
@@ -513,8 +563,11 @@ function CircuitPane(props: CircuitPaneProps) {
       : fileView;
   const notice = !cwd ? (
     <Notice title="No project folder" description="Open a project to see its circuit here." />
-  ) : props.kiCadError && (view.screen !== "source" || project === null) ? (
-    <Notice title="Couldn’t preview this KiCad file" description={props.kiCadError} />
+  ) : props.nativeError && (view.screen !== "source" || project === null) ? (
+    <Notice
+      title={`Couldn’t preview this ${entryFile && altiumExtension(entryFile) ? "Altium" : "KiCad"} file`}
+      description={props.nativeError}
+    />
   ) : props.failed ? (
     <Notice
       title="Couldn't read the project"
@@ -576,7 +629,7 @@ function CircuitPane(props: CircuitPaneProps) {
           entryFile === null
             ? []
             : viewTabs(view).filter(
-                ({ id }) => props.kiCadError === undefined || id === "source" || unmuted.has(id),
+                ({ id }) => props.nativeError === undefined || id === "source" || unmuted.has(id),
               )
         }
         screen={view.screen}
@@ -615,6 +668,16 @@ function CircuitPane(props: CircuitPaneProps) {
           <div className="absolute inset-0 flex min-h-0 flex-col bg-background">
             <ReadOnlySourcePreview name={entryFile} text={source} />
           </div>
+        ) : view.screen === "source" &&
+          entryFile &&
+          altiumExtension(entryFile) &&
+          project !== null ? (
+          <Cover>
+            <Notice
+              title="Binary Altium document"
+              description="This document is view-only. Save an ASCII copy from Altium Designer to edit it by prompting."
+            />
+          </Cover>
         ) : null}
       </div>
       {notice === null && project?.truncated ? (
@@ -633,8 +696,11 @@ function CircuitPane(props: CircuitPaneProps) {
           cwd={cwd}
           file={entryFile}
           build={
-            props.kiCadError !== undefined
-              ? { state: "unavailable", reason: "KiCad previews contain the saved routing." }
+            props.nativeError !== undefined
+              ? {
+                  state: "unavailable",
+                  reason: "Native design previews contain the saved routing.",
+                }
               : !cwd
                 ? {
                     state: "unavailable",

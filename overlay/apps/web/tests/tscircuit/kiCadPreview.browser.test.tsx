@@ -2,8 +2,8 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../test/render";
 import { useRightPanelStore } from "../../src/rightPanelStore";
-import { withFocusedKiCadFile } from "../../src/tscircuit/kiCadPrompt";
-import { useKiCadPreview } from "../../src/tscircuit/useKiCadPreview";
+import { withFocusedNativeDesignFile } from "../../src/tscircuit/nativeDesignPrompt";
+import { useNativeDesignPreview } from "../../src/tscircuit/useNativeDesignPreview";
 
 const { readFile } = vi.hoisted(() => ({ readFile: vi.fn() }));
 vi.mock(import("../../src/tscircuit/projectFsMap"), () => ({ readWorkspacePreviewFile: readFile }));
@@ -14,7 +14,7 @@ const text = (label: string) => `(kicad_pcb (version 20241229) (generator "pcbne
   (gr_text "${label}" (at 0 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15)))))`;
 
 function Preview(props: { path: string; revision?: string }) {
-  const data = useKiCadPreview({
+  const data = useNativeDesignPreview({
     environmentId,
     cwd: "/project",
     relativePath: props.path,
@@ -55,14 +55,14 @@ it("targets the open native file only in the chat that is showing it", () => {
   const ref = { environmentId, threadId: "edit-board" as ThreadId };
   const store = useRightPanelStore.getState();
   store.openFile(ref, path);
-  expect(withFocusedKiCadFile("Move J1", ref)).toContain(path);
-  expect(withFocusedKiCadFile("Move J1", ref)).toContain("native KiCad file");
-  expect(withFocusedKiCadFile("Explain this", { ...ref, threadId: "other" as ThreadId })).toBe(
-    "Explain this",
-  );
+  expect(withFocusedNativeDesignFile("Move J1", ref)).toContain(path);
+  expect(withFocusedNativeDesignFile("Move J1", ref)).toContain("native KiCad file");
+  expect(
+    withFocusedNativeDesignFile("Explain this", { ...ref, threadId: "other" as ThreadId }),
+  ).toBe("Explain this");
   store.openFile(ref, "other.kicad_sch");
-  expect(withFocusedKiCadFile("Change R1", ref)).toContain("other.kicad_sch");
-  expect(withFocusedKiCadFile("Change R1", ref)).not.toContain(path);
+  expect(withFocusedNativeDesignFile("Change R1", ref)).toContain("other.kicad_sch");
+  expect(withFocusedNativeDesignFile("Change R1", ref)).not.toContain(path);
   store.openFile(ref, "index.tsx");
-  expect(withFocusedKiCadFile("Change R1", ref)).toBe("Change R1");
+  expect(withFocusedNativeDesignFile("Change R1", ref)).toBe("Change R1");
 });

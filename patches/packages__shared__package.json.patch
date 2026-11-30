@@ -1,13 +1,17 @@
 Export both KiCad extension helpers and the shared CircuitHub account and quote workflow.
 
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index 9df772f66d238133484b213f76a6047df97c3b8f..a51bf2f58c6d543c2a59df077cc46d08e4534203 100644
+index 9df772f66d238133484b213f76a6047df97c3b8f..07786d9199f42fde5a91b945b2dd0cb1caff69ba 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
-@@ -43,6 +43,10 @@
+@@ -43,6 +43,14 @@
        "types": "./src/textDirection.ts",
        "import": "./src/textDirection.ts"
      },
++    "./altium": {
++      "types": "./src/altium.ts",
++      "import": "./src/altium.ts"
++    },
 +    "./kicad": {
 +      "types": "./src/kicad.ts",
 +      "import": "./src/kicad.ts"
@@ -15,7 +19,7 @@ index 9df772f66d238133484b213f76a6047df97c3b8f..a51bf2f58c6d543c2a59df077cc46d08
      "./projectFavicon": {
        "types": "./src/projectFavicon.ts",
        "import": "./src/projectFavicon.ts"
-@@ -550,6 +554,18 @@
+@@ -550,6 +558,18 @@
      "./speech": {
        "types": "./src/speech.ts",
        "import": "./src/speech.ts"

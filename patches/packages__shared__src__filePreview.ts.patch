@@ -1,0 +1,19 @@
+Allows signed workspace preview requests to read Altium documents as bytes.
+
+diff --git a/packages/shared/src/filePreview.ts b/packages/shared/src/filePreview.ts
+index ef8d6f2d0cff2db1a45721c90e58ac041ebe38c6..ef636f007b953fd5cffa392b2f657ae26dbd9978 100644
+--- a/packages/shared/src/filePreview.ts
++++ b/packages/shared/src/filePreview.ts
+@@ -1,3 +1,4 @@
++import { altiumExtension } from "./altium.ts";
+ import {
+   audioMimeTypeFromExtension,
+   isWorkspaceImagePreviewPath,
+@@ -233,6 +234,7 @@ export function isWorkspaceVideoPreviewPath(path: string): boolean {
+ 
+ export function isWorkspacePreviewEntryPath(path: string): boolean {
+   return (
++    altiumExtension(path) !== undefined ||
+     isWorkspaceBrowserPreviewPath(path) ||
+     isWorkspaceImagePreviewPath(path) ||
+     isWorkspaceFontPreviewPath(path) ||

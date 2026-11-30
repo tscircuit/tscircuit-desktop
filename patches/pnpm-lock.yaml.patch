@@ -1,39 +1,58 @@
 Pins the KiCad converter and its runtime dependencies for the bundled preview.
 
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 744838ebefa9b571ab2bcd6bf696bf764546b22f..8b2284f47b9c1c8fa5429559e5207ae11da26720 100644
+index 744838ebefa9b571ab2bcd6bf696bf764546b22f..b8af359d0227430860ce3f46b5214252466e48d8 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
-@@ -268,6 +268,9 @@ catalogs:
+@@ -268,6 +268,15 @@ catalogs:
        version: 11.0.5
  
  overrides:
++  altium-to-circuit-json>typescript: '-'
++  altiumts>typescript: '-'
++  '@tscircuit/math-utils@0.0.9>typescript': '-'
++  schematic-symbols@0.0.238>typescript: '-'
++  circuit-json@0.0.486>typescript: '-'
 +  kicad-to-circuit-json>typescript: '-'
 +  kicadts>typescript: '-'
 +  format-si-unit>typescript: '-'
++  circuit-json@0.0.564>format-si-unit: 0.0.14
    react-native-image-viewing: 0.2.2
    mdast-util-math: 3.0.0
    micromark-extension-llm-math: 3.1.0
-@@ -354,7 +357,7 @@ overrides:
+@@ -354,7 +363,7 @@ overrides:
    '@vercel/routing-utils>path-to-regexp': 6.3.0
    '@vercel/config>zod': 4.6.7
  
 -packageExtensionsChecksum: sha256-18pwcgTDbqYFYAzCw8OfBYuC2btyq6aJSLhE/gjTJb4=
-+packageExtensionsChecksum: sha256-622XcutJNL/ygtJll8w/B31vdbEOnN0J/KqlhsueRN8=
++packageExtensionsChecksum: sha256-u8UEfHiojf+xspe/0c+YR9I2UrLe40ZaMAll1tApKhs=
  
  pnpmfileChecksum: sha256-h8NLkl2dhhbQKbAHnoo4rQ3tYV96igLQxJ7la6dsbSc=
  
-@@ -1207,6 +1210,9 @@ importers:
+@@ -1162,6 +1171,12 @@ importers:
+       '@tiptap/starter-kit':
+         specifier: ^3.31.3
+         version: 3.31.3
++      altium-to-circuit-json:
++        specifier: 0.0.116
++        version: 0.0.116
++      altiumts:
++        specifier: 0.0.95
++        version: 0.0.95
+       canvas-confetti:
+         specifier: 1.9.4
+         version: 1.9.4
+@@ -1207,6 +1222,9 @@ importers:
        katex:
          specifier: ^0.18.2
          version: 0.18.10
 +      kicad-to-circuit-json:
-+        specifier: 0.0.154
-+        version: 0.0.154(format-si-unit@0.0.14)
++        specifier: 0.0.155
++        version: 0.0.155(format-si-unit@0.0.14)
        lucide-react:
          specifier: ^0.564.0
          version: 0.564.0(react@19.3.0)
-@@ -1322,6 +1328,9 @@ importers:
+@@ -1322,6 +1340,9 @@ importers:
        gt:
          specifier: 2.27.0
          version: 2.27.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
@@ -43,7 +62,7 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..8b2284f47b9c1c8fa5429559e5207ae1
        micromark-util-types:
          specifier: 'catalog:'
          version: 2.0.2
-@@ -4479,6 +4488,14 @@ packages:
+@@ -4479,6 +4500,14 @@ packages:
      cpu: [x64, arm64]
      os: [darwin, linux, win32, android]
  
@@ -58,48 +77,109 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..8b2284f47b9c1c8fa5429559e5207ae1
    '@floating-ui/core@1.7.5':
      resolution: {integrity: sha512-1Ih4WTWyw0+lKyFMcBHGbb5U5FtuHJuujoyyr5zTaWS5EYMeT6Jb2AuDeftsCsEuchO+mM2ij5+q9crhydzLhQ==}
  
-@@ -7241,6 +7258,13 @@ packages:
+@@ -7241,6 +7270,16 @@ packages:
    '@ts-morph/common@0.29.0':
      resolution: {integrity: sha512-35oUmphHbJvQ/+UTwFNme/t2p3FoKiGJ5auTjjpNTop2dyREspirjMy82PLSC1pnDJ8ah1GU98hwpVt64YXQsg==}
  
-+  '@tscircuit/circuit-json-util@0.0.135':
-+    resolution: {integrity: sha512-4sQvqHpeh5m4YTjUHSWP0pBzw0u29m/+AXTLEKOqNGR7qlGinUyQKI8s+7y9V37YbYOuuwfhny9KO6FU4T2u8Q==}
++  '@tscircuit/circuit-json-util@0.0.137':
++    resolution: {integrity: sha512-6mhYeQGsvdW9/NQPGElBTo9gyKJOV11R68Gj2X30FQQnjiL0D+/8zbEop6Qj/SPudp7Y8cy7jPRHipScyO7yRQ==}
 +    peerDependencies:
-+      circuit-json: '>=0.0.560'
++      circuit-json: '>=0.0.564'
 +      transformation-matrix: '*'
 +      zod: '3'
++
++  '@tscircuit/math-utils@0.0.9':
++    resolution: {integrity: sha512-sPzfXndijet8z29X6f5vnSZddiso2tRg7m6rB+268bVj60mxnxUMD14rKuMlLn6n84fMOpD/X7pRTZUfi6M+Tg==}
 +
    '@tweenjs/tween.js@23.1.3':
      resolution: {integrity: sha512-vJmvvwFxYuGnF2axRtPYocag6Clbb5YS7kLL+SO/TeVFzHqDIWrNKYtcsPMibjDx9O+bu+psAy9NKfWklassUA==}
  
-@@ -8299,6 +8323,11 @@ packages:
+@@ -7834,6 +7873,10 @@ packages:
+     engines: {node: '>=0.4.0'}
+     hasBin: true
+ 
++  adler-32@1.3.1:
++    resolution: {integrity: sha512-ynZ4w/nUUv5rrsR8UUGoe1VC9hZj6V5hU9Qw1HlMDJGEJw5S7TfTErWTjMys6M7vr0YWcPqs3qAr4ss0nDfP+A==}
++    engines: {node: '>=0.8'}
++
+   agent-base@7.1.4:
+     resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
+     engines: {node: '>= 14'}
+@@ -7907,6 +7950,15 @@ packages:
+   alien-signals@2.0.6:
+     resolution: {integrity: sha512-P3TxJSe31bUHBiblg59oU1PpaWPtmxF9GhJ/cB7OkgJ0qN/ifFSKUI25/v8ZhsT+lIG6ac8DpTOplXxORX6F3Q==}
+ 
++  altium-to-circuit-json@0.0.116:
++    resolution: {integrity: sha512-q0nxnm87UnDaWmLk4uUm950xbE/BkmcmgQnw94YjZfL5Vul+tUiYYgRqx7z9TLbh1uWgGue2oYGpdgtBtCf2RA==}
++    engines: {node: '>=20'}
++
++  altiumts@0.0.95:
++    resolution: {integrity: sha512-LLlLd5DfWSQBOnCV8D9mcW/bLABFABKb89q5Rrqk1Le0P7WvwnOA3gXKdlbLdZSUsi4x+nWOlSehZYI12+/+Kg==}
++    engines: {node: '>=20'}
++    hasBin: true
++
+   am-i-vibing@0.4.0:
+     resolution: {integrity: sha512-MxT4XZL7pzLHpuvhDKdMaQHMGGkJDLluKBLsbstn+8wv9sWcFT6h+0ve9qkml95amVTZtZV83gQe2hY+ojgHLg==}
+     hasBin: true
+@@ -8244,6 +8296,10 @@ packages:
+   ccount@2.0.1:
+     resolution: {integrity: sha512-eyrF0jiFpY+3drT6383f1qhkbGsLSifNAjA61IUjZjmLCWjItY6LB9ft9YhoDgwfmclB2zhu51Lc7+95b8NRAg==}
+ 
++  cfb@1.2.2:
++    resolution: {integrity: sha512-KfdUZsSOw19/ObEWasvBP/Ac4reZvAGauZhs6S/gqNhXhI7cKwvlH7ulj+dOEYnca4bm4SGo8C1bTAQvnTjgQA==}
++    engines: {node: '>=0.8'}
++
+   chai@6.3.0:
+     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
+     engines: {node: '>=18'}
+@@ -8299,6 +8355,16 @@ packages:
      resolution: {integrity: sha512-77PSwercCZU2Fc4sX94eF8k8Pxte6JAwL4/ICZLFjJLqegs7kCuAsqqj/70NQF6TvDpgFjkubQB2FW2ZZddvQg==}
      engines: {node: '>=8'}
  
-+  circuit-json@0.0.560:
-+    resolution: {integrity: sha512-J1xEIGCpjuefl92FxPJOk+JirC8wm/J3tAag8V4xG+HOj7THSOz/fnIPk2n2ExUM8xVLm5sOuGkN0Lj8Gd7Z4g==}
++  circuit-json@0.0.486:
++    resolution: {integrity: sha512-ysieCIpt6x2p8n42jaLOgq9xPjro9CYb0kvOmfn0ji3VXQ2xkFZh7R1FZS4TARxjeDBSDwg4J4zl5uBNFilWbQ==}
 +    peerDependencies:
 +      format-si-unit: '*'
++
++  circuit-json@0.0.564:
++    resolution: {integrity: sha512-PTE4iMyPApHpQjnZAFSrB2wL3gtyjFnlYSuMDQjCilNjlO1EZs/wQ+oEQQGcJsRmESDprxxh2U/ELR+I1lPwBw==}
++    peerDependencies:
++      format-si-unit: 0.0.14
 +
    class-variance-authority@0.7.1:
      resolution: {integrity: sha512-Ka+9Trutv7G8M6WT6SeiRWz792K5qEqIGEGzXKhAE6xOWAY6pPH8U+9IY3oCMv6kqTmLsv7Xh/2w2RigkePMsg==}
  
-@@ -9637,6 +9666,9 @@ packages:
+@@ -8495,6 +8561,11 @@ packages:
+     resolution: {integrity: sha512-tJtZBBHA6vjIAaF6EnIaq6laBBP9aq/Y3ouVJjEfoHbRBcHBAHYcMh/w8LDrk2PvIMMq8gmopa5D4V8RmbrxGw==}
+     engines: {node: '>= 0.10'}
+ 
++  crc-32@1.2.2:
++    resolution: {integrity: sha512-ROmzCKrTnOwybPcJApAA6WBWij23HVfGVNKqqrZpuyZOHqK2CwHSvpGuyt/UNNvaIjEd8X5IFGp4Mh+Ie1IHJQ==}
++    engines: {node: '>=0.8'}
++    hasBin: true
++
+   cross-dirname@0.1.0:
+     resolution: {integrity: sha512-+R08/oI0nl3vfPcqftZRpytksBXDzOUveBq/NBVx0sUp1axwzPQrKinNx5yd5sxPu8j1wIy8AfnVQ+5eFdha6Q==}
+ 
+@@ -9637,6 +9708,12 @@ packages:
      resolution: {integrity: sha512-vKatAh4SlVfgbv+YtmhiRjhEMJsYpsG1Y2rMQtR+SVSbytsSD1YGzDIcrAJmdFec88u/+VoGmxnl+80gL1tRCQ==}
      engines: {node: '>= 6'}
  
++  format-si-unit@0.0.11:
++    resolution: {integrity: sha512-SwieOaIOcoS6+uu6vGgis7CjJv6KXeFlgIlCriEu9JTYKL7tw0PceVgRbTMC5b9Aiis0KdktcS7LVFXLWZKXPw==}
++
 +  format-si-unit@0.0.14:
 +    resolution: {integrity: sha512-HjWPswASCwjjZtEOLugBXENtV0MeySzXVUQKJREhr5N0moWatjBYshTgfetUnPYl07nFgq3uEACsXffA9oE5Hw==}
 +
    format@0.2.2:
      resolution: {integrity: sha512-wzsgA6WOq+09wrU1tsJ09udeR/YZRaeArL9e1wPbFg3GG2yDnC2ldKpxs4xunpFF9DgqCqOIra3bc1HWrJ37Ww==}
      engines: {node: '>=0.4.x'}
-@@ -10226,6 +10258,12 @@ packages:
+@@ -10226,6 +10303,12 @@ packages:
    keyv@4.5.4:
      resolution: {integrity: sha512-oxVHkHR/EJf2CNXnWxRLW6mg7JyCCUcG0DtEGmL2ctUo1PNTin1PUil+r/+4r5MpVgC/fn1kjsx7mjSujKqIpw==}
  
-+  kicad-to-circuit-json@0.0.154:
-+    resolution: {integrity: sha512-BcvlphWYRRQKUDKCR+QbEDgeSNHr9q6S2HBxjERNmrgS2tQn7gemYtuEq+SzxYp0me4LCkGuXldtRiM9z/JZzQ==}
++  kicad-to-circuit-json@0.0.155:
++    resolution: {integrity: sha512-yQyZ4/wAz7FV0xjwgJs2D/ZS0rT4/IOijsLHXSgMUD/grYS/kQ+yrQ4i5fiP9rv6tf2y07PL8+R9gh2PDuluIw==}
 +
 +  kicadts@0.0.64:
 +    resolution: {integrity: sha512-7MOW2ZEGWEliozK/cdTndyJaDNYYdgMqa/PDxbSdErGB2zTZYwaPUri1QwRHr3YgjJFSZGBMWPoxBfIQQio9GQ==}
@@ -107,7 +187,7 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..8b2284f47b9c1c8fa5429559e5207ae1
    kleur@3.0.3:
      resolution: {integrity: sha512-eTIzlVOSUR+JxdDFepEYcBMtZ9Qqdef+rnzWdRZuMbOywu5tO2w2N7rqjoANZ5k9vywhL6Br1VRjUIgTQx4E8w==}
      engines: {node: '>=6'}
-@@ -11135,6 +11173,9 @@ packages:
+@@ -11135,6 +11218,9 @@ packages:
    parse5@8.0.1:
      resolution: {integrity: sha512-z1e/HMG90obSGeidlli3hj7cbocou0/wa5HacvI3ASx34PecNjNQeaHNo5WIZpWofN9kgkqV1q5YvXe3F0FoPw==}
  
@@ -117,7 +197,48 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..8b2284f47b9c1c8fa5429559e5207ae1
    parseurl@1.3.3:
      resolution: {integrity: sha512-CiyeOxFT/JZyN5m0z9PfXw4SCBJ6Sygz1Dpl0wqjlhDEGGBP1GnsUVEL0p63hoG1fcj3fHynXi9NYO4nWOL+qQ==}
      engines: {node: '>= 0.8'}
-@@ -12329,6 +12370,9 @@ packages:
+@@ -11296,6 +11382,9 @@ packages:
+     resolution: {integrity: sha512-LKWqWJRhstyYo9pGvgor/ivk2w94eSjE3RGVuzLGlr3NmD8bf7RcYGze1mNdEHRP6TRP6rMuDHk5t44hnTRyow==}
+     engines: {node: '>=14.19.0'}
+ 
++  polygon-clipping@0.15.7:
++    resolution: {integrity: sha512-nhfdr83ECBg6xtqOAJab1tbksbBAOMUltN60bU+llHVOL0e5Onm1WpAXXWXVB39L8AJFssoIhEVuy/S90MmotA==}
++
+   postcss@8.5.30:
+     resolution: {integrity: sha512-zkd+e9S1AQHhmaBKye9zlFHWjOwVgqXl1q3ECYy8561K7qxR2cREf/STLskulBFd78k6AOFeA+ff1TtEzk9bAA==}
+     engines: {node: ^10 || ^12 || >=14}
+@@ -11802,6 +11891,9 @@ packages:
+     resolution: {integrity: sha512-CHhPh+UNHD2GTXNYhPWLnU8ONHdI+5DI+4EYIAOaiD63rHeYlZvyh8P+in5999TTSFgUYuKUAjzRI4mdh/p+2A==}
+     engines: {node: '>=8.0'}
+ 
++  robust-predicates@3.0.3:
++    resolution: {integrity: sha512-NS3levdsRIUOmiJ8FZWCP7LG3QpJyrs/TE0Zpf1yvZu8cAJJ6QMW92H1c7kWpdIHo8RvmLxN/o2JXTKHp74lUA==}
++
+   rolldown@1.0.0-rc.17:
+     resolution: {integrity: sha512-ZrT53oAKrtA4+YtBWPQbtPOxIbVDbxT0orcYERKd63VJTF13zPcgXTvD4843L8pcsI7M6MErt8QtON6lrB9tyA==}
+     engines: {node: ^20.19.0 || >=22.12.0}
+@@ -11865,6 +11957,9 @@ packages:
+     resolution: {integrity: sha512-eflK8wEtyOE6+hsaRVPxvUKYCpRgzLqDTb8krvAsRIwOGlHoSgYLgBXoubGgLd2fT41/OUYdb48v4k4WWHQurA==}
+     engines: {node: '>= 10.13.0'}
+ 
++  schematic-symbols@0.0.238:
++    resolution: {integrity: sha512-yBDHwZW5HUffT2XXT0WzS/4TF2MjIwRq1kKvK2Kbhfg3JPGDgs1QYlSG33OcibLfG1URB8acIrH+C2wKiw1YiA==}
++
+   secure-json-parse@4.1.1:
+     resolution: {integrity: sha512-lnd81MQEZKjhW/Gd2TQqdd4XP6QYNdDW/EP+I7nTrFHP9y2LmaGPIHk9xsnzcOiEr1c39c/e84xFgGviQKBTRw==}
+ 
+@@ -12048,6 +12143,10 @@ packages:
+   space-separated-tokens@2.0.2:
+     resolution: {integrity: sha512-PEGlAwrG8yXGXRjW32fGbg66JAlOAwbObuqVoJpv/mRgoWDQfgH1wDPvtzWyUSNAXBGSk8h755YDbbcEy3SH2Q==}
+ 
++  splaytree@3.2.4:
++    resolution: {integrity: sha512-8Fy9uIWy1HeLj+z3P9miHqxFjKGP5UFWgoaS9SsXv3Eto6MQWU7iReJX4asWCITAUMe0RQMh9irmksob+nTskw==}
++    engines: {node: '>=18.20 || >=20'}
++
+   split2@4.2.0:
+     resolution: {integrity: sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg==}
+     engines: {node: '>= 10.x'}
+@@ -12329,6 +12428,9 @@ packages:
      resolution: {integrity: sha512-6+cemagaGsOC8X3XWPCn7Ek+jjwyH2/NdTyBcEH7FtFjC3Ciyih2Xx6/GSRirZolxmxENtbvfwu1WV5RzutgCw==}
      engines: {node: '>=22'}
  
@@ -127,7 +248,7 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..8b2284f47b9c1c8fa5429559e5207ae1
    trim-lines@3.0.1:
      resolution: {integrity: sha512-kRj8B+YHZCc9kQYdWfJB2/oUl9rA99qbowYYBtr4ui4mZyAQ2JpvVBd/6U2YloATfqBhBTSMhTpgBHtU0Mf3Rg==}
  
-@@ -13016,16 +13060,21 @@ packages:
+@@ -13016,16 +13118,21 @@ packages:
    yuku-core@0.19.0:
      resolution: {integrity: sha512-kYK9e1XdfirNhkipzW0wmMcSWcVF/CWnuugodfVYRCUwvoBefweL9HzB96OiKEhsx78V5WbUxbJqlizMX869Qg==}
      engines: {node: '>=14.18.0'}
@@ -149,7 +270,7 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..8b2284f47b9c1c8fa5429559e5207ae1
    zod@4.6.7:
      resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
  
-@@ -15162,6 +15211,14 @@ snapshots:
+@@ -15162,6 +15269,14 @@ snapshots:
        '@ff-labs/fff-bin-win32-arm64': 0.11.0
        '@ff-labs/fff-bin-win32-x64': 0.11.0
  
@@ -164,51 +285,111 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..8b2284f47b9c1c8fa5429559e5207ae1
    '@floating-ui/core@1.7.5':
      dependencies:
        '@floating-ui/utils': 0.2.11
-@@ -17279,6 +17336,14 @@ snapshots:
+@@ -17279,6 +17394,16 @@ snapshots:
        path-browserify: 1.0.1
        tinyglobby: 0.2.17
  
-+  '@tscircuit/circuit-json-util@0.0.135(circuit-json@0.0.560(format-si-unit@0.0.14))(transformation-matrix@2.16.1)(zod@3.25.76)':
++  '@tscircuit/circuit-json-util@0.0.137(circuit-json@0.0.564(format-si-unit@0.0.14))(transformation-matrix@2.16.1)(zod@3.25.76)':
 +    dependencies:
 +      '@flatten-js/core': 1.6.14
-+      circuit-json: 0.0.560(format-si-unit@0.0.14)
++      circuit-json: 0.0.564(format-si-unit@0.0.14)
 +      parsel-js: 1.2.3
 +      transformation-matrix: 2.16.1
 +      zod: 3.25.76
 +
++  '@tscircuit/math-utils@0.0.9': {}
++
    '@tweenjs/tween.js@23.1.3': {}
  
    '@tybys/wasm-util@0.10.4':
-@@ -18512,6 +18577,11 @@ snapshots:
+@@ -17894,6 +18019,8 @@ snapshots:
+ 
+   acorn@8.16.0: {}
+ 
++  adler-32@1.3.1: {}
++
+   agent-base@7.1.4: {}
+ 
+   agent-cli-detector@0.1.7: {}
+@@ -17964,6 +18091,22 @@ snapshots:
+ 
+   alien-signals@2.0.6: {}
+ 
++  altium-to-circuit-json@0.0.116:
++    dependencies:
++      '@tscircuit/math-utils': 0.0.9
++      altiumts: 0.0.95
++      circuit-json: 0.0.486(format-si-unit@0.0.11)
++      format-si-unit: 0.0.11
++      polygon-clipping: 0.15.7
++      schematic-symbols: 0.0.238
++      transformation-matrix: 2.16.1
++
++  altiumts@0.0.95:
++    dependencies:
++      cfb: 1.2.2
++      fflate: 0.8.3
++      transformation-matrix: 2.16.1
++
+   am-i-vibing@0.4.0:
+     dependencies:
+       process-ancestry: 0.1.0
+@@ -18471,6 +18614,11 @@ snapshots:
+ 
+   ccount@2.0.1: {}
+ 
++  cfb@1.2.2:
++    dependencies:
++      adler-32: 1.3.1
++      crc-32: 1.2.2
++
+   chai@6.3.0: {}
+ 
+   chalk@2.4.2:
+@@ -18512,6 +18660,14 @@ snapshots:
  
    ci-info@4.4.0: {}
  
-+  circuit-json@0.0.560(format-si-unit@0.0.14):
++  circuit-json@0.0.486(format-si-unit@0.0.11):
++    dependencies:
++      format-si-unit: 0.0.11
++
++  circuit-json@0.0.564(format-si-unit@0.0.14):
 +    dependencies:
 +      format-si-unit: 0.0.14
-+      zod: 3.25.76
 +
    class-variance-authority@0.7.1:
      dependencies:
        clsx: 2.1.1
-@@ -19837,6 +19907,8 @@ snapshots:
+@@ -18683,6 +18839,8 @@ snapshots:
+       object-assign: 4.1.1
+       vary: 1.1.2
+ 
++  crc-32@1.2.2: {}
++
+   cross-dirname@0.1.0:
+     optional: true
+ 
+@@ -19837,6 +19995,10 @@ snapshots:
        hasown: 2.0.4
        mime-types: 2.1.35
  
++  format-si-unit@0.0.11: {}
++
 +  format-si-unit@0.0.14: {}
 +
    format@0.2.2: {}
  
    formatly@0.7.0:
-@@ -20565,6 +20637,19 @@ snapshots:
+@@ -20565,6 +20727,19 @@ snapshots:
      dependencies:
        json-buffer: 3.0.1
  
-+  kicad-to-circuit-json@0.0.154(format-si-unit@0.0.14):
++  kicad-to-circuit-json@0.0.155(format-si-unit@0.0.14):
 +    dependencies:
 +      '@flatten-js/core': 1.6.14
-+      '@tscircuit/circuit-json-util': 0.0.135(circuit-json@0.0.560(format-si-unit@0.0.14))(transformation-matrix@2.16.1)(zod@3.25.76)
-+      circuit-json: 0.0.560(format-si-unit@0.0.14)
++      '@tscircuit/circuit-json-util': 0.0.137(circuit-json@0.0.564(format-si-unit@0.0.14))(transformation-matrix@2.16.1)(zod@3.25.76)
++      circuit-json: 0.0.564(format-si-unit@0.0.14)
 +      kicadts: 0.0.64
 +      transformation-matrix: 2.16.1
 +      zod: 3.25.76
@@ -220,7 +401,7 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..8b2284f47b9c1c8fa5429559e5207ae1
    kleur@3.0.3: {}
  
    kleur@4.1.5: {}
-@@ -22028,6 +22113,8 @@ snapshots:
+@@ -22028,6 +22203,8 @@ snapshots:
      dependencies:
        entities: 8.1.0
  
@@ -229,7 +410,46 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..8b2284f47b9c1c8fa5429559e5207ae1
    parseurl@1.3.3: {}
  
    path-browserify@1.0.1: {}
-@@ -23452,6 +23539,8 @@ snapshots:
+@@ -22194,6 +22371,11 @@ snapshots:
+ 
+   pngjs@7.0.0: {}
+ 
++  polygon-clipping@0.15.7:
++    dependencies:
++      robust-predicates: 3.0.3
++      splaytree: 3.2.4
++
+   postcss@8.5.30:
+     dependencies:
+       nanoid: 3.3.20
+@@ -22824,6 +23006,8 @@ snapshots:
+       sprintf-js: 1.1.3
+     optional: true
+ 
++  robust-predicates@3.0.3: {}
++
+   rolldown@1.0.0-rc.17:
+     dependencies:
+       '@oxc-project/types': 0.127.0
+@@ -22931,6 +23115,8 @@ snapshots:
+       ajv-formats: 2.1.1
+       ajv-keywords: 5.1.0(ajv@8.20.0)
+ 
++  schematic-symbols@0.0.238: {}
++
+   secure-json-parse@4.1.1: {}
+ 
+   semver-compare@1.0.0:
+@@ -23172,6 +23358,8 @@ snapshots:
+ 
+   space-separated-tokens@2.0.2: {}
+ 
++  splaytree@3.2.4: {}
++
+   split2@4.2.0: {}
+ 
+   split@0.3.3:
+@@ -23452,6 +23640,8 @@ snapshots:
        '@transcribe-cpp/linux-x64-cpu-vulkan': 0.4.1
        '@transcribe-cpp/win32-x64-cpu-vulkan': 0.4.1
  
@@ -238,7 +458,7 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..8b2284f47b9c1c8fa5429559e5207ae1
    trim-lines@3.0.1: {}
  
    trough@2.2.0: {}
-@@ -24156,6 +24245,8 @@ snapshots:
+@@ -24156,6 +24346,8 @@ snapshots:
      dependencies:
        zod: 4.6.7
  
