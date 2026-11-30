@@ -33,6 +33,7 @@ class QuoteFailure extends Schema.TaggedError<QuoteFailure>()("CircuithubQuoteFa
   partial: Schema.NullOr(QuoteResultSchema),
   cause: Schema.Defect(),
 }) {}
+const isQuoteFailure = Schema.is(QuoteFailure);
 
 function revisionCheckpoint(options: {
   projectId: number;
@@ -450,11 +451,11 @@ export function createCircuithubService(options: Options) {
       } catch (error) {
         return {
           ok: false,
-          ...(isProjectNameConflict(Schema.is(QuoteFailure)(error) ? error.cause : error)
+          ...(isProjectNameConflict(isQuoteFailure(error) ? error.cause : error)
             ? { errorCode: "project_name_conflict" as const }
             : {}),
           account: account(),
-          quote: Schema.is(QuoteFailure)(error) ? error.partial : null,
+          quote: isQuoteFailure(error) ? error.partial : null,
           error:
             error instanceof Error ? error.message : "CircuitHub could not complete this request.",
         };
