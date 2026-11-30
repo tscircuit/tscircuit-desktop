@@ -299,7 +299,10 @@ it("asks for a new project name, supports cancel and duplicate recovery, then re
       projectName: "board",
     }),
   );
-  await expect.element(screen.getByRole("cell", { name: "Standard", exact: true })).toBeVisible();
+  const serviceCell = screen.getByRole("cell", { name: /^Standard\b/ });
+  await expect.element(serviceCell).toBeVisible();
+  await expect.element(serviceCell).toHaveTextContent("Origin not provided");
+  await expect.element(serviceCell).toHaveTextContent("Assembly line not provided");
   await expect
     .element(screen.getByRole("link", { name: "Review in CircuitHub" }))
     .not.toBeInTheDocument();
