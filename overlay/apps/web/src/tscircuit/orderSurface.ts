@@ -10,3 +10,14 @@ export const orderSurface = (relativePath?: string): OrderSurface =>
   relativePath === undefined
     ? { id: "order", kind: "order" }
     : { id: "order", kind: "order", relativePath };
+
+/** Manufacturing quotes live in their own tab, with a separate board selection. */
+export interface CircuithubSurface {
+  id: "circuithub";
+  kind: "circuithub";
+  relativePath?: string;
+}
+export const circuithubSurface = (relativePath?: string): CircuithubSurface =>
+  relativePath === undefined
+    ? { id: "circuithub", kind: "circuithub" }
+    : { id: "circuithub", kind: "circuithub", relativePath };

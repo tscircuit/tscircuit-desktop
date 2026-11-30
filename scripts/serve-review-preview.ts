@@ -5,6 +5,7 @@ import { APIError } from "../.cache/preview-tools/node_modules/@vercel/sandbox/d
 import { createProxyServer } from "../.cache/preview-tools/node_modules/httpxy/dist/index.mjs"
 import { getHostedOrigins } from "./lib/hosted-review.ts"
 import { prepareReviewRequest } from "./lib/review-workspaces.ts"
+import { canonicalPreviewRedirect, reviewNavigationUrl } from "./lib/review-origin.ts"
 
 const commit = process.env.VERCEL_GIT_COMMIT_SHA
 if (!commit || !/^[0-9a-f]{40}$/.test(commit)) {
@@ -31,11 +32,17 @@ const gateway = createServer((request, response) => {
     return
   }
 
+  const navigation = request.method === "GET" && (request.url === "/" || request.headers["sec-fetch-mode"] === "navigate")
+  const redirect = navigation ? canonicalPreviewRedirect(origin, request.url ?? "/", [...origins.values()]) : null
+  if (redirect) {
+    response.writeHead(303, { Location: redirect, "Cache-Control": "no-store" }).end()
+    return
+  }
   const reviewer = identifyReviewer(request)
   if (!reviewer) {
-    if (request.method === "GET" && request.url === "/") {
+    if (navigation) {
       const cookie = `${cookieName}=${randomBytes(32).toString("hex")}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=86400`
-      response.writeHead(303, { Location: "/", "Set-Cookie": cookie, "Cache-Control": "no-store" }).end()
+      response.writeHead(303, { Location: reviewNavigationUrl(origin, request.url ?? "/"), "Set-Cookie": cookie, "Cache-Control": "no-store" }).end()
     } else {
       response.writeHead(401, { "Cache-Control": "no-store" }).end("Open the preview link to start a workspace.")
     }

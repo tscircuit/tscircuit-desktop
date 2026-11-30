@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { ThreadRightPanelState } from "../../src/rightPanelStore";
 import { circuitSurface } from "../../src/tscircuit/circuitSurface";
 import { focusedCircuitFile, withOrderFile } from "../../src/tscircuit/orderActions";
-import { orderSurface } from "../../src/tscircuit/orderSurface";
+import { orderSurface, circuithubSurface } from "../../src/tscircuit/orderSurface";
 
 const panel = (fields: Partial<ThreadRightPanelState>): ThreadRightPanelState => ({
   isOpen: true,
@@ -36,12 +36,20 @@ describe("focusedCircuitFile", () => {
 
 describe("withOrderFile", () => {
   it("sets and clears the Order tab's file, and touches no other tab", () => {
-    const before = panel({ surfaces: [circuitSurface("index.tsx"), orderSurface()] });
+    const before = panel({
+      surfaces: [circuitSurface("index.tsx"), orderSurface(), circuithubSurface()],
+    });
     const chosen = withOrderFile(before, "boards/led.tsx");
     expect(chosen.surfaces).toEqual([
       circuitSurface("index.tsx"),
       { id: "order", kind: "order", relativePath: "boards/led.tsx" },
+      circuithubSurface(),
     ]);
     expect(withOrderFile(chosen, undefined).surfaces).toEqual(before.surfaces);
+    expect(withOrderFile(chosen, "boards/other.tsx", "circuithub").surfaces).toEqual([
+      circuitSurface("index.tsx"),
+      orderSurface("boards/led.tsx"),
+      circuithubSurface("boards/other.tsx"),
+    ]);
   });
 });

@@ -1,0 +1,9 @@
+/** Static OAuth completion page: the initiating app polls its existing session. */
+export function authorizationCompleteHtml(nonce: string) {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CircuitHub connected</title>
+<style nonce="${nonce}">
+:root{color-scheme:light dark;font-family:system-ui,sans-serif;background:#f5f6f8;color:#151922}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}main{width:100%;max-width:440px;border:1px solid #dfe3e8;border-radius:16px;background:#fff;padding:36px;box-shadow:0 12px 40px #1018280a}.mark{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#e7f7ee;color:#147a46;font-size:24px}h1{font-size:22px;letter-spacing:-.5px;margin:24px 0 12px}p{color:#596375;font-size:14px;line-height:1.65}button{margin-top:12px;border:0;border-radius:8px;background:#2563eb;color:#fff;padding:11px 18px;font:600 14px system-ui;cursor:pointer}button:focus-visible{outline:3px solid #93c5fd;outline-offset:3px}.brand{margin:24px 0 0;font-size:12px;color:#788293}@media(prefers-color-scheme:dark){:root{background:#111318;color:#f3f4f6}main{background:#1a1d24;border-color:#303640}p{color:#aeb7c6}.mark{background:#143b2a;color:#6ee7a1}}
+</style></head><body><main><div class="mark" aria-hidden="true">✓</div><h1>CircuitHub connected</h1><p>Your account has been authorized. Your original app tab will update automatically.</p><p>You can close this tab and return to your work.</p><button id="close" type="button">Close this tab</button><p class="brand">tscircuit desktop × CircuitHub</p></main>
+<script nonce="${nonce}">history.replaceState(null, "", "/api/circuithub/callback");document.getElementById("close").addEventListener("click", () => window.close());window.close();</script></body></html>`;
+}

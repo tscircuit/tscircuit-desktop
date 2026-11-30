@@ -76,4 +76,26 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: CircuitHub account-linking browser tests
+        if: github.event_name == 'pull_request'
+        run: node scripts/run.ts --dir apps/web vp test run --project browser tests/tscircuit/CircuithubQuotePanel.browser.test.tsx
+
+      - name: Capture CircuitHub before and after
+        if: github.event_name == 'pull_request'
+        run: |
+          # The last working inline quote UI is the baseline for this redesign.
+          git fetch --depth=1 origin 88bebf7f5ff04bdef927f044b48cfd6e38c1e4f2
+          git show 88bebf7f5ff04bdef927f044b48cfd6e38c1e4f2:overlay/apps/web/src/tscircuit/CircuithubQuotePanel.tsx > .t3code/apps/web/src/tscircuit/CircuithubQuotePanelBefore.tsx
+          cp scripts/fixtures/circuithub-ui/preview.browser.test.tsx .t3code/apps/web/tests/tscircuit/circuithub-evidence.browser.test.tsx
+          trap 'rm -f .t3code/apps/web/src/tscircuit/CircuithubQuotePanelBefore.tsx .t3code/apps/web/tests/tscircuit/circuithub-evidence.browser.test.tsx' EXIT
+          node scripts/run.ts --dir apps/web vp test run --project browser tests/tscircuit/circuithub-evidence.browser.test.tsx
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: circuithub-ui-before-after
+          path: .t3code/apps/web/tests/tscircuit/__screenshots__/circuithub-ui/*.png
+          if-no-files-found: error
+          retention-days: 14
+
       - run: npm run check:app

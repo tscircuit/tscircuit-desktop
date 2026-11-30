@@ -1,10 +1,10 @@
-Adds the Circuit and Order tabs as kinds of right-panel tab, and makes opening a .tsx file show it in the Circuit tab instead of the source viewer. The logic lives in apps/web/src/tscircuit/circuitSurface.ts and orderSurface.ts; this file only calls it.
+Adds the Circuit, Order and CircuitHub tabs as kinds of right-panel tab, and makes opening a .tsx file show it in the Circuit tab instead of the source viewer. The logic lives in apps/web/src/tscircuit/circuitSurface.ts and orderSurface.ts; this file only calls it.
 
 diff --git a/apps/web/src/rightPanelStore.ts b/apps/web/src/rightPanelStore.ts
-index 7de186174d3487dfd0f7c0346a92743e21a1c2db..f91cb022c38e63058ca6646f49f8a7bbfa2e4806 100644
+index 7de186174d3487dfd0f7c0346a92743e21a1c2db..aea4ff15411405277d2d558b4566487ca551882b 100644
 --- a/apps/web/src/rightPanelStore.ts
 +++ b/apps/web/src/rightPanelStore.ts
-@@ -10,6 +10,12 @@ import { createJSONStorage, persist } from "zustand/middleware";
+@@ -10,6 +10,17 @@ import { createJSONStorage, persist } from "zustand/middleware";
  import { useClosedViewStore } from "./closedViewStore";
  import { resolveStorage } from "./lib/storage";
  import type { ThreadPanelPresentation } from "./rightPanelLayout";
@@ -13,31 +13,38 @@ index 7de186174d3487dfd0f7c0346a92743e21a1c2db..f91cb022c38e63058ca6646f49f8a7bb
 +  circuitSurface,
 +  openTsxInCircuitTab,
 +} from "./tscircuit/circuitSurface";
-+import { type OrderSurface, orderSurface } from "./tscircuit/orderSurface";
++import {
++  type OrderSurface,
++  type CircuithubSurface,
++  orderSurface,
++  circuithubSurface,
++} from "./tscircuit/orderSurface";
  import type { ChatFileAttachment } from "./types";
  
  const RIGHT_PANEL_KINDS = [
-@@ -22,6 +28,8 @@ const RIGHT_PANEL_KINDS = [
+@@ -22,6 +33,9 @@ const RIGHT_PANEL_KINDS = [
    "pull-request",
    "pull-requests",
    "side-chat",
 +  "circuit",
 +  "order",
++  "circuithub",
  ] as const;
  export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
  
-@@ -78,7 +86,9 @@ export type RightPanelSurface =
+@@ -78,7 +92,10 @@ export type RightPanelSurface =
        detailTab?: PullRequestDetailTab;
      }
    | { id: "pull-requests"; kind: "pull-requests" }
 -  | { id: `side-chat:${string}`; kind: "side-chat"; threadId: ThreadId };
 +  | { id: `side-chat:${string}`; kind: "side-chat"; threadId: ThreadId }
 +  | CircuitSurface
-+  | OrderSurface;
++  | OrderSurface
++  | CircuithubSurface;
  
  const RIGHT_PANEL_STORAGE_KEY = "t3code:right-panel-state:v2";
  const RIGHT_PANEL_STORAGE_VERSION = 14;
-@@ -225,6 +235,10 @@ const singletonSurface = (
+@@ -225,6 +242,12 @@ const singletonSurface = (
        return { id: "pull-requests", kind };
      case "device":
        return { id: "device", kind };
@@ -45,10 +52,12 @@ index 7de186174d3487dfd0f7c0346a92743e21a1c2db..f91cb022c38e63058ca6646f49f8a7bb
 +      return circuitSurface();
 +    case "order":
 +      return orderSurface();
++    case "circuithub":
++      return circuithubSurface();
    }
  };
  
-@@ -815,6 +829,8 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -815,6 +838,8 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
              if (requestedPath === ".") {
                return upsertSurface(current, singletonSurface("files"));
              }

@@ -1,7 +1,7 @@
-Bundles the native KiCad and Altium converters with the web app for local preview.
+Bundles the KiCad converter with the web app so the preview can run offline.
 
 diff --git a/apps/web/package.json b/apps/web/package.json
-index fd3aca76ad247c3101889df922e29f104f8de909..1dea401bd3abe5e22b9fefb4b8df7ad426469c3b 100644
+index fd3aca76ad247c3101889df922e29f104f8de909..dc7c0daf2ae97f63b45fbf4eb18ee1367bb68f61 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
 @@ -57,6 +57,8 @@
@@ -21,3 +21,11 @@ index fd3aca76ad247c3101889df922e29f104f8de909..1dea401bd3abe5e22b9fefb4b8df7ad4
      "lucide-react": "^0.564.0",
      "mdast-util-from-markdown": "^2.0.3",
      "micromark-util-combine-extensions": "^2.0.1",
+@@ -112,6 +115,7 @@
+     "@vitest/browser-playwright": "5.0.5",
+     "compression": "^1.8.2",
+     "gt": "2.27.0",
++    "jsdom": "^30.0.1",
+     "micromark-util-types": "catalog:",
+     "oxc-transform-react": "~0.152.0",
+     "playwright": "1.64.1",
