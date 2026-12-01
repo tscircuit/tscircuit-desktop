@@ -61,6 +61,49 @@ describe("native KiCad previews", () => {
     );
   });
 
+  it("writes the texts of a rotated unit of a multi-unit symbol where KiCad writes them", () => {
+    const path = "gate.kicad_sch";
+    const source = `(kicad_sch (version 20250114) (generator "eeschema")
+      (uuid 0d5a9a54-4c0b-4b7e-8f0c-6b8a4c1d2e3f) (paper "A4")
+      (lib_symbols (symbol "Test:Gate" (pin_names (offset 0))
+        (property "Reference" "U" (at 0 5 0)) (property "Value" "Gate" (at 0 -5 0))
+        (symbol "Gate_1_1" (pin input line (at -5.08 0 0) (length 2.54)
+          (name "A" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27))))))
+        (symbol "Gate_2_1" (pin input line (at -5.08 0 0) (length 2.54)
+          (name "B" (effects (font (size 1.27 1.27)))) (number "2" (effects (font (size 1.27 1.27))))))))
+      (symbol (lib_id "Test:Gate") (at 50 50 180) (unit 2)
+        (uuid 5d0f2f0e-6f0b-4c4e-9d3a-0c1c2a8c7f11)
+        (property "Reference" "U2" (at 50 45 0) (effects (font (size 1.27 1.27)) (justify left)))
+        (property "Value" "Gate" (at 50 55 0) (effects (font (size 1.27 1.27)) (justify left)))
+        (instances (project "gate" (path "/0d5a9a54-4c0b-4b7e-8f0c-6b8a4c1d2e3f" (reference "U2") (unit 2))))))`;
+    const json = JSON.parse(convertKiCad({ path, files: { [path]: source } }).json);
+    // The second unit is U2B. Its symbol is turned half way round, so the
+    // left justified fields end at their position instead of starting there.
+    expect(json).toContainEqual(
+      expect.objectContaining({
+        type: "schematic_text",
+        text: "U2B",
+        rotation: 0,
+        anchor: "right",
+      }),
+    );
+    expect(json).toContainEqual(
+      expect.objectContaining({
+        type: "schematic_text",
+        text: "Gate",
+        rotation: 0,
+        anchor: "right",
+      }),
+    );
+    // With no pin name offset the name sits above its pin and the number below.
+    expect(json).toContainEqual(
+      expect.objectContaining({ type: "schematic_text", text: "B", anchor: "bottom" }),
+    );
+    expect(json).toContainEqual(
+      expect.objectContaining({ type: "schematic_text", text: "2", anchor: "top" }),
+    );
+  });
+
   it("opens the matching board and schematic of a project and picks up a native edit", async () => {
     const path = "nested/Rev 01.kicad_pro";
     const files: Record<string, string> = {

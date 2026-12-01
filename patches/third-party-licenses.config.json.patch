@@ -1,7 +1,7 @@
 Identifies the third-party licenses for the native KiCad and Altium converters and includes notices omitted from their dependency tarballs.
 
 diff --git a/third-party-licenses.config.json b/third-party-licenses.config.json
-index 66eed772bebbf701b6d5bff4a9418eb441d70be8..accad150e37a240b66cb0c77a275ab2cd11a1bc9 100644
+index 66eed772bebbf701b6d5bff4a9418eb441d70be8..ed81237b2beb858166234a062df98a7a64c2680a 100644
 --- a/third-party-licenses.config.json
 +++ b/third-party-licenses.config.json
 @@ -229,6 +229,28 @@
@@ -29,7 +29,7 @@ index 66eed772bebbf701b6d5bff4a9418eb441d70be8..accad150e37a240b66cb0c77a275ab2c
 +        "copyrights": ["Copyright (c) 2019 Alexander Milevski <info@w8r.name>"]
 +      }
 +    },
-+    { "name": "kicad-to-circuit-json", "version": "0.0.155", "license": "MIT" },
++    { "name": "kicad-to-circuit-json", "version": "0.0.158", "license": "MIT" },
      {
        "name": "entities",
        "version": "8.1.0",
