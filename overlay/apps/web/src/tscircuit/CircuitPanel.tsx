@@ -19,6 +19,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useReducer,
   useRef,
   useState,
@@ -465,13 +466,16 @@ function ProjectCircuitPanel(
     selection,
   });
   const snapshotText = archive.text;
-  const historicalFiles =
-    snapshotText === null
-      ? null
-      : {
-          fsMap: { "playback.circuit.json": snapshotText },
-          mainComponentPath: "playback.circuit.json",
-        };
+  const historicalFiles = useMemo(
+    () =>
+      snapshotText === null
+        ? null
+        : {
+            fsMap: { "playback.circuit.json": snapshotText },
+            mainComponentPath: "playback.circuit.json",
+          },
+    [snapshotText],
+  );
   const select = (id: string | null) => {
     if (id === null) setLiveRequested(true);
     if (historyScope !== null)
@@ -632,7 +636,11 @@ function CircuitPanes(props: CircuitPanesProps) {
         )}
       </div>
       {selectedId === null ? null : (
-        <div className="flex min-h-0 flex-1 flex-col" aria-label="Historical design">
+        <div
+          key={historyScope}
+          className="flex min-h-0 flex-1 flex-col"
+          aria-label="Historical design"
+        >
           <p role="status" className="border-b px-3 py-2 text-xs">
             {archive.loading
               ? "Loading saved build…"
@@ -642,55 +650,49 @@ function CircuitPanes(props: CircuitPanesProps) {
                   ? "Saved build unavailable · the file is missing, unreadable, too large, or has no drawable circuit."
                   : "Saved build · read-only"}
           </p>
-          {archive.loading ? (
-            <div className="flex min-h-0 flex-1 items-center justify-center">
-              <Notice title="Loading saved build" busy />
-            </div>
-          ) : (
-            <>
-              <CircuitPaneWithLocalState
-                project={project}
-                entryFile={entryFile}
-                viewerFiles={historicalFiles}
-                reportOwner={false}
-                showOrder={false}
-                reporting={false}
-                historical
-                companion={undefined}
-                onOpenCompanion={openCompanion}
-                cwd={cwd}
-                failed={false}
-                composerDraftTarget={props.composerDraftTarget}
-                threadRef={props.threadRef}
-                initialView={
-                  canBePreferred(viewStateForFile(panelState, entryFile).screen)
-                    ? (viewStateForFile(panelState, entryFile).screen as CircuitViewId)
-                    : "schematic"
-                }
-                persistPreference={false}
-                label="Historical primary view"
-              />
-              {!props.split ? null : (
-                <CircuitPaneWithLocalState
-                  project={project}
-                  entryFile={entryFile}
-                  viewerFiles={historicalFiles}
-                  reportOwner={false}
-                  showOrder={false}
-                  reporting={false}
-                  historical
-                  companion={undefined}
-                  onOpenCompanion={openCompanion}
-                  cwd={cwd}
-                  failed={false}
-                  composerDraftTarget={props.composerDraftTarget}
-                  threadRef={props.threadRef}
-                  initialView={secondCircuitView(viewStateForFile(panelState, entryFile))}
-                  persistPreference={false}
-                  label="Historical secondary view"
-                />
-              )}
-            </>
+          <CircuitPaneWithLocalState
+            project={project}
+            entryFile={entryFile}
+            viewerFiles={historicalFiles}
+            reportOwner={false}
+            showOrder={false}
+            reporting={false}
+            historical
+            archiveLoading={archive.loading}
+            companion={undefined}
+            onOpenCompanion={openCompanion}
+            cwd={cwd}
+            failed={false}
+            composerDraftTarget={props.composerDraftTarget}
+            threadRef={props.threadRef}
+            initialView={
+              canBePreferred(viewStateForFile(panelState, entryFile).screen)
+                ? (viewStateForFile(panelState, entryFile).screen as CircuitViewId)
+                : "schematic"
+            }
+            persistPreference={false}
+            label="Historical primary view"
+          />
+          {!props.split ? null : (
+            <CircuitPaneWithLocalState
+              project={project}
+              entryFile={entryFile}
+              viewerFiles={historicalFiles}
+              reportOwner={false}
+              showOrder={false}
+              reporting={false}
+              historical
+              archiveLoading={archive.loading}
+              companion={undefined}
+              onOpenCompanion={openCompanion}
+              cwd={cwd}
+              failed={false}
+              composerDraftTarget={props.composerDraftTarget}
+              threadRef={props.threadRef}
+              initialView={secondCircuitView(viewStateForFile(panelState, entryFile))}
+              persistPreference={false}
+              label="Historical secondary view"
+            />
           )}
         </div>
       )}
@@ -715,6 +717,7 @@ function CircuitPanes(props: CircuitPanesProps) {
 
 interface CircuitPaneProps {
   readonly historical?: boolean;
+  readonly archiveLoading?: boolean;
   readonly companion: DesignCompanion | undefined;
   readonly onOpenCompanion: () => void;
   readonly nativeError?: string | null | undefined;
@@ -767,7 +770,9 @@ function CircuitPane(props: CircuitPaneProps) {
         }
       : fileView;
   const notice =
-    props.historical && viewerFiles === null ? (
+    props.archiveLoading ? (
+      <Notice title="Loading saved build" busy />
+    ) : props.historical && viewerFiles === null ? (
       <Notice
         title="Build unavailable"
         description="No drawable Circuit JSON is available for this build."

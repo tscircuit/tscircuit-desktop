@@ -173,7 +173,7 @@ it("stacks at most two panes, isolates navigation/errors, and closes with focus 
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Split circuit view");
 });
 
-it("opens saved builds in both panes without rerunning live source or accepting a late read", async () => {
+it("reuses both saved-build viewers without rerunning live source or accepting a late read", async () => {
   setup();
   workspace.truncated = true;
   const build = (id: string): SavedCircuitBuild => ({
@@ -182,7 +182,8 @@ it("opens saved builds in both panes without rerunning live source or accepting 
     label: "Saved build",
     path: id,
   });
-  workspace.builds = [build("older"), build("newer")];
+  workspace.builds = [build("older"), build("newer"), build("third")];
+  let finishThird!: (text: string) => void;
   let finishOld!: (text: string) => void;
   const snapshot =
     '[{"type":"pcb_board","pcb_board_id":"saved"},{"type":"source_project_metadata","source_filesystem_md5_hash":"old-source"}]';
@@ -191,7 +192,11 @@ it("opens saved builds in both panes without rerunning live source or accepting 
       ? new Promise((resolve) => {
           finishOld = resolve;
         })
-      : Promise.resolve(snapshot);
+      : path === "third"
+        ? new Promise((resolve) => {
+            finishThird = resolve;
+          })
+        : Promise.resolve(snapshot);
   // The panel reads its workspace props without route state.
   await using screen = await render(<CircuitPanel {...props} split />, { router: false });
   const live = document.querySelector("iframe")!;
@@ -236,7 +241,48 @@ it("opens saved builds in both panes without rerunning live source or accepting 
   await expect
     .element(screen.getByRole("combobox", { name: "Saved build" }))
     .toHaveValue("archive:newer");
-  expect(historyFrames()[0]?.isConnected).toBe(true);
+  await act(() => {
+    rendered(first);
+    rendered(second);
+  });
+  const primary = screen.getByRole("region", { name: "Historical primary view" });
+  const filePosts = (posts: readonly (readonly unknown[])[]) =>
+    posts.filter(([message]) => {
+      const props = (message as { runframe_props?: { fsMap?: object } }).runframe_props;
+      return props?.fsMap !== undefined;
+    });
+  await primary.getByRole("button", { name: "Schematic", exact: true }).click();
+  await vi.waitFor(() =>
+    expect(firstPosts.mock.lastCall?.[0]?.runframe_props).toEqual({ activeTab: "schematic" }),
+  );
+  await primary.getByRole("button", { name: "PCB", exact: true }).click();
+  await vi.waitFor(() =>
+    expect(firstPosts.mock.lastCall?.[0]?.runframe_props).toEqual({ activeTab: "pcb" }),
+  );
+  await primary.getByRole("button", { name: "Schematic", exact: true }).click();
+  await screen.rerender(<CircuitPanel {...props} split workspaceMutationId="history-refresh" />);
+  expect(filePosts(firstPosts.mock.calls)).toHaveLength(1);
+  expect(filePosts(secondPosts.mock.calls)).toHaveLength(1);
+
+  await screen.getByRole("combobox", { name: "Saved build" }).selectOptions("archive:third");
+  await expect.element(screen.getByText("Loading saved build…", { exact: true })).toBeVisible();
+  expect([...historyFrames()]).toEqual([first, second]);
+  expect(first.classList.contains("invisible")).toBe(true);
+  expect(filePosts(firstPosts.mock.calls)).toHaveLength(1);
+  const thirdSnapshot = '[{"type":"pcb_board","pcb_board_id":"third"}]';
+  await act(() => finishThird(thirdSnapshot));
+  await vi.waitFor(() => {
+    expect([...historyFrames()]).toEqual([first, second]);
+    expect(firstPosts.mock.lastCall?.[0]?.runframe_props).toMatchObject({
+      activeTab: "schematic",
+      fsMap: { "playback.circuit.json": thirdSnapshot },
+    });
+    expect(secondPosts.mock.lastCall?.[0]?.runframe_props.fsMap).toEqual({
+      "playback.circuit.json": thirdSnapshot,
+    });
+  });
+  expect(filePosts(firstPosts.mock.calls)).toHaveLength(2);
+  expect(filePosts(secondPosts.mock.calls)).toHaveLength(2);
   await screen.getByRole("button", { name: "Back to live" }).click();
   expect(posted.mock.calls).toHaveLength(count);
   await screen.rerender(<CircuitPanel {...props} cwd="/another-workspace" />);
