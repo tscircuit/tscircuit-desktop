@@ -94,6 +94,15 @@ function rendered(frame: HTMLIFrameElement) {
   });
 }
 
+function filePosts(posts: readonly (readonly unknown[])[]) {
+  return posts.filter(([message]) => {
+    const { runframe_props: runframeProps } = message as {
+      runframe_props?: { fsMap?: object };
+    };
+    return runframeProps?.fsMap !== undefined;
+  });
+}
+
 const props = {
   environmentId: "test" as EnvironmentId,
   cwd: "/test",
@@ -246,11 +255,6 @@ it("reuses both saved-build viewers without rerunning live source or accepting a
     rendered(second);
   });
   const primary = screen.getByRole("region", { name: "Historical primary view" });
-  const filePosts = (posts: readonly (readonly unknown[])[]) =>
-    posts.filter(([message]) => {
-      const props = (message as { runframe_props?: { fsMap?: object } }).runframe_props;
-      return props?.fsMap !== undefined;
-    });
   await primary.getByRole("button", { name: "Schematic", exact: true }).click();
   await vi.waitFor(() =>
     expect(firstPosts.mock.lastCall?.[0]?.runframe_props).toEqual({ activeTab: "schematic" }),
@@ -266,13 +270,15 @@ it("reuses both saved-build viewers without rerunning live source or accepting a
 
   await screen.getByRole("combobox", { name: "Saved build" }).selectOptions("archive:third");
   await expect.element(screen.getByText("Loading saved build…", { exact: true })).toBeVisible();
-  expect([...historyFrames()]).toEqual([first, second]);
+  expect(historyFrames()[0]).toBe(first);
+  expect(historyFrames()[1]).toBe(second);
   expect(first.classList.contains("invisible")).toBe(true);
   expect(filePosts(firstPosts.mock.calls)).toHaveLength(1);
   const thirdSnapshot = '[{"type":"pcb_board","pcb_board_id":"third"}]';
   await act(() => finishThird(thirdSnapshot));
   await vi.waitFor(() => {
-    expect([...historyFrames()]).toEqual([first, second]);
+    expect(historyFrames()[0]).toBe(first);
+    expect(historyFrames()[1]).toBe(second);
     expect(firstPosts.mock.lastCall?.[0]?.runframe_props).toMatchObject({
       activeTab: "schematic",
       fsMap: { "playback.circuit.json": thirdSnapshot },
