@@ -677,7 +677,9 @@ function CircuitPane(props: CircuitPaneProps) {
           files={viewerFiles}
           screen={view.screen}
           onTabRequest={(file, tab) => {
-            if (file !== entryFile || tab !== props.companion?.screen) return false;
+            if (placementSelected || file !== entryFile || tab !== props.companion?.screen) {
+              return false;
+            }
             props.onOpenCompanion();
             return true;
           }}
@@ -691,7 +693,12 @@ function CircuitPane(props: CircuitPaneProps) {
           frameRef={frameRef}
         />
         {placement.answer?.status === "ready" && entryFile !== null ? (
-          <div className="absolute inset-0" hidden={!placementSelected || notice !== null}>
+          <div
+            role="application"
+            aria-label="PCB placement editor"
+            className="absolute inset-0"
+            hidden={!placementSelected || notice !== null}
+          >
             <placement.answer.Editor
               circuitJson={placement.answer.circuit}
               sourcePath={entryFile}
