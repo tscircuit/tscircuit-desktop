@@ -1,5 +1,17 @@
 import { type AutorouterPhase, readAutorouterPhases } from "./autorouterPhases";
-import type { CircuitScreen, ElementCounts } from "./circuitViews";
+import { type CircuitScreen, type ElementCounts, isDesktopView } from "./circuitViews";
+import type { ProjectFsMap } from "./projectFsMap";
+
+/** A source file for RunFrame to evaluate, or a build's Circuit JSON to show as it is. */
+export interface ViewerFiles {
+  readonly fsMap: ProjectFsMap;
+  readonly mainComponentPath: string;
+}
+
+export interface CompletedViewerRun extends ViewerFiles {
+  readonly file: string;
+  readonly rebuilds: number;
+}
 
 /** What the viewer frame tells the app. Null for a message that is not one of these. */
 export type ViewerMessage =
@@ -92,13 +104,9 @@ export function parseViewerMessage(data: unknown): ViewerMessage | null {
   }
 }
 
-/** The viewer's own tab for a screen. Source is drawn by the app, over whatever tab is behind it. */
-const viewerTab = (screen: CircuitScreen): string | null => (screen === "source" ? null : screen);
-
 /** The props that put `screen` on the viewer. */
 export function viewerTabProps(screen: CircuitScreen): Record<string, unknown> {
-  const tab = viewerTab(screen);
-  return tab === null ? {} : { activeTab: tab };
+  return isDesktopView(screen) ? {} : { activeTab: screen };
 }
 
 const REBUILD_MARKER_FILE = ".tscircuit-desktop/rebuild";
@@ -123,7 +131,7 @@ export function viewerFileProps(input: {
     showFileMenu: false,
     showToggleFullScreen: false,
     hideSchematicInAnalogSimulation: true,
-    // Source has no tab in the viewer, so it waits on the board behind the source.
-    ...viewerTabProps(input.screen === "source" ? "pcb" : input.screen),
+    // Desktop-only tabs cover RunFrame while it evaluates the new files.
+    ...viewerTabProps(isDesktopView(input.screen) ? "pcb" : input.screen),
   };
 }

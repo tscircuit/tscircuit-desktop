@@ -374,12 +374,18 @@ test("the viewer named in viewer.json is bundled from npm packages, and never ex
     "manifold.js": "export default () => ({})",
     "manifold.wasm": Buffer.from([0, 97, 115, 109]),
   })
+  const placementDir = "apps/web/src/tscircuit/.placement-editor"
+  publishToFakeRegistry(registry, "@tscircuit/circuit-json-3d-placement-viewer", "0.0.1", {
+    "dist/index.js": "export const CircuitJson3dPlacementViewer = () => null",
+    "dist/index.css": ".placement-viewer {}",
+    "dist/model-chunk.js": "export default {}",
+  })
   // The quote package is not bundled: only the version "latest" names is recorded, from tscircuit's CDN.
   const jscdn = join(repo, "..", "jscdn")
   const quoteManifest = join(jscdn, "@tscircuit/circuit-json-to-jlcpcb-quote", "latest", "package.json")
   mkdirSync(dirname(quoteManifest), { recursive: true })
   writeFileSync(quoteManifest, JSON.stringify({ version: "0.0.9" }))
-  const configure = (tscircuit: string) =>
+  const configure = (tscircuit: string, placementEditor?: string) =>
     writeFileSync(
       join(repo, "viewer.json"),
       JSON.stringify({
@@ -388,6 +394,7 @@ test("the viewer named in viewer.json is bundled from npm packages, and never ex
         jscdn: `file://${jscdn}`,
         tscircuit,
         manifold: "3.5.1",
+        placementEditor,
         jlcpcbQuote: "latest",
       }),
     )
@@ -399,7 +406,7 @@ test("the viewer named in viewer.json is bundled from npm packages, and never ex
     return scope.TSCIRCUIT_VIEWER_ASSETS!
   }
 
-  configure("latest")
+  configure("latest", "0.0.1")
   const built = script("setup", "--no-install")
   assert.equal(built.status, 0, built.stderr)
   const viewer = readFileSync(join(checkout, "public/viewer/runframe.min.js"), "utf8")
@@ -410,6 +417,9 @@ test("the viewer named in viewer.json is bundled from npm packages, and never ex
   assert.equal(assets().manifoldJs, "export default () => ({})")
   assert.deepEqual([...Buffer.from(assets().manifoldWasmBase64, "base64")], [0, 97, 115, 109])
   assert.deepEqual(assets().versions, { tscircuit: "1.2.3", eval: "0.0.7", manifold: "3.5.1", jlcpcbQuote: "0.0.9" })
+  assert.match(readFileSync(join(checkout, placementDir, "desktop-entry.js"), "utf8"), /CircuitJson3dPlacementViewer/)
+  assert.equal(readFileSync(join(checkout, placementDir, "index.css"), "utf8"), ".placement-viewer {}")
+  assert.equal(existsSync(join(checkout, placementDir, "model-chunk.js")), true)
 
   // A release names the tscircuit it bundles, so it asks which one that is.
   const tscircuitVersion = (env: NodeJS.ProcessEnv = {}) =>
@@ -429,6 +439,7 @@ test("the viewer named in viewer.json is bundled from npm packages, and never ex
   writeFileSync(join(checkout, "public/viewer/frame.html"), "<div id=root></div>")
   assert.equal(script("export").status, 0)
   assert.deepEqual(readdirSync(join(repo, "overlay", "public", "viewer")), ["frame.html"])
+  assert.equal(existsSync(join(repo, "overlay", placementDir)), false)
 
   // A RunFrame from before the app could drive it would leave the Circuit tab blank, so it stops the build.
   publishToFakeRegistry(registry, "tscircuit", "1.2.2", {
@@ -451,6 +462,7 @@ test("the viewer named in viewer.json is bundled from npm packages, and never ex
   })
   assert.equal(heldBuild.status, 0, heldBuild.stderr)
   assert.equal(assets().versions.tscircuit, "1.2.3")
+  assert.equal(existsSync(join(checkout, placementDir)), false)
 
   // So does one that moved its eval worker, which the viewer's page listens on for autorouter bug reports.
   publishToFakeRegistry(registry, "tscircuit", "1.2.4", {

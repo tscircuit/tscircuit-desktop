@@ -55,6 +55,7 @@ import {
   fixErrorPrompt,
   hasStandingTab,
   initialCircuitPanelState,
+  isDesktopView,
   preferredViewFrom,
   type RenderedViewId,
   type StandingViewId,
@@ -72,13 +73,16 @@ import {
   readBuiltCircuitJson,
 } from "./projectFsMap";
 import {
+  type CompletedViewerRun,
   parseViewerMessage,
   phaseInputRequest,
+  type ViewerFiles,
   viewerFileProps,
   viewerTabProps,
 } from "./runframeMessages";
 import { viewerFrame } from "./viewerFrame";
 import { secondCircuitView } from "./circuitSplit";
+import { usePlacementPreview } from "./usePlacementPreview";
 
 /**
  * The app's own copy of RunFrame, a bare viewer that takes files over
@@ -165,12 +169,6 @@ export function keepUnchangedFiles(current: LoadedProject, loaded: LoadedProject
     loaded.truncated === current.truncated
     ? current
     : { fsMap, hashedFiles, truncated: loaded.truncated };
-}
-
-/** What the viewer is given to draw: a file to run, or a build's Circuit JSON to show as it is. */
-interface ViewerFiles {
-  readonly fsMap: ProjectFsMap;
-  readonly mainComponentPath: string;
 }
 
 type BuiltCircuit =
@@ -547,6 +545,7 @@ function CircuitPane(props: CircuitPaneProps) {
   const [filePhases, setFilePhases] = useState<FilePhases | null>(null);
   const [rebuilds, setRebuilds] = useState(0);
   const [viewerFailed, setViewerFailed] = useState(false);
+  const [completedRun, setCompletedRun] = useState<CompletedViewerRun | null>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [viewerAttempt, setViewerAttempt] = useState(0);
   const [helpFor, setHelpFor] = useState<StandingViewId | null>(null);
@@ -595,6 +594,37 @@ function CircuitPane(props: CircuitPaneProps) {
   }
   const help =
     helpFor === null || entryFile === null ? null : helpForView(helpFor, view, entryFile);
+
+  const placementSelected = view.screen === "placement";
+  const jsonPath = viewerFiles?.mainComponentPath;
+  const circuitJsonText =
+    jsonPath !== undefined && isCircuitJsonPath(jsonPath)
+      ? viewerFiles?.fsMap[jsonPath]
+      : undefined;
+  // Live placement asks for the most recent complete run of these exact files.
+  const liveCircuit =
+    !view.running &&
+    viewerFiles !== null &&
+    completedRun !== null &&
+    completedRun.file === entryFile &&
+    completedRun.fsMap === viewerFiles.fsMap &&
+    completedRun.mainComponentPath === viewerFiles.mainComponentPath &&
+    completedRun.rebuilds === rebuilds
+      ? completedRun
+      : null;
+  const placement = usePlacementPreview({
+    active: placementSelected && notice === null && unmuted.has("placement"),
+    file: entryFile,
+    source: circuitJsonText ?? liveCircuit,
+    frameRef,
+    targetOrigin: VIEWER_FRAME.targetOrigin,
+  });
+
+  function retryViewer() {
+    setViewerFailed(false);
+    setCompletedRun(null);
+    setViewerAttempt((attempt) => attempt + 1);
+  }
 
   const pickScreen = (screen: CircuitScreen) => {
     if (entryFile === null) return;
@@ -651,19 +681,35 @@ function CircuitPane(props: CircuitPaneProps) {
             props.onOpenCompanion();
             return true;
           }}
-          covered={notice !== null || view.screen === "source"}
+          covered={notice !== null || isDesktopView(view.screen)}
           rebuilds={rebuilds}
           dispatch={dispatch}
           onPhases={props.reportOwner ? setFilePhases : undefined}
+          onCompletedRun={setCompletedRun}
           onStartFailed={setViewerFailed}
-          onRetry={() => {
-            setViewerFailed(false);
-            setViewerAttempt((attempt) => attempt + 1);
-          }}
+          onRetry={retryViewer}
           frameRef={frameRef}
         />
+        {placement.answer?.status === "ready" && entryFile !== null ? (
+          <div className="absolute inset-0" hidden={!placementSelected || notice !== null}>
+            <placement.answer.Editor
+              circuitJson={placement.answer.circuit}
+              sourcePath={entryFile}
+              onUsePrompt={
+                props.nativeError === undefined ? ({ prompt }) => addToPrompt(prompt) : undefined
+              }
+            />
+          </div>
+        ) : null}
         {notice !== null ? (
           <Cover>{notice}</Cover>
+        ) : placementSelected ? (
+          <PlacementStatus
+            placement={placement}
+            supported={unmuted.has("placement")}
+            viewerFailed={viewerFailed}
+            retryViewer={retryViewer}
+          />
         ) : view.screen === "source" && entryFile !== null && source !== null ? (
           <div className="absolute inset-0 flex min-h-0 flex-col bg-background">
             <ReadOnlySourcePreview name={entryFile} text={source} />
@@ -734,6 +780,43 @@ function CircuitPane(props: CircuitPaneProps) {
         />
       ) : null}
     </section>
+  );
+}
+
+function PlacementStatus(props: {
+  readonly placement: ReturnType<typeof usePlacementPreview>;
+  readonly supported: boolean;
+  readonly viewerFailed: boolean;
+  readonly retryViewer: () => void;
+}) {
+  const { available, answer, retry } = props.placement;
+  if (answer?.status === "ready") return null;
+  const tryAgain = (action: () => void) => (
+    <Button size="sm" variant="outline" onClick={action}>
+      Try again
+    </Button>
+  );
+  return (
+    <Cover>
+      {!available ? (
+        <Notice
+          title="Placement editor unavailable"
+          description="This build does not include the placement editor."
+        />
+      ) : props.viewerFailed ? (
+        <Notice title="The circuit viewer didn’t start" action={tryAgain(props.retryViewer)} />
+      ) : !props.supported ? (
+        <Notice title={VIEW_HELP.placement.title} description={VIEW_HELP.placement.description} />
+      ) : answer?.status === "failed" ? (
+        <Notice
+          title="Couldn’t open Placement"
+          description={answer.message}
+          action={tryAgain(retry)}
+        />
+      ) : (
+        <Notice title="Loading the placement editor" busy />
+      )}
+    </Cover>
   );
 }
 
@@ -945,27 +1028,26 @@ function CircuitViewer(props: {
   readonly files: ViewerFiles | null;
   readonly screen: CircuitScreen;
   readonly onTabRequest: (file: string, tab: string) => boolean;
-  /** True while the panel shows a notice or the source over the frame. */
+  /** True while the panel shows a notice or a desktop view over the frame. */
   readonly covered: boolean;
   /** Raised to run the same files again. */
   readonly rebuilds: number;
   readonly dispatch: Dispatch<PanelAction>;
   /** The phases of the run in the viewer. Null once it is sent files it has not run yet. */
   readonly onPhases: ((phases: FilePhases | null) => void) | undefined;
+  readonly onCompletedRun: (run: CompletedViewerRun) => void;
   readonly onStartFailed: (failed: boolean) => void;
   readonly onRetry: () => void;
   readonly frameRef: RefObject<HTMLIFrameElement | null>;
 }) {
   const { file, screen, covered, rebuilds, dispatch, onRetry } = props;
-  const { onPhases, onStartFailed, frameRef } = props;
+  const { onPhases, onStartFailed, onCompletedRun, frameRef } = props;
   const fsMap = props.files?.fsMap ?? null;
   const mainComponentPath = props.files?.mainComponentPath ?? null;
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const onTabRequest = useEffectEvent(props.onTabRequest);
   // What the viewer last received. Its events are about the file named here.
-  const sentRef = useRef<
-    ({ readonly file: string; readonly rebuilds: number } & ViewerFiles) | null
-  >(null);
+  const sentRef = useRef<CompletedViewerRun | null>(null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the viewer frame's messages and gives up waiting for it after a timeout
   useEffect(() => {
@@ -982,13 +1064,15 @@ function CircuitViewer(props: {
       }
       // The answer to a question the report dialog asked, which listens for it itself.
       if (message.kind === "autorouter_phase_input") return;
-      const sentFile = sentRef.current?.file;
-      if (sentFile === undefined) return;
+      const sent = sentRef.current;
+      if (sent === null) return;
+      const sentFile = sent.file;
       if (message.kind === "tab_requested" && onTabRequest(sentFile, message.tab)) return;
       if (message.kind === "autorouter_phases") {
         onPhases?.({ file: sentFile, phases: message.phases });
         return;
       }
+      if (message.kind === "run_completed" && !message.failed) onCompletedRun(sent);
       const { kind, ...detail } = message;
       dispatch({ type: kind, file: sentFile, ...detail } as PanelAction);
     };
@@ -1002,7 +1086,7 @@ function CircuitViewer(props: {
       window.removeEventListener("message", onMessage);
       window.clearTimeout(timeout);
     };
-  }, [dispatch, onPhases, onStartFailed, frameRef]);
+  }, [dispatch, onPhases, onStartFailed, onCompletedRun, frameRef]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sends the files and the tab to show to the viewer frame, an external system
   useEffect(() => {
