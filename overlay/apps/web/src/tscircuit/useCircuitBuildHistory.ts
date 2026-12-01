@@ -77,7 +77,10 @@ export function useSavedCircuitBuild(input: {
   const [found, setFound] = useState<{
     key: string;
     selection: object | null;
-    text: string | null;
+    files: {
+      fsMap: Record<string, string>;
+      mainComponentPath: string;
+    } | null;
   } | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches one immutable historical artifact; scope/selection changes abort and discard late reads
   useEffect(() => {
@@ -89,14 +92,20 @@ export function useSavedCircuitBuild(input: {
           setFound({
             key,
             selection,
-            text: text !== null && isDrawableCircuitBuild(text) ? text : null,
+            files:
+              text !== null && isDrawableCircuitBuild(text)
+                ? {
+                    fsMap: { "playback.circuit.json": text },
+                    mainComponentPath: "playback.circuit.json",
+                  }
+                : null,
           });
       })
       .catch(() => {
-        if (!abort.signal.aborted) setFound({ key, selection, text: null });
+        if (!abort.signal.aborted) setFound({ key, selection, files: null });
       });
     return () => abort.abort();
   }, [environmentId, cwd, path, key, selection]);
   const current = found?.key === key && found.selection === selection;
-  return { loading: path !== null && !current, text: current ? found.text : null };
+  return { loading: path !== null && !current, files: current ? found.files : null };
 }

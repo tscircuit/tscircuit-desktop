@@ -19,7 +19,6 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
-  useMemo,
   useReducer,
   useRef,
   useState,
@@ -465,17 +464,6 @@ function ProjectCircuitPanel(
     scope: historyScope,
     selection,
   });
-  const snapshotText = archive.text;
-  const historicalFiles = useMemo(
-    () =>
-      snapshotText === null
-        ? null
-        : {
-            fsMap: { "playback.circuit.json": snapshotText },
-            mainComponentPath: "playback.circuit.json",
-          },
-    [snapshotText],
-  );
   const select = (id: string | null) => {
     if (id === null) setLiveRequested(true);
     if (historyScope !== null)
@@ -522,7 +510,6 @@ function ProjectCircuitPanel(
         selectedId,
         selected,
         archive,
-        files: historicalFiles,
         select,
         failed: savedBuilds.failed,
       }}
@@ -535,8 +522,7 @@ interface CircuitPlayback {
   readonly steps: ReadonlyArray<SavedCircuitBuild>;
   readonly selectedId: string | null;
   readonly selected: SavedCircuitBuild | undefined;
-  readonly archive: { readonly loading: boolean; readonly text: string | null };
-  readonly files: ViewerFiles | null;
+  readonly archive: ReturnType<typeof useSavedCircuitBuild>;
   readonly select: (id: string | null) => void;
   readonly failed: boolean;
 }
@@ -575,8 +561,7 @@ function CircuitPanes(props: CircuitPanesProps) {
   const selectedId = reporting ? null : (playback?.selectedId ?? null);
   const historyScope = playback?.scope;
   const selected = playback?.selected;
-  const archive = playback?.archive ?? { loading: false, text: null };
-  const historicalFiles = playback?.files ?? null;
+  const archive = playback?.archive ?? { loading: false, files: null };
   return (
     <div
       className="flex min-h-0 min-w-0 flex-1 flex-col divide-y divide-border/60 bg-background"
@@ -646,14 +631,14 @@ function CircuitPanes(props: CircuitPanesProps) {
               ? "Loading saved build…"
               : selected === undefined
                 ? "Saved build no longer available. Back to live returns to the current design."
-                : archive.text === null
+                : archive.files === null
                   ? "Saved build unavailable · the file is missing, unreadable, too large, or has no drawable circuit."
                   : "Saved build · read-only"}
           </p>
           <CircuitPaneWithLocalState
             project={project}
             entryFile={entryFile}
-            viewerFiles={historicalFiles}
+            viewerFiles={archive.files}
             reportOwner={false}
             showOrder={false}
             reporting={false}
@@ -677,7 +662,7 @@ function CircuitPanes(props: CircuitPanesProps) {
             <CircuitPaneWithLocalState
               project={project}
               entryFile={entryFile}
-              viewerFiles={historicalFiles}
+              viewerFiles={archive.files}
               reportOwner={false}
               showOrder={false}
               reporting={false}
