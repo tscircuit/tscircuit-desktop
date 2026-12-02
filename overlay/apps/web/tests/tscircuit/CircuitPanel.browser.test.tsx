@@ -1,3 +1,4 @@
+import "~/index.css";
 import type { ComponentProps } from "react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -458,6 +459,7 @@ it("reuses both rendered panes on a repeat seek, including after Live", async ()
     .toHaveAttribute("aria-current", "step");
   expect(document.querySelectorAll('[aria-label="Build timeline"] button')).toHaveLength(4);
   const live = Array.from(document.querySelectorAll("iframe"));
+  const livePreviewTop = live[0]!.getBoundingClientRect().top;
   await timeline.getByRole("button", { name: "Build 1" }).click();
   const historyFrames = () =>
     Array.from(
@@ -467,6 +469,7 @@ it("reuses both rendered panes on a repeat seek, including after Live", async ()
     );
   await vi.waitFor(() => expect(historyFrames()).toHaveLength(2));
   const previous = historyFrames();
+  expect(previous[0]!.getBoundingClientRect().top).toBeCloseTo(livePreviewTop, 0);
   using posted = vi.spyOn(previous[0]!.contentWindow!, "postMessage");
   await act(() => ready(previous[0]!));
   const payloads = () =>
@@ -480,9 +483,10 @@ it("reuses both rendered panes on a repeat seek, including after Live", async ()
     .toHaveAttribute("aria-current", "step");
   await expect
     .element(screen.getByText("Loading saved build… Showing the previous build."))
-    .toBeVisible();
+    .toHaveClass("sr-only");
   expect(historyFrames()[0]).toBe(previous[0]);
   expect(historyFrames()[1]).toBe(previous[1]);
+  expect(previous[0]!.getBoundingClientRect().top).toBeCloseTo(livePreviewTop, 0);
   expect(payloads()).toEqual([first]);
   expect(read.mock.calls.flat().filter((path) => path === "second")).toEqual([]);
   await act(() => finishThird(third));
@@ -505,7 +509,7 @@ it("reuses both rendered panes on a repeat seek, including after Live", async ()
   previous[0]!.addEventListener("load", navigations);
   await timeline.getByRole("button", { name: "Build 1" }).click();
   expect(historyFrames()).toEqual(previous);
-  await expect.element(screen.getByText("Saved build · read-only")).toBeVisible();
+  await expect.element(screen.getByText("Saved build · read-only")).toHaveClass("sr-only");
   await timeline.getByRole("button", { name: "Live" }).click();
   expect(historyFrames()).toHaveLength(0);
   expect(document.querySelectorAll("iframe")[0]).toBe(live[0]);
@@ -535,7 +539,7 @@ it("bounds retained viewers and rereads the mutable disk build", async () => {
   const picker = screen.getByRole("combobox", { name: "Saved build" });
   const choose = async (path: string) => {
     await picker.selectOptions(`archive:${path}`);
-    await expect.element(screen.getByText("Saved build · read-only")).toBeVisible();
+    await expect.element(screen.getByText("Saved build · read-only")).toHaveClass("sr-only");
   };
 
   for (const path of ["first", "second", "third", "first", "fourth"]) await choose(path);

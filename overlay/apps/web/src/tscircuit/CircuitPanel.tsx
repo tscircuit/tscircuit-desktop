@@ -606,6 +606,9 @@ function CircuitPanes(props: CircuitPanesProps) {
       className="flex min-h-0 min-w-0 flex-1 flex-col divide-y divide-border/60 bg-background"
       data-circuit-panel
     >
+      <p role="status" className="sr-only">
+        {selectedId === null ? "" : archiveStatus}
+      </p>
       <div
         className="flex min-h-0 flex-1 flex-col divide-y divide-border/60"
         style={showHistorical ? { display: "none" } : undefined}
@@ -657,11 +660,6 @@ function CircuitPanes(props: CircuitPanesProps) {
           />
         )}
       </div>
-      {selectedId === null ? null : (
-        <p role="status" className="border-b px-3 py-2 text-xs">
-          {archiveStatus}
-        </p>
-      )}
       {/* Never move a retained iframe in the DOM: moving it reloads its document. */}
       {archive?.retained
         .toSorted((left, right) => left.revision - right.revision)
