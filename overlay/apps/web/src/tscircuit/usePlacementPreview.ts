@@ -11,7 +11,7 @@ type Editor = ComponentType<{
   readonly onUsePrompt?: ((draft: { readonly prompt: string }) => void) | undefined;
 }>;
 
-// Setup adds the editor distribution when configured. An empty glob keeps the rest of
+// Setup adds the npm distribution when it is available. An empty glob keeps the rest of
 // the preview usable in a build without the editor.
 const [loadEditor] = Object.values(
   import.meta.glob<{ CircuitJson3dPlacementViewer: Editor }>(

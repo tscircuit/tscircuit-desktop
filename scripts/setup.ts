@@ -122,7 +122,7 @@ const viewer = readViewerSource()
 if (viewer) bundleViewer(viewer)
 
 if (flags.has("--no-install")) {
-  console.log("\nCheckout built. App dependencies were not installed (--no-install).")
+  console.log("\nCheckout built. Dependencies were not installed (--no-install).")
 } else {
   installDependencies()
   console.log("\nReady. Start the app with `npm run dev`.")
