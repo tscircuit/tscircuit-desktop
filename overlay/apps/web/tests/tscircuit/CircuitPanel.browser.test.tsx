@@ -282,6 +282,7 @@ it("records completed preview builds under the opened circuit path and scrubs be
   const slider = screen.getByRole("slider", { name: "Scrub builds" });
   await expect.element(slider).toHaveAttribute("max", "2");
   const input = slider.element() as HTMLInputElement;
+  expect(getComputedStyle(input).cursor).toBe("default");
   const ruler = input.parentElement!.querySelector("svg")!;
   const labels = Array.from(ruler.querySelectorAll("text"), (label) => label.textContent);
   expect(labels.some((label) => /^\d{2}:\d{2}:\d{2}$/.test(label ?? ""))).toBe(true);
