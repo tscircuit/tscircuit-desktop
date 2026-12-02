@@ -21,6 +21,7 @@ import {
   type RefObject,
   useEffect,
   useEffectEvent,
+  useId,
   useLayoutEffect,
   useReducer,
   useRef,
@@ -86,6 +87,7 @@ import {
 } from "./runframeMessages";
 import { viewerFrame } from "./viewerFrame";
 import { secondCircuitView } from "./circuitSplit";
+import { BuildTimeline } from "./BuildTimeline";
 import { loadPlacementCircuit, placementSurfaceId } from "./placementSurface";
 
 /**
@@ -268,7 +270,7 @@ export default function CircuitPanel(props: CircuitPanelProps) {
     (kiCadExtension(props.relativePath) || altiumExtension(props.relativePath)) ? (
     <NativeDesignPanel {...props} relativePath={props.relativePath} />
   ) : (
-    <ProjectCircuitPanel {...props} />
+    <ProjectCircuitPanel key={props.relativePath} {...props} />
   );
 }
 
@@ -391,13 +393,11 @@ function ProjectCircuitPanel(props: CircuitPanelProps) {
     };
   }, [environmentId, cwd, workspaceMutationId, visible, pollForEdits]);
 
-  const entryFile =
-    project === null
-      ? null
-      : relativePath !== null && (isCircuitJsonPath(relativePath) || relativePath in project.fsMap)
-        ? relativePath
-        : pickEntryFile(project.fsMap);
+  const requested = relativePath?.replaceAll("\\", "/");
+  const entryFile = project === null ? null : requested === undefined ? pickEntryFile(project.fsMap)
+    : isCircuitJsonPath(requested) || Object.hasOwn(project.fsMap, requested) ? requested : null;
 
+  const output = entryFile && project?.hashedFiles ? expectedBuild(entryFile, project.hashedFiles) : null;
   const built = useBuiltCircuit({
     environmentId,
     cwd,
@@ -406,9 +406,7 @@ function ProjectCircuitPanel(props: CircuitPanelProps) {
     build:
       entryFile !== null && isCircuitJsonPath(entryFile)
         ? { path: entryFile, sourceHash: null }
-        : entryFile === null || !project?.hashedFiles
-          ? null
-          : expectedBuild(entryFile, project.hashedFiles),
+        : output,
   });
   // Nothing new goes to the viewer until it is known whether there is a build to show instead.
   const viewerFiles =
@@ -422,6 +420,7 @@ function ProjectCircuitPanel(props: CircuitPanelProps) {
     <CircuitPanes
       {...props}
       entryFile={entryFile}
+      timelineOutput={output?.path ?? null}
       project={project}
       viewerFiles={viewerFiles}
       failed={projectState.status === "failed"}
@@ -430,6 +429,7 @@ function ProjectCircuitPanel(props: CircuitPanelProps) {
 }
 
 interface CircuitPanesProps extends CircuitPanelProps {
+  readonly timelineOutput?: string | null;
   readonly entryFile: string | null;
   readonly project: LoadedProject | null;
   readonly viewerFiles: ViewerFiles | null;
@@ -464,6 +464,8 @@ function CircuitPanes(props: CircuitPanesProps) {
       data-circuit-panel
     >
       <CircuitPane
+        environmentId={props.environmentId}
+        timelineOutput={props.timelineOutput ?? null}
         project={project}
         entryFile={entryFile}
         // Only the primary frame runs sources for a report; the comparison stays on its build.
@@ -489,6 +491,8 @@ function CircuitPanes(props: CircuitPanesProps) {
       />
       {!props.split ? null : (
         <SecondaryCircuitPane
+          environmentId={props.environmentId}
+          timelineOutput={props.timelineOutput ?? null}
           project={project}
           entryFile={entryFile}
           viewerFiles={viewerFiles}
@@ -512,6 +516,8 @@ function CircuitPanes(props: CircuitPanesProps) {
 }
 
 interface CircuitPaneProps {
+  readonly environmentId: EnvironmentId;
+  readonly timelineOutput: string | null;
   readonly companion: DesignCompanion | undefined;
   readonly onOpenCompanion: () => void;
   readonly nativeError?: string | null | undefined;
@@ -618,7 +624,11 @@ function CircuitPane(props: CircuitPaneProps) {
       ? completedRun
       : null;
   const placementSource = circuitJsonText ?? liveCircuit;
+  const timelineId = useId();
+  const [timelineOpen, setTimelineOpen] = useState(false);
   const showTimeline = view.screen === "pcb";
+  const canOpenTimeline = showTimeline && notice === null && !props.reporting && !!cwd && !!entryFile;
+  if (!canOpenTimeline && timelineOpen) setTimelineOpen(false);
   const showPlacementAction = entryFile !== null && (showTimeline || view.screen === "cad");
   const supportsPlacement =
     showPlacementAction &&
@@ -759,13 +769,15 @@ function CircuitPane(props: CircuitPaneProps) {
             </Tooltip>
           ) : null}
           {showTimeline ? (
-            <Button type="button" size="xs" variant="ghost" disabled>
+            <Button type="button" size="xs" variant="ghost" disabled={!canOpenTimeline}
+              aria-expanded={timelineOpen} aria-controls={timelineId}
+              onClick={() => setTimelineOpen((open) => !open)}>
               Timeline
             </Button>
           ) : null}
         </div>
       ) : null}
-      <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <CircuitViewer
           key={viewerAttempt}
           file={entryFile}
@@ -804,6 +816,22 @@ function CircuitPane(props: CircuitPaneProps) {
             />
           </Cover>
         ) : null}
+        {entryFile && cwd && (
+          <BuildTimeline
+            key={JSON.stringify([props.environmentId, cwd, entryFile])}
+            scope={JSON.stringify([props.environmentId, cwd, entryFile])}
+            id={timelineId}
+            open={timelineOpen}
+            environmentId={props.environmentId}
+            cwd={cwd}
+            outputPath={props.timelineOutput}
+            screen={view.screen}
+            source={props.reportOwner ? placementSource : null}
+            frameRef={frameRef}
+            targetOrigin={VIEWER_FRAME.targetOrigin}
+            visible={canOpenTimeline}
+          />
+        )}
       </div>
       {notice === null && project?.truncated ? (
         <p className="border-t px-3 py-1.5 text-muted-foreground text-xs">

@@ -76,6 +76,10 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Circuit viewer toolbar and timeline browser tests
+        if: github.event_name == 'pull_request'
+        run: node scripts/run.ts --dir apps/web vp test run --project browser tests/tscircuit/CircuitPanel.browser.test.tsx
+
       - name: CircuitHub account-linking browser tests
         if: github.event_name == 'pull_request'
         run: node scripts/run.ts --dir apps/web vp test run --project browser tests/tscircuit/CircuithubQuotePanel.browser.test.tsx

@@ -8,9 +8,11 @@ import { expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../test/render";
 import type { ComposerThreadTarget } from "~/composerDraftStore";
 
+const fixture = vi.hoisted(() => ({ source: "export default () => null" }));
+
 vi.mock(import("../../src/tscircuit/projectFsMap"), () => ({
   loadProjectFsMap: async () => ({
-    fsMap: { "index.tsx": "export default () => null" },
+    fsMap: { "index.tsx": "export default () => null", "power/regulator.circuit.tsx": fixture.source },
     hashedFiles: null,
     truncated: false,
   }),
@@ -19,7 +21,7 @@ vi.mock(import("../../src/tscircuit/projectFsMap"), () => ({
   readWorkspacePreviewFile: async () => null,
 }));
 vi.mock(import("../../src/tscircuit/viewerFrame"), () => ({
-  viewerFrame: () => ({ src: "about:blank", sandbox: "allow-scripts", targetOrigin: "*" }),
+  viewerFrame: () => ({ src: "about:blank", sandbox: "allow-scripts allow-same-origin", targetOrigin: "*" }),
 }));
 
 // Keep the dialog boundary observable without opening external report destinations.
@@ -115,8 +117,14 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
   const editPlacement = tools.getByRole("button", { name: "Edit placement", exact: true });
   const timeline = tools.getByRole("button", { name: "Timeline", exact: true });
   await screen.getByRole("button", { name: "PCB", exact: true }).click();
-  await expect.element(timeline).toBeDisabled();
   const pcbBounds = frame.getBoundingClientRect().toJSON();
+  await expect.element(timeline).toHaveAttribute("aria-expanded", "false");
+  await timeline.click();
+  await expect.element(timeline).toHaveAttribute("aria-expanded", "true");
+  expect(frame.getBoundingClientRect().toJSON()).toEqual(pcbBounds);
+  await timeline.click();
+  await expect.element(timeline).toHaveAttribute("aria-expanded", "false");
+  await expect.element(screen.getByRole("button", { name: "Build timeline" })).not.toBeInTheDocument();
   await expect
     .element(screen.getByRole("button", { name: "Placement", exact: true }))
     .not.toBeInTheDocument();
@@ -138,7 +146,7 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
     });
   });
   await screen.getByRole("button", { name: "PCB", exact: true }).click();
-  await expect.element(timeline).toBeDisabled();
+  await expect.element(timeline).toBeEnabled();
   expect(frame.getBoundingClientRect().toJSON()).toEqual(pcbBounds);
   await editPlacement.click();
   expect(loadPlacementCircuit).toHaveBeenCalledTimes(1);
@@ -228,4 +236,68 @@ it("stacks at most two panes, isolates navigation/errors, and closes with focus 
   expect(document.querySelectorAll("iframe")).toHaveLength(1);
   expect(document.querySelector("iframe")).toBe(topFrame);
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Split circuit view");
+});
+
+it("records completed preview builds under the opened circuit path and scrubs between markers", async () => {
+  const props = {
+    environmentId: "test" as EnvironmentId,
+    cwd: "/test",
+    relativePath: "index.tsx",
+    visible: true,
+    workspaceMutationId: null,
+    composerDraftTarget: {} as ComposerThreadTarget,
+    threadRef: { environmentId: "test", threadId: "thread" } as ScopedThreadRef,
+  };
+  const file = "power/regulator.circuit.tsx";
+  const panel = (relativePath: string, revision: string) =>
+    <CircuitPanel {...props} relativePath={relativePath} workspaceMutationId={revision} />;
+  await using screen = await render(panel(file, "initial"), { router: false });
+  const frame = document.querySelector("iframe")!;
+  using posted = vi.spyOn(frame.contentWindow!, "postMessage");
+  await act(() => ready(frame));
+  async function finishBuild(width: number) {
+    await act(() => {
+      rendered(frame);
+      send(frame, { runframe_type: "runframe_event", runframe_event: { type: "run_completed" } });
+    });
+    await vi.waitFor(() => expect(posted.mock.calls.some(([m]) => m.tscircuit_desktop_type === "get_circuit_json")).toBe(true));
+    const request = posted.mock.calls.findLast(([m]) => m.tscircuit_desktop_type === "get_circuit_json")![0];
+    await act(() => send(frame, { tscircuit_desktop_type: "circuit_json", request_id: request.request_id,
+      ok: true, circuit_json: [{ type: "pcb_board", pcb_board_id: "board", center: { x: 0, y: 0 }, width, height: 4 }] }));
+    posted.mockClear();
+  }
+  await vi.waitFor(() => expect(posted.mock.calls.some(([m]) => m.runframe_props?.mainComponentPath === file)).toBe(true));
+  await act(() => rendered(frame));
+  await screen.getByRole("button", { name: "PCB", exact: true }).click();
+  const liveHeight = frame.getBoundingClientRect().height;
+  await screen.getByRole("button", { name: "Timeline", exact: true }).click();
+  expect(frame.getBoundingClientRect().height).toBe(liveHeight);
+  await finishBuild(5);
+  fixture.source += " // revised";
+  await screen.rerender(panel(file, "edit"));
+  await vi.waitFor(() => expect(posted.mock.calls.some(([m]) => m.runframe_props?.fsMap?.[file] === fixture.source)).toBe(true));
+  await finishBuild(7);
+  const slider = screen.getByRole("slider", { name: "Scrub builds" });
+  await expect.element(slider).toHaveAttribute("max", "2");
+  const input = slider.element() as HTMLInputElement;
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "0.64");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect.element(slider).toHaveValue("0.64");
+  await expect.element(slider).toHaveAttribute("aria-valuetext", "Build 1");
+  await screen.rerender(panel("index.tsx", "other"));
+  await expect.element(screen.getByRole("button", { name: "PCB", exact: true })).toBeInTheDocument();
+  await act(() => ready(document.querySelector("iframe")!));
+  await act(() => rendered(document.querySelector("iframe")!));
+  await screen.getByRole("button", { name: "PCB", exact: true }).click();
+  await screen.getByRole("button", { name: "Timeline", exact: true }).click();
+  await expect.element(screen.getByText("No completed builds for this file yet.")).toBeVisible();
+  await screen.rerender(panel(file, "return"));
+  await expect.element(screen.getByRole("button", { name: "PCB", exact: true })).toBeInTheDocument();
+  await act(() => ready(document.querySelector("iframe")!));
+  await act(() => rendered(document.querySelector("iframe")!));
+  await screen.getByRole("button", { name: "PCB", exact: true }).click();
+  await screen.getByRole("button", { name: "Timeline", exact: true }).click();
+  await expect.element(screen.getByRole("slider", { name: "Scrub builds" })).toHaveAttribute("max", "2");
 });
