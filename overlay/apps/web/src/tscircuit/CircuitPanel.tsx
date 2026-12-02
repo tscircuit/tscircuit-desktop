@@ -507,6 +507,7 @@ function ProjectCircuitPanel(
 
   return (
     <CircuitPanes
+      key={JSON.stringify([scope, props.threadRef.threadId])}
       {...props}
       entryFile={entryFile}
       project={project}
@@ -584,7 +585,6 @@ function CircuitPanes(props: CircuitPanesProps) {
         inert={selectedId !== null}
       >
         <CircuitPane
-          key={historyScope}
           project={project}
           entryFile={entryFile}
           viewerFiles={
@@ -610,7 +610,6 @@ function CircuitPanes(props: CircuitPanesProps) {
         />
         {!props.split ? null : (
           <CircuitPaneWithLocalState
-            key={`secondary:${historyScope}`}
             project={project}
             entryFile={entryFile}
             viewerFiles={viewerFiles}
@@ -1176,9 +1175,15 @@ function CircuitViewer(props: {
   const mainComponentPath = props.files?.mainComponentPath ?? null;
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const onTabRequest = useEffectEvent(props.onTabRequest);
+  const replaceFrame = useEffectEvent(onRetry);
   // What the viewer last received. Its events are about the file named here.
   const sentRef = useRef<
-    ({ readonly file: string; readonly rebuilds: number } & ViewerFiles) | null
+    | ({
+        readonly file: string;
+        readonly rebuilds: number;
+        readonly settled: boolean;
+      } & ViewerFiles)
+    | null
   >(null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the viewer frame's messages and gives up waiting for it after a timeout
@@ -1196,8 +1201,15 @@ function CircuitViewer(props: {
       }
       // The answer to a question the report dialog asked, which listens for it itself.
       if (message.kind === "autorouter_phase_input") return;
-      const sentFile = sentRef.current?.file;
-      if (sentFile === undefined) return;
+      const sent = sentRef.current;
+      if (sent === null) return;
+      const sentFile = sent.file;
+      if (
+        (message.kind === "circuit_rendered" && message.finished) ||
+        (message.kind === "run_completed" && message.failed)
+      ) {
+        sentRef.current = { ...sent, settled: true };
+      }
       if (message.kind === "tab_requested" && onTabRequest(sentFile, message.tab)) return;
       if (message.kind === "autorouter_phases") {
         onPhases?.({ file: sentFile, phases: message.phases });
@@ -1222,6 +1234,12 @@ function CircuitViewer(props: {
   useEffect(() => {
     if (state !== "ready" || file === null || fsMap === null || mainComponentPath === null) return;
     const sent = sentRef.current;
+    // RunFrame events do not identify their run. Isolate unfinished runs so
+    // their late phases, errors or completion cannot be assigned to another file.
+    if (sent && sent.file !== file && !sent.settled) {
+      replaceFrame();
+      return;
+    }
     const filesChanged =
       sent?.file !== file ||
       sent.fsMap !== fsMap ||
@@ -1232,13 +1250,21 @@ function CircuitViewer(props: {
         runframe_type: "runframe_props_changed",
         // The files go once: resending them would run the circuit again for a change of tab.
         runframe_props: filesChanged
-          ? viewerFileProps({ fsMap, mainComponentPath, screen, rebuilds })
+          ? viewerFileProps({
+              fsMap,
+              mainComponentPath,
+              screen,
+              rebuilds,
+              ...(isCircuitJsonPath(mainComponentPath)
+                ? {}
+                : { componentSelection: mainComponentPath }),
+            })
           : viewerTabProps(screen),
       },
       VIEWER_FRAME.targetOrigin,
     );
     if (!filesChanged) return;
-    sentRef.current = { file, fsMap, mainComponentPath, rebuilds };
+    sentRef.current = { file, fsMap, mainComponentPath, rebuilds, settled: false };
     // The phases the viewer reported were of what it had before.
     onPhases?.(null);
     dispatch({ type: "files_sent", file });

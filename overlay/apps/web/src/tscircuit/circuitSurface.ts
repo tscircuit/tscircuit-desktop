@@ -65,12 +65,7 @@ export function openTsxInCircuitTab(
     activeSurfaceId: surface.id,
     surfaces: alreadyOpen
       ? current.surfaces.map((entry) =>
-          entry.kind === "circuit"
-            ? {
-                ...surface,
-                ...(entry.playbackSelection ? { playbackSelection: entry.playbackSelection } : {}),
-              }
-            : entry,
+          entry.kind === "circuit" ? { ...entry, relativePath: requestedPath } : entry,
         )
       : [...current.surfaces, surface],
   };

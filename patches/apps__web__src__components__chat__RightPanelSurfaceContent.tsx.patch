@@ -1,10 +1,23 @@
-Renders the content of the Circuit and Order tabs (CircuitPanel.tsx and OrderPanel.tsx in apps/web/src/tscircuit/, loaded lazily). The Circuit tab gets the thread's composer target so its "Add to prompt" can write to the prompt. Both get the thread: the Circuit tab opens the Order tab in its panel, and the Order tab keeps its choice of file there.
+Keeps Circuit previews mounted while browsing Files, and renders the Circuit and Order tabs (CircuitPanel.tsx and OrderPanel.tsx in apps/web/src/tscircuit/, loaded lazily). The Circuit tab gets the thread's composer target so its "Add to prompt" can write to the prompt. Both get the thread: the Circuit tab opens the Order tab in its panel, and the Order tab keeps its choice of file there.
 
 diff --git a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
-index 358be56d994f24b11a0aea722830db5881877deb..c1439f403bc5a95cbd619c8972565156595f8e84 100644
+index 358be56d994f24b11a0aea722830db5881877deb..2819a0454057a919dee311c9eec5b6a183ef2111 100644
 --- a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
 +++ b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
-@@ -33,6 +33,8 @@ const DevicePanel = lazy(() =>
+@@ -14,7 +14,11 @@ import SideChatPane from "./SideChatPane";
+ import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
+ import type { ShortcutMatchContext } from "../../keybindings";
+ import type { SideChatParentPanel } from "../../lib/sideChatPane";
+-import { type RightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
++import {
++  type RightPanelSurface,
++  rightPanelHostRef,
++  useRightPanelStore,
++} from "../../rightPanelStore";
+ import {
+   PersistentThreadTerminalPanel,
+   type PersistentThreadTerminalPanelProps,
+@@ -33,6 +37,8 @@ const DevicePanel = lazy(() =>
    import("../device/DevicePanel").then((module) => ({ default: module.DevicePanel })),
  );
  const FilePreviewPanel = lazy(() => import("../files/FilePreviewPanel"));
@@ -13,26 +26,67 @@ index 358be56d994f24b11a0aea722830db5881877deb..c1439f403bc5a95cbd619c8972565156
  
  type RightPanelTerminalProps = Omit<
    PersistentThreadTerminalPanelProps,
-@@ -200,6 +202,35 @@ export function RightPanelSurfaceContent(props: {
+@@ -59,7 +65,7 @@ interface RightPanelFileProps {
+   readonly onPendingChange: (relativePath: string, pending: boolean) => void;
+ }
+ 
+-export function RightPanelSurfaceContent(props: {
++interface RightPanelSurfaceProps {
+   readonly surface: RightPanelSurface | null;
+   readonly activeSurfaceId: string | null;
+   readonly threadRef: ScopedThreadRef;
+@@ -79,7 +85,46 @@ export function RightPanelSurfaceContent(props: {
+   readonly pullRequest: RightPanelPullRequestProps;
+   readonly files: RightPanelFileProps;
+   readonly sideChatParentPanel: SideChatParentPanel;
+-}) {
++}
++
++export function RightPanelSurfaceContent(props: RightPanelSurfaceProps) {
++  const { surface, threadRef } = props;
++  const threadKey = scopedThreadKey(rightPanelHostRef(threadRef));
++  const circuit = useRightPanelStore((state) =>
++    state.byThreadKey[threadKey]?.surfaces.find((tab) => tab.kind === "circuit"),
++  );
++  const showingCircuit = surface?.kind === "circuit";
++  // Browsing files must not tear down the running viewer before opening the next design.
++  const circuitSurface = showingCircuit
++    ? surface
++    : surface?.kind === "file" || surface?.kind === "files"
++      ? circuit
++      : null;
++  return (
++    <>
++      {circuitSurface ? (
++        <div className={showingCircuit ? "flex min-h-0 min-w-0 flex-1 flex-col" : "hidden"}>
++          <Suspense fallback={null}>
++            <CircuitPanel
++              key={JSON.stringify([threadKey, props.environmentId, props.files.workspaceRoot])}
++              environmentId={props.environmentId}
++              cwd={props.files.workspaceRoot}
++              relativePath={circuitSurface.relativePath ?? null}
++              visible={props.visible && showingCircuit}
++              workspaceMutationId={props.workspaceMutationId}
++              composerDraftTarget={props.composerDraftTarget}
++              threadRef={threadRef}
++              split={circuitSurface.split === true}
++            />
++          </Suspense>
++        </div>
++      ) : null}
++      {showingCircuit ? null : <ActiveSurfaceContent {...props} />}
++    </>
++  );
++}
++
++function ActiveSurfaceContent(props: RightPanelSurfaceProps) {
+   const { surface, threadRef, visible, onCloseSurface } = props;
+   if (surface === null) return null;
+   switch (surface.kind) {
+@@ -200,6 +245,19 @@ export function RightPanelSurfaceContent(props: {
            />
          </Suspense>
        );
-+    case "circuit":
-+      return (
-+        <Suspense fallback={null}>
-+          <CircuitPanel
-+            key={`${props.environmentId}:${props.files.workspaceRoot}`}
-+            environmentId={props.environmentId}
-+            cwd={props.files.workspaceRoot}
-+            relativePath={surface.relativePath ?? null}
-+            visible={visible}
-+            workspaceMutationId={props.workspaceMutationId}
-+            composerDraftTarget={props.composerDraftTarget}
-+            threadRef={threadRef}
-+            split={surface.split === true}
-+          />
-+        </Suspense>
-+      );
 +    case "order":
 +      return (
 +        <Suspense fallback={null}>

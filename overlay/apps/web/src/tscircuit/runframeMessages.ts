@@ -5,7 +5,7 @@ import type { CircuitScreen, ElementCounts } from "./circuitViews";
 export type ViewerMessage =
   | { readonly kind: "ready" }
   | { readonly kind: "run_started" }
-  | { readonly kind: "circuit_rendered"; readonly counts: ElementCounts }
+  | { readonly kind: "circuit_rendered"; readonly counts: ElementCounts; readonly finished?: true }
   | { readonly kind: "run_completed"; readonly failed: boolean }
   | { readonly kind: "run_failed"; readonly message: string }
   | { readonly kind: "tab_requested"; readonly tab: string }
@@ -77,7 +77,11 @@ export function parseViewerMessage(data: unknown): ViewerMessage | null {
       return { kind: "run_started" };
     case "circuit_json_changed":
     case "render_finished":
-      return { kind: "circuit_rendered", counts: readCounts(event.circuit_json_element_counts) };
+      return {
+        kind: "circuit_rendered",
+        counts: readCounts(event.circuit_json_element_counts),
+        ...(event.type === "render_finished" ? { finished: true } : {}),
+      };
     case "run_completed":
       return { kind: "run_completed", failed: event.has_execution_error === true };
     case "error":
@@ -110,13 +114,22 @@ export function viewerFileProps(input: {
   readonly screen: CircuitScreen;
   /** How many times the user asked for the same files to be built again. */
   readonly rebuilds: number;
+  /** Include the selected component in RunFrame's filesystem change detection. */
+  readonly componentSelection?: string;
 }): Record<string, unknown> {
   return {
-    // RunFrame runs again only when a file changed, so a rebuild changes one that no circuit reads.
+    // RunFrame deduplicates an unchanged filesystem even if mainComponentPath changed.
+    // Its existing rebuild marker can also distinguish a different default-exported component.
     fsMap:
-      input.rebuilds === 0
+      input.componentSelection === undefined && input.rebuilds === 0
         ? input.fsMap
-        : { ...input.fsMap, [REBUILD_MARKER_FILE]: String(input.rebuilds) },
+        : {
+            ...input.fsMap,
+            [REBUILD_MARKER_FILE]:
+              input.componentSelection === undefined
+                ? String(input.rebuilds)
+                : JSON.stringify([input.componentSelection, input.rebuilds]),
+          },
     mainComponentPath: input.mainComponentPath,
     showHeader: false,
     showRunButton: false,
