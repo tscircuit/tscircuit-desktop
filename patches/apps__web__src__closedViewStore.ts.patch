@@ -1,15 +1,16 @@
 Lets a closed Circuit or Order tab be reopened the same way the Diff and Files tabs are.
 
 diff --git a/apps/web/src/closedViewStore.ts b/apps/web/src/closedViewStore.ts
-index b5db7bd741bef24e0c976652cb852f8025b8042c..eeec10155f0f07931bc8cde090f0944aeaac06cf 100644
+index b5db7bd741bef24e0c976652cb852f8025b8042c..becabcfe3ab784b16f1b2d40cca740bc7cf0df9a 100644
 --- a/apps/web/src/closedViewStore.ts
 +++ b/apps/web/src/closedViewStore.ts
-@@ -63,6 +63,8 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
+@@ -63,6 +63,9 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
      case "diff":
      case "files":
      case "pull-requests":
 +    case "circuit":
 +    case "order":
++    case "circuithub":
        return surface.id === surface.kind;
      case "preview":
        return surface.resourceId === null || typeof surface.resourceId === "string";

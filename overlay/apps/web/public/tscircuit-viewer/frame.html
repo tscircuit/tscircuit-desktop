@@ -359,6 +359,31 @@
             };
             return { files };
           },
+          circuithub_project: async (circuitJson, projectName) => {
+            const {
+              CircuitJsonToKicadPcbConverter,
+              CircuitJsonToKicadProConverter,
+              CircuitJsonToKicadSchConverter,
+            } = await loadConverter("circuit-json-to-kicad");
+            const schematicFilename = `${projectName}.kicad_sch`;
+            const pcbFilename = `${projectName}.kicad_pcb`;
+            const schematic = new CircuitJsonToKicadSchConverter(circuitJson);
+            const pcb = new CircuitJsonToKicadPcbConverter(circuitJson, { projectName });
+            const project = new CircuitJsonToKicadProConverter(circuitJson, {
+              projectName,
+              schematicFilename,
+              pcbFilename,
+            });
+            for (const converter of [schematic, pcb, project]) converter.runUntilFinished();
+            const files = Object.fromEntries(
+              schematic
+                .getOutputFiles({ schematicFilename })
+                .map((file) => [file.filename, file.content]),
+            );
+            files[pcbFilename] = pcb.getOutputString();
+            files[`${projectName}.kicad_pro`] = project.getOutputString();
+            return { files };
+          },
           // JLCPCB's smallest order, which is the package's default: 5 boards, 2 of them assembled.
           jlcpcb_quote: async (circuitJson) => {
             const { convertCircuitJsonToJlcpcbQuote } = await loadConverter(JLCPCB_QUOTE);
@@ -401,21 +426,23 @@
         window.addEventListener("message", (event) => {
           if (event.source !== window.parent) return;
           const request = event.data;
-          if (
-            request === null ||
-            typeof request !== "object" ||
-            request.tscircuit_desktop_type !== REQUEST_TYPE
-          ) {
-            return;
-          }
+          if (request === null || typeof request !== "object") return;
+          const circuitRequest = request.tscircuit_desktop_type === "get_circuit_json";
+          if (!circuitRequest && request.tscircuit_desktop_type !== REQUEST_TYPE) return;
           const reply = (result) => {
             window.parent.postMessage(
-              { tscircuit_desktop_type: RESPONSE_TYPE, request_id: request.request_id, ...result },
+              {
+                tscircuit_desktop_type: circuitRequest ? "circuit_json" : RESPONSE_TYPE,
+                request_id: request.request_id,
+                ...result,
+              },
               // A page without an origin cannot be addressed by one.
               event.origin === "null" ? "*" : event.origin,
             );
           };
-          const make = Object.hasOwn(makers, request.kind) ? makers[request.kind] : null;
+          const make = circuitRequest
+            ? (circuitJson) => ({ circuit_json: circuitJson })
+            : Object.hasOwn(makers, request.kind) ? makers[request.kind] : null;
           if (make === null) {
             reply({ ok: false, error_message: `Unknown request: ${String(request.kind)}` });
             return;

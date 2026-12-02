@@ -81,6 +81,7 @@ function Harness(props: ComponentProps<typeof CircuitPanel>) {
       )}
       <RightPanelSurfaceContent
         surface={surface}
+        surfaces={panel?.surfaces ?? []}
         activeSurfaceId={panel?.activeSurfaceId ?? null}
         threadRef={props.threadRef}
         environmentId={props.environmentId}

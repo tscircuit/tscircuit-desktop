@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { pipeline } from "node:stream/promises"
 import { createProxyServer } from "../../.cache/preview-tools/node_modules/httpxy/dist/index.mjs"
 import { checkoutDir } from "./paths.ts"
+import { restoreReviewForwardedOrigin } from "./review-origin.ts"
 
 const viewerFramePath = "/tscircuit-viewer/frame.html"
 const viewerFrame = join(checkoutDir, "apps", "web", "dist", viewerFramePath)
@@ -48,6 +49,10 @@ export function serveHostedReview({
   if (!accessKey?.match(/^[0-9a-f]{64}$/)) {
     throw new Error("A private gateway key is required for the sandbox.")
   }
+  const publicOrigin = process.env.PREVIEW_ORIGIN
+  if (!publicOrigin || new URL(publicOrigin).protocol !== "https:") {
+    throw new Error("An HTTPS public origin is required for the review sandbox.")
+  }
   const privateKey = Buffer.from(accessKey, "hex")
   const proxy = createProxyServer({ target })
   // Authenticate with the app without sharing its credentials with the browser.
@@ -58,6 +63,7 @@ export function serveHostedReview({
       response.writeHead(401, { "Cache-Control": "no-store" }).end()
       return
     }
+    restoreReviewForwardedOrigin(request.headers, publicOrigin)
     void ready.then(async () => {
       if (request.method === "GET" && request.url === sandboxHealthPath) {
         response.writeHead(204).end()
@@ -86,6 +92,7 @@ export function serveHostedReview({
       socket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n")
       return
     }
+    restoreReviewForwardedOrigin(request.headers, publicOrigin)
     void ready.then(() => {
       attachPreviewSession(request, sessionCookie)
       return proxy.ws(request, socket, undefined, head)
