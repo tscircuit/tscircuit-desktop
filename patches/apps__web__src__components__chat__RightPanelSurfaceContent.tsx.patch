@@ -1,10 +1,10 @@
-Renders the content of the Circuit, Order and CircuitHub tabs (CircuitPanel.tsx and OrderPanel.tsx in apps/web/src/tscircuit/, loaded lazily). The Circuit tab gets the thread's composer target so its "Add to prompt" can write to the prompt. Both get the thread: the Circuit tab opens the Order tab in its panel, and the Order tab keeps its choice of file there. Keeps the CircuitHub surface mounted while its tab is open so file preparation, uploads, quote results, and form state survive selection of another panel tab. Hidden surfaces receive visible=false; other tab content retains its normal lifetime.
+Renders the content of the Circuit, Order and CircuitHub tabs (CircuitPanel.tsx and OrderPanel.tsx in apps/web/src/tscircuit/, loaded lazily). The Circuit tab gets the thread's composer target so its "Add to prompt" can write to the prompt. Both get the thread: the Circuit tab opens the Order tab in its panel, and the Order tab keeps its choice of file there. Keeps the CircuitHub surface mounted while its tab is open so file preparation, uploads, quote results, and form state survive selection of another panel tab. Hidden surfaces receive visible=false; other tab content retains its normal lifetime. Keeps the live Circuit viewer mounted while browsing Files without remounting saved quotes.
 
 diff --git a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
-index 358be56d994f24b11a0aea722830db5881877deb..077e1fdf1dd29846777e582f55117bc472bc567b 100644
+index 358be56d994f24b11a0aea722830db5881877deb..c5466ccc37d99a3d5ab82898faa064aed6e1c2d8 100644
 --- a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
 +++ b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
-@@ -9,7 +9,8 @@ import type {
+@@ -9,12 +9,17 @@ import type {
    ThreadPullRequestLink,
  } from "@t3tools/contracts";
  import { scopedThreadKey } from "@t3tools/client-runtime/environment";
@@ -14,7 +14,17 @@ index 358be56d994f24b11a0aea722830db5881877deb..077e1fdf1dd29846777e582f55117bc4
  import SideChatPane from "./SideChatPane";
  import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
  import type { ShortcutMatchContext } from "../../keybindings";
-@@ -33,6 +34,8 @@ const DevicePanel = lazy(() =>
+ import type { SideChatParentPanel } from "../../lib/sideChatPane";
+-import { type RightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
++import {
++  type RightPanelSurface,
++  rightPanelHostRef,
++  useRightPanelStore,
++} from "../../rightPanelStore";
+ import {
+   PersistentThreadTerminalPanel,
+   type PersistentThreadTerminalPanelProps,
+@@ -33,6 +38,8 @@ const DevicePanel = lazy(() =>
    import("../device/DevicePanel").then((module) => ({ default: module.DevicePanel })),
  );
  const FilePreviewPanel = lazy(() => import("../files/FilePreviewPanel"));
@@ -23,7 +33,7 @@ index 358be56d994f24b11a0aea722830db5881877deb..077e1fdf1dd29846777e582f55117bc4
  
  type RightPanelTerminalProps = Omit<
    PersistentThreadTerminalPanelProps,
-@@ -59,7 +62,26 @@ interface RightPanelFileProps {
+@@ -59,7 +66,57 @@ interface RightPanelFileProps {
    readonly onPendingChange: (relativePath: string, pending: boolean) => void;
  }
  
@@ -33,17 +43,48 @@ index 358be56d994f24b11a0aea722830db5881877deb..077e1fdf1dd29846777e582f55117bc4
 +    readonly surfaces: ReadonlyArray<RightPanelSurface>;
 +  },
 +) {
++  const { surface, threadRef } = props;
++  const threadKey = scopedThreadKey(rightPanelHostRef(threadRef));
++  const circuit = useRightPanelStore((state) =>
++    state.byThreadKey[threadKey]?.surfaces.find((tab) => tab.kind === "circuit"),
++  );
++  const showingCircuit = surface?.kind === "circuit";
++  // Browsing files must not tear down the running viewer.
++  const circuitSurface = showingCircuit
++    ? surface
++    : surface?.kind === "file" || surface?.kind === "files"
++      ? circuit
++      : null;
 +  return (
-+    <PersistentQuoteSurface
-+      surface={props.surface}
-+      surfaces={props.surfaces}
-+      scopeKey={`${scopedThreadKey(props.threadRef)}:${props.environmentId}:${props.files.workspaceRoot}`}
-+      visible={props.visible}
-+    >
-+      {(surface, visible) => (
-+        <ActiveRightPanelSurfaceContent {...props} surface={surface} visible={visible} />
-+      )}
-+    </PersistentQuoteSurface>
++    <>
++      {circuitSurface ? (
++        <div className={showingCircuit ? "flex min-h-0 min-w-0 flex-1 flex-col" : "hidden"}>
++          <Suspense fallback={null}>
++            <CircuitPanel
++              key={JSON.stringify([threadKey, props.environmentId, props.files.workspaceRoot])}
++              environmentId={props.environmentId}
++              cwd={props.files.workspaceRoot}
++              relativePath={circuitSurface.relativePath ?? null}
++              visible={props.visible && showingCircuit}
++              workspaceMutationId={props.workspaceMutationId}
++              composerDraftTarget={props.composerDraftTarget}
++              threadRef={threadRef}
++              split={circuitSurface.split === true}
++            />
++          </Suspense>
++        </div>
++      ) : null}
++      <PersistentQuoteSurface
++        surface={showingCircuit ? null : surface}
++        surfaces={props.surfaces}
++        scopeKey={`${scopedThreadKey(threadRef)}:${props.environmentId}:${props.files.workspaceRoot}`}
++        visible={props.visible}
++      >
++        {(surface, visible) => (
++          <ActiveRightPanelSurfaceContent {...props} surface={surface} visible={visible} />
++        )}
++      </PersistentQuoteSurface>
++    </>
 +  );
 +}
 +
@@ -51,26 +92,12 @@ index 358be56d994f24b11a0aea722830db5881877deb..077e1fdf1dd29846777e582f55117bc4
    readonly surface: RightPanelSurface | null;
    readonly activeSurfaceId: string | null;
    readonly threadRef: ScopedThreadRef;
-@@ -200,6 +222,37 @@ export function RightPanelSurfaceContent(props: {
+@@ -200,6 +257,23 @@ export function RightPanelSurfaceContent(props: {
            />
          </Suspense>
        );
 +    case "circuit":
-+      return (
-+        <Suspense fallback={null}>
-+          <CircuitPanel
-+            key={`${props.environmentId}:${props.files.workspaceRoot}`}
-+            environmentId={props.environmentId}
-+            cwd={props.files.workspaceRoot}
-+            relativePath={surface.relativePath ?? null}
-+            visible={visible}
-+            workspaceMutationId={props.workspaceMutationId}
-+            composerDraftTarget={props.composerDraftTarget}
-+            threadRef={threadRef}
-+            split={surface.split === true}
-+          />
-+        </Suspense>
-+      );
++      return null;
 +    case "order":
 +    case "circuithub":
 +      return (

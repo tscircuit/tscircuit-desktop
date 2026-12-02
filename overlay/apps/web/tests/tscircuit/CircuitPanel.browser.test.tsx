@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useRightPanelStore } from "~/rightPanelStore";
+import { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfaceContent";
 import { CircuitSplitControl } from "../../src/tscircuit/CircuitSplitControl";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
@@ -25,7 +26,7 @@ function setup() {
 
 vi.mock(import("../../src/tscircuit/projectFsMap"), () => ({
   loadProjectFsMap: async () => ({
-    fsMap: { "index.tsx": workspace.source },
+    fsMap: { "index.tsx": workspace.source, "other.tsx": "export default () => null" },
     hashedFiles: null,
     truncated: workspace.truncated,
   }),
@@ -58,19 +59,76 @@ vi.mock(import("../../src/tscircuit/orderActions"), async (importOriginal) => ({
   openOrderPane,
 }));
 
+vi.mock(import("~/components/files/FilePreviewPanel"), () => ({
+  default: ({ onOpenFile }) => (
+    <nav aria-label="Workspace files">
+      <button onClick={() => onOpenFile("index.tsx")}>index.tsx</button>
+      <button onClick={() => onOpenFile("other.tsx")}>other.tsx</button>
+    </nav>
+  ),
+}));
+
 import CircuitPanel from "../../src/tscircuit/CircuitPanel";
 
 function Harness(props: ComponentProps<typeof CircuitPanel>) {
-  const split = useRightPanelStore(
-    (state) =>
-      state.byThreadKey[scopedThreadKey(props.threadRef)]?.surfaces.some(
-        (surface) => surface.kind === "circuit" && surface.split === true,
-      ) ?? false,
-  );
+  const panel = useRightPanelStore((state) => state.byThreadKey[scopedThreadKey(props.threadRef)]);
+  const surface = panel?.surfaces.find((tab) => tab.id === panel.activeSurfaceId) ?? null;
+  const split = surface?.kind === "circuit" && surface.split === true;
   return (
     <>
-      <CircuitSplitControl threadRef={props.threadRef} split={split} />
-      <CircuitPanel {...props} split={split} />
+      {surface?.kind === "circuit" && (
+        <CircuitSplitControl threadRef={props.threadRef} split={split} />
+      )}
+      <RightPanelSurfaceContent
+        surface={surface}
+        surfaces={panel?.surfaces ?? []}
+        activeSurfaceId={panel?.activeSurfaceId ?? null}
+        threadRef={props.threadRef}
+        environmentId={props.environmentId}
+        visible={props.visible}
+        composerDraftTarget={props.threadRef}
+        keybindings={[]}
+        configuredPreviewUrls={[]}
+        workspaceMutationId={props.workspaceMutationId}
+        getShortcutContext={() => ({
+          terminalFocus: false,
+          terminalOpen: false,
+          previewFocus: false,
+          previewOpen: false,
+          isWeb: true,
+          isDesktop: false,
+        })}
+        onSendAnnotation={() => {}}
+        onCloseSurface={() => {}}
+        terminal={{
+          launchContext: null,
+          keybindings: [],
+          onAddTerminalContext: () => {},
+          onSplitTerminal: () => {},
+          onSplitTerminalVertical: () => {},
+          onNewTerminal: () => {},
+          onActiveTerminalChange: () => {},
+          onCloseTerminal: () => {},
+        }}
+        pullRequest={{
+          capabilityKnown: false,
+          supported: false,
+          projectId: null,
+          pullRequests: [],
+          linkedPullRequest: null,
+          branchPullRequest: null,
+          onBack: undefined,
+        }}
+        files={{
+          workspaceRoot: props.cwd,
+          projectName: "test",
+          availableEditors: [],
+          pendingSurfaceIds: new Set(),
+          onOpenFile: (path) => useRightPanelStore.getState().openFile(props.threadRef, path),
+          onPendingChange: () => {},
+        }}
+        sideChatParentPanel={{ openToolDiff: () => {}, runShellCommand: () => {} }}
+      />
     </>
   );
 }
@@ -171,6 +229,133 @@ it("stacks at most two panes, isolates navigation/errors, and closes with focus 
   expect(document.querySelectorAll("iframe")).toHaveLength(1);
   expect(document.querySelector("iframe")).toBe(topFrame);
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Split circuit view");
+});
+
+it("reuses the split live previews across TSX files and repeated returns from history", async () => {
+  setup();
+  workspace.builds = [{ id: "archive:saved", at: 1, label: "Saved", path: "saved" }];
+  workspace.read = async () => '[{"type":"pcb_board","pcb_board_id":"saved"}]';
+  await using screen = await render(<Harness {...props} />, { router: false });
+  await screen.getByRole("button", { name: "Split circuit view", exact: true }).click();
+  const frames = () =>
+    Array.from(document.querySelectorAll<HTMLIFrameElement>('iframe[title="Circuit preview"]'));
+  await vi.waitFor(() => expect(frames()).toHaveLength(2));
+  const [first, second] = frames();
+  expect(first).toBeDefined();
+  expect(second).toBeDefined();
+  using firstPosts = vi.spyOn(first!.contentWindow!, "postMessage");
+  using secondPosts = vi.spyOn(second!.contentWindow!, "postMessage");
+  await act(() => {
+    ready(first!);
+    ready(second!);
+  });
+  const selectedComponents = (calls: ReadonlyArray<ReadonlyArray<unknown>>) =>
+    calls.flatMap(([message]) => {
+      if (
+        typeof message !== "object" ||
+        message === null ||
+        !("runframe_props" in message) ||
+        typeof message.runframe_props !== "object" ||
+        message.runframe_props === null ||
+        !("mainComponentPath" in message.runframe_props)
+      ) {
+        return [];
+      }
+      return [message.runframe_props.mainComponentPath];
+    });
+  const finish = () =>
+    act(() => {
+      rendered(first!);
+      rendered(second!);
+    });
+  await finish();
+  await act(() => useRightPanelStore.getState().openFile(props.threadRef, "other.tsx"));
+  expect(frames()[0]).toBe(first);
+  expect(frames()[1]).toBe(second);
+  await vi.waitFor(() => {
+    expect(selectedComponents(firstPosts.mock.calls).at(-1)).toBe("other.tsx");
+    expect(selectedComponents(secondPosts.mock.calls).at(-1)).toBe("other.tsx");
+  });
+  await finish();
+  await act(() => useRightPanelStore.getState().open(props.threadRef, "files"));
+  await expect.element(screen.getByRole("navigation", { name: "Workspace files" })).toBeVisible();
+  expect(frames()[0]).toBe(first);
+  expect(frames()[1]).toBe(second);
+  await screen.getByRole("button", { name: "index.tsx", exact: true }).click();
+  expect(frames()[0]).toBe(first);
+  expect(frames()[1]).toBe(second);
+  await vi.waitFor(() => {
+    expect(selectedComponents(firstPosts.mock.calls).at(-1)).toBe("index.tsx");
+    expect(selectedComponents(secondPosts.mock.calls).at(-1)).toBe("index.tsx");
+  });
+  await finish();
+  for (let round = 0; round < 2; round++) {
+    await screen.getByRole("combobox", { name: "Saved build" }).selectOptions("archive:saved");
+    await vi.waitFor(() => expect(frames()).toHaveLength(4));
+    await screen.getByRole("button", { name: "Back to live" }).click();
+    expect(frames()).toHaveLength(2);
+    expect(frames()[0]).toBe(first);
+    expect(frames()[1]).toBe(second);
+  }
+  const switched = ["index.tsx", "other.tsx", "index.tsx"];
+  expect(selectedComponents(firstPosts.mock.calls)).toEqual(switched);
+  expect(selectedComponents(secondPosts.mock.calls)).toEqual(switched);
+  const marker = (calls: typeof firstPosts.mock.calls) =>
+    calls.flatMap(([posted]) => {
+      const selection = posted?.runframe_props?.fsMap?.[".tscircuit-desktop/rebuild"];
+      return typeof selection === "string" ? [selection] : [];
+    });
+  expect(marker(firstPosts.mock.calls)).toEqual(switched.map((path) => JSON.stringify([path, 0])));
+  expect(marker(secondPosts.mock.calls)).toEqual(marker(firstPosts.mock.calls));
+});
+
+it("discards an unfinished preview's lifecycle events when switching files", async () => {
+  setup();
+  const files = (relativePath: string) => <CircuitPanel {...props} relativePath={relativePath} />;
+  await using screen = await render(files("index.tsx"), { router: false });
+  const previous = document.querySelector("iframe")!;
+  const previousWindow = previous.contentWindow;
+  using previousPosts = vi.spyOn(previous.contentWindow!, "postMessage");
+  await act(() => ready(previous));
+  await vi.waitFor(() => {
+    expect(previousPosts.mock.lastCall?.[0]?.runframe_props.mainComponentPath).toBe("index.tsx");
+  });
+  await screen.rerender(files("other.tsx"));
+  const active = document.querySelector("iframe")!;
+  expect(active).not.toBe(previous);
+  using activePosts = vi.spyOn(active.contentWindow!, "postMessage");
+  await act(() => ready(active));
+  await vi.waitFor(() => {
+    expect(activePosts.mock.lastCall?.[0]?.runframe_props.mainComponentPath).toBe("other.tsx");
+  });
+  await act(() => {
+    send(active, {
+      tscircuit_desktop_type: "autorouter_phases",
+      phases: [{ id: "current-route", status: "complete" }],
+    });
+    for (const message of [
+      {
+        runframe_type: "runframe_event",
+        runframe_event: { type: "error", error_message: "Stale file error" },
+      },
+      {
+        runframe_type: "runframe_event",
+        runframe_event: { type: "run_completed", has_execution_error: true },
+      },
+      {
+        tscircuit_desktop_type: "autorouter_phases",
+        phases: [{ id: "stale-route", status: "complete" }],
+      },
+    ]) {
+      window.dispatchEvent(new MessageEvent("message", { source: previousWindow, data: message }));
+    }
+    rendered(active);
+  });
+  expect(document.body.textContent).not.toContain("Stale file error");
+  expect(document.querySelector('[data-testid="routing-report"]')?.textContent).toBe(
+    "current-route",
+  );
+  expect(document.querySelector("iframe")).toBe(active);
 });
 
 it("opens saved builds in both panes without rerunning live source or accepting a late read", async () => {

@@ -195,8 +195,9 @@ export function useBuiltCircuit(input: {
   /** Null hash opens an explicitly selected result; source previews require a matching hash. */
   readonly build: { readonly path: string; readonly sourceHash: string | null } | null;
   readonly contextKey?: string | null;
+  readonly latestArchiveId?: string | null;
 }): BuiltCircuit {
-  const { environmentId, cwd, visible, workspaceMutationId } = input;
+  const { environmentId, cwd, visible, workspaceMutationId, latestArchiveId = null } = input;
   const path = input.build?.path ?? null;
   const sourceHash = input.build?.sourceHash ?? null;
   const scope = JSON.stringify([environmentId, cwd, input.contextKey]);
@@ -206,6 +207,8 @@ export function useBuiltCircuit(input: {
     readonly sourceHash: string | null;
     /** The workspace mutation this look was made for. */
     readonly revision: string | null;
+    /** The latest CLI archive observed when the file was checked. */
+    readonly archiveId: string | null;
     readonly files: ViewerFiles | null;
   } | null>(null);
   const answer =
@@ -214,11 +217,10 @@ export function useBuiltCircuit(input: {
     found.path === path &&
     found.sourceHash === sourceHash &&
     (sourceHash !== null || found.revision === workspaceMutationId);
-  const settled = answer && found.files !== null;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the build's file from the environment; looks again after agent work and on focus, when a build may have been made
   useEffect(() => {
-    if (!cwd || !visible || path === null || (settled && sourceHash !== null)) return;
+    if (!cwd || !visible || path === null) return;
     const abort = new AbortController();
     let reading = false;
     const look = () => {
@@ -230,12 +232,27 @@ export function useBuiltCircuit(input: {
           if (abort.signal.aborted) return;
           const available =
             text !== null && (sourceHash === null || isBuildOfSources(text, sourceHash));
-          setFound({
-            scope,
-            path,
-            sourceHash,
-            revision: workspaceMutationId,
-            files: available ? { fsMap: { [path]: text }, mainComponentPath: path } : null,
+          setFound((previous) => {
+            const sameBuild = previous?.scope === scope && previous.path === path;
+            const files = !available
+              ? null
+              : sameBuild && previous.files?.fsMap[path] === text
+                ? previous.files
+                : { fsMap: { [path]: text }, mainComponentPath: path };
+            return sameBuild &&
+              previous.files === files &&
+              previous.sourceHash === sourceHash &&
+              previous.revision === workspaceMutationId &&
+              previous.archiveId === latestArchiveId
+              ? previous
+              : {
+                  scope,
+                  path,
+                  sourceHash,
+                  revision: workspaceMutationId,
+                  archiveId: latestArchiveId,
+                  files,
+                };
           });
         })
         .finally(() => {
@@ -248,7 +265,7 @@ export function useBuiltCircuit(input: {
       abort.abort();
       window.removeEventListener("focus", look);
     };
-  }, [environmentId, cwd, visible, workspaceMutationId, path, sourceHash, settled, scope]);
+  }, [environmentId, cwd, visible, workspaceMutationId, path, sourceHash, latestArchiveId, scope]);
 
   if (path === null) return { status: "none" };
   if (!answer) return { status: "checking" };
@@ -489,6 +506,7 @@ function ProjectCircuitPanel(
     visible,
     workspaceMutationId,
     contextKey: historyScope,
+    latestArchiveId: steps.findLast((step) => step.at !== null)?.id ?? null,
     build:
       entryFile !== null && isCircuitJsonPath(entryFile)
         ? { path: entryFile, sourceHash: null }
@@ -506,6 +524,7 @@ function ProjectCircuitPanel(
 
   return (
     <CircuitPanes
+      key={JSON.stringify([scope, props.threadRef.threadId])}
       {...props}
       entryFile={entryFile}
       project={project}
@@ -583,7 +602,6 @@ function CircuitPanes(props: CircuitPanesProps) {
         inert={selectedId !== null}
       >
         <CircuitPane
-          key={historyScope}
           project={project}
           entryFile={entryFile}
           viewerFiles={
@@ -609,7 +627,6 @@ function CircuitPanes(props: CircuitPanesProps) {
         />
         {!props.split ? null : (
           <CircuitPaneWithLocalState
-            key={`secondary:${historyScope}`}
             project={project}
             entryFile={entryFile}
             viewerFiles={viewerFiles}
@@ -820,7 +837,7 @@ function CircuitPane(props: CircuitPaneProps) {
     viewerFiles !== null &&
     completedRun !== null &&
     completedRun.file === entryFile &&
-    completedRun.fsMap === viewerFiles.fsMap &&
+    (completedRun.fsMap === viewerFiles.fsMap || sameFiles(completedRun.fsMap, viewerFiles.fsMap)) &&
     completedRun.mainComponentPath === viewerFiles.mainComponentPath &&
     completedRun.rebuilds === rebuilds
       ? completedRun
@@ -1263,8 +1280,9 @@ function CircuitViewer(props: {
   const mainComponentPath = props.files?.mainComponentPath ?? null;
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const onTabRequest = useEffectEvent(props.onTabRequest);
+  const replaceFrame = useEffectEvent(onRetry);
   // What the viewer last received. Its events are about the file named here.
-  const sentRef = useRef<CompletedViewerRun | null>(null);
+  const sentRef = useRef<(CompletedViewerRun & { readonly settled: boolean }) | null>(null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the viewer frame's messages and gives up waiting for it after a timeout
   useEffect(() => {
@@ -1284,6 +1302,9 @@ function CircuitViewer(props: {
       const sent = sentRef.current;
       if (sent === null) return;
       const sentFile = sent.file;
+      if (message.kind === "run_completed" || (message.kind === "circuit_rendered" && message.finished)) {
+        sentRef.current = { ...sent, settled: true };
+      }
       if (message.kind === "tab_requested" && onTabRequest(sentFile, message.tab)) return;
       if (message.kind === "autorouter_phases") {
         onPhases?.({ file: sentFile, phases: message.phases });
@@ -1309,9 +1330,15 @@ function CircuitViewer(props: {
   useEffect(() => {
     if (state !== "ready" || file === null || fsMap === null || mainComponentPath === null) return;
     const sent = sentRef.current;
+    // RunFrame events do not identify their run. Isolate unfinished runs so
+    // their late phases, errors or completion cannot be assigned to another file.
+    if (sent && sent.file !== file && !sent.settled) {
+      replaceFrame();
+      return;
+    }
     const filesChanged =
       sent?.file !== file ||
-      sent.fsMap !== fsMap ||
+      (sent.fsMap !== fsMap && !sameFiles(sent.fsMap, fsMap)) ||
       sent.mainComponentPath !== mainComponentPath ||
       sent.rebuilds !== rebuilds;
     frameRef.current?.contentWindow?.postMessage(
@@ -1319,13 +1346,21 @@ function CircuitViewer(props: {
         runframe_type: "runframe_props_changed",
         // The files go once: resending them would run the circuit again for a change of tab.
         runframe_props: filesChanged
-          ? viewerFileProps({ fsMap, mainComponentPath, screen, rebuilds })
+          ? viewerFileProps({
+              fsMap,
+              mainComponentPath,
+              screen,
+              rebuilds,
+              ...(isCircuitJsonPath(mainComponentPath)
+                ? {}
+                : { componentSelection: mainComponentPath }),
+            })
           : viewerTabProps(screen),
       },
       VIEWER_FRAME.targetOrigin,
     );
     if (!filesChanged) return;
-    sentRef.current = { file, fsMap, mainComponentPath, rebuilds };
+    sentRef.current = { file, fsMap, mainComponentPath, rebuilds, settled: false };
     // The phases the viewer reported were of what it had before.
     onPhases?.(null);
     dispatch({ type: "files_sent", file });
