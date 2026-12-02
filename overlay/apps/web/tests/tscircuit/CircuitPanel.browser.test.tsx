@@ -582,7 +582,7 @@ it("keeps saved builds read-only and opens Placement on the original Live circui
     }),
   );
   const editor = screen.getByTestId("placement-input");
-  await expect.element(editor).toHaveTextContent(/live-board/);
+  await vi.waitFor(() => expect(editor.query()?.textContent).toContain("live-board"));
   expect(editor.element().textContent).not.toContain("saved");
   const editorNode = editor.element();
   await timeline.getByRole("button", { name: "Build 1" }).click();
