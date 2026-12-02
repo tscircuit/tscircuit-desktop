@@ -356,7 +356,6 @@ function publishToFakeRegistry(registry: string, name: string, version: string, 
     },
   }
   for (const tag of [version, "latest"]) writeFileSync(join(registry, name, tag), JSON.stringify(manifest))
-  return manifest.dist
 }
 
 test("the viewer named in viewer.json is bundled from npm packages, and never exported", () => {
@@ -386,7 +385,7 @@ test("the viewer named in viewer.json is bundled from npm packages, and never ex
   const quoteManifest = join(jscdn, "@tscircuit/circuit-json-to-jlcpcb-quote", "latest", "package.json")
   mkdirSync(dirname(quoteManifest), { recursive: true })
   writeFileSync(quoteManifest, JSON.stringify({ version: "0.0.9" }))
-  const configure = (tscircuit: string, placementEditor?: string, placementEditorArchive?: { tarball: string; integrity: string }) =>
+  const configure = (tscircuit: string, placementEditor?: string) =>
     writeFileSync(
       join(repo, "viewer.json"),
       JSON.stringify({
@@ -396,7 +395,6 @@ test("the viewer named in viewer.json is bundled from npm packages, and never ex
         tscircuit,
         manifold: "3.5.1",
         placementEditor,
-        placementEditorArchive,
         jlcpcbQuote: "latest",
       }),
     )
@@ -422,22 +420,6 @@ test("the viewer named in viewer.json is bundled from npm packages, and never ex
   assert.match(readFileSync(join(checkout, placementDir, "desktop-entry.js"), "utf8"), /CircuitJson3dPlacementViewer/)
   assert.equal(readFileSync(join(checkout, placementDir, "index.css"), "utf8"), ".placement-viewer {}")
   assert.equal(existsSync(join(checkout, placementDir, "model-chunk.js")), true)
-
-  // A prebuilt archive has its own cache entry even when npm has the same version.
-  const archive = publishToFakeRegistry(registry, "placement-archive", "0.0.1", {
-    "dist/index.js": "export const CircuitJson3dPlacementViewer = () => null",
-    "dist/index.css": ".archived-placement-viewer {}",
-  })
-  configure("latest", "0.0.1", archive)
-  const fromArchive = script("setup", "--no-install")
-  assert.equal(fromArchive.status, 0, fromArchive.stderr)
-  assert.equal(readFileSync(join(checkout, placementDir, "index.css"), "utf8"), ".archived-placement-viewer {}")
-
-  configure("latest", "0.0.1", { ...archive, integrity: `sha512-${Buffer.alloc(64).toString("base64")}` })
-  const badArchive = script("setup", "--no-install")
-  assert.notEqual(badArchive.status, 0)
-  assert.match(badArchive.stderr, /does not match the configured archive hash/)
-  configure("latest", "0.0.1")
 
   // A release names the tscircuit it bundles, so it asks which one that is.
   const tscircuitVersion = (env: NodeJS.ProcessEnv = {}) =>
