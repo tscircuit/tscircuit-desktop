@@ -275,8 +275,9 @@ it("explains a blocked consent popup without accepting authorization", async () 
   };
   // This authentication section has no routing dependency.
   await using screen = await render(content(), { router: false });
+  expect(screen.container.querySelector("a[href]")).toBeNull();
   using open = vi.spyOn(window, "open").mockReturnValue(null);
-  await screen.getByRole("link", { name: "Open browser" }).click();
+  await screen.getByRole("button", { name: "Open browser" }).click();
   await expect.element(screen.getByText(/Your browser blocked the sign-in tab/)).toBeVisible();
   expect(open).toHaveBeenCalledWith("", "_blank");
   expect(state.respond).not.toHaveBeenCalled();
@@ -289,4 +290,50 @@ it("keeps model picker sign-in read-only without provider management permission"
   await screen.getByRole("button", { name: "Choose model" }).click();
   await expect.element(page.getByRole("button", { name: "Sign in with ChatGPT" })).toBeDisabled();
   expect(state.start).not.toHaveBeenCalled();
+  state.auth = {
+    ...state.auth!,
+    phase: "waiting",
+    flowId: "flow-1",
+    interaction: {
+      type: "deviceCode",
+      id: "step-1",
+      url: "https://auth.openai.com/codex/device",
+      userCode: "TEST-1234",
+    },
+  };
+  await screen.rerender(picker());
+  const authorization = page.getByRole("button", { name: "Continue in browser" });
+  await expect.element(authorization).toBeDisabled();
+  expect(authorization.element().hasAttribute("href")).toBe(false);
+});
+
+it("uses the native shell without exposing an authorization href", async () => {
+  setup();
+  state.auth = {
+    ...state.auth!,
+    phase: "waiting",
+    flowId: "flow-1",
+    interaction: {
+      type: "deviceCode",
+      id: "step-1",
+      url: "https://auth.openai.com/codex/device",
+      userCode: "TEST-1234",
+    },
+  };
+  const descriptor = Object.getOwnPropertyDescriptor(window, "desktopBridge");
+  using _bridge = {
+    [Symbol.dispose]() {
+      if (descriptor) Object.defineProperty(window, "desktopBridge", descriptor);
+      else Reflect.deleteProperty(window, "desktopBridge");
+    },
+  };
+  // Only bridge presence is needed: the existing LocalApi mock observes the shell call.
+  Object.defineProperty(window, "desktopBridge", { configurable: true, value: {} });
+  // This authentication section has no routing dependency.
+  await using screen = await render(content(), { router: false });
+  expect(screen.container.querySelector("a[href]")).toBeNull();
+  using open = vi.spyOn(window, "open");
+  await screen.getByRole("button", { name: "Open browser" }).click();
+  expect(state.open).toHaveBeenCalledWith("https://auth.openai.com/codex/device");
+  expect(open).not.toHaveBeenCalled();
 });

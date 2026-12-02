@@ -1,7 +1,7 @@
-Expose Codex CLI authorization through provider setup and watch credentials from the first login.
+Expose Codex CLI authorization and detect first external login without letting optional credential watching block provider startup.
 
 diff --git a/apps/server/src/provider/Drivers/CodexDriver.ts b/apps/server/src/provider/Drivers/CodexDriver.ts
-index f2bfa4082dcbf56789125dfd2946f66d779593c9..d723b94bc09b57d78b923fc37b6d3fd9b818211d 100644
+index f2bfa4082dcbf56789125dfd2946f66d779593c9..554bc37a1f952568123349740873527f647251ac 100644
 --- a/apps/server/src/provider/Drivers/CodexDriver.ts
 +++ b/apps/server/src/provider/Drivers/CodexDriver.ts
 @@ -1,5 +1,5 @@
@@ -76,25 +76,26 @@ index f2bfa4082dcbf56789125dfd2946f66d779593c9..d723b94bc09b57d78b923fc37b6d3fd9
      const consumeResetCredit: NonNullable<ProviderInstance["consumeResetCredit"]> = () =>
        resetCreditCoordinator
          .redeem(accountKey, (idempotencyKey) =>
-@@ -404,6 +440,17 @@ export const CodexDriver: ProviderDriver<
+@@ -404,10 +440,14 @@ export const CodexDriver: ProviderDriver<
  
      // `codex login` and `codex logout` rewrite auth.json outside T3.
      if (effectiveConfig.enabled) {
+-      yield* fileSystem.watch(accountKey).pipe(
+-        Stream.filter((event) => pathService.basename(event.path) === "auth.json"),
+-        Stream.debounce(Duration.millis(250)),
+-        Stream.runForEach(() => snapshot.refresh.pipe(Effect.ignoreCause({ log: true }))),
 +      yield* fileSystem.makeDirectory(accountKey, { recursive: true }).pipe(
-+        Effect.mapError(
-+          (cause) =>
-+            new ProviderDriverError({
-+              driver: DRIVER_KIND,
-+              instanceId,
-+              detail: "Could not prepare the Codex credential directory.",
-+              cause,
-+            }),
++        Effect.andThen(() =>
++          fileSystem.watch(accountKey).pipe(
++            Stream.filter((event) => pathService.basename(event.path) === "auth.json"),
++            Stream.debounce(Duration.millis(250)),
++            Stream.runForEach(() => snapshot.refresh.pipe(Effect.ignoreCause({ log: true }))),
++          ),
 +        ),
-+      );
-       yield* fileSystem.watch(accountKey).pipe(
-         Stream.filter((event) => pathService.basename(event.path) === "auth.json"),
-         Stream.debounce(Duration.millis(250)),
-@@ -422,6 +469,7 @@ export const CodexDriver: ProviderDriver<
+         Effect.catchReason("PlatformError", "NotFound", () => Effect.void),
+         Effect.ignoreCause({ log: true }),
+         Effect.forkScoped,
+@@ -422,6 +462,7 @@ export const CodexDriver: ProviderDriver<
        enabled,
        snapshot,
        snapshotForCwd,

@@ -1,7 +1,7 @@
-Choose local browser or remote device authorization and let users copy device codes without a terminal.
+Reuse provider authentication in the model picker and expose authorization links only when ordinary browser navigation is allowed.
 
 diff --git a/apps/web/src/components/settings/ProviderAuthenticationSection.tsx b/apps/web/src/components/settings/ProviderAuthenticationSection.tsx
-index f5c4ee146db2a0a3a4aba48f821d7c44baee063b..eb395ef3f2ed2bd4cf897f17885db86357a1cb53 100644
+index f5c4ee146db2a0a3a4aba48f821d7c44baee063b..3f7df98246727614db3e61acb2af01797f6c9a1f 100644
 --- a/apps/web/src/components/settings/ProviderAuthenticationSection.tsx
 +++ b/apps/web/src/components/settings/ProviderAuthenticationSection.tsx
 @@ -10,10 +10,14 @@ import type {
@@ -71,21 +71,24 @@ index f5c4ee146db2a0a3a4aba48f821d7c44baee063b..eb395ef3f2ed2bd4cf897f17885db863
    const draftId = `${auth?.flowId ?? ""}:${interaction?.id ?? ""}`;
    const values = draft.id === draftId ? draft.values : {};
    const url =
-@@ -139,11 +160,22 @@ export function ProviderAuthenticationSection({
+@@ -139,11 +160,24 @@ export function ProviderAuthenticationSection({
      );
    }
  
 -  async function openBrowser() {
 -    if (!url || readOnly) return;
+-    const requiresConsent = interaction?.type === "browser" && interaction.requiresConsent;
++  const requiresConsent = interaction?.type === "browser" && interaction.requiresConsent;
++  const useBrowserLink = !disabled && !window.desktopBridge && !requiresConsent;
++
 +  async function openBrowser(event: MouseEvent<HTMLElement>) {
 +    if (!url || disabled) {
 +      event.preventDefault();
 +      return;
 +    }
-     const requiresConsent = interaction?.type === "browser" && interaction.requiresConsent;
 +    // A normal browser link keeps navigation in the user gesture and also supports
 +    // opening from the context menu. Only native shell/consent flows need interception.
-+    if (!window.desktopBridge && !requiresConsent) return;
++    if (useBrowserLink) return;
 +    event.preventDefault();
      // Reserve tabs before awaiting consent; browsers block later opens.
      const pending = requiresConsent && !window.desktopBridge ? window.open("", "_blank") : null;
@@ -96,7 +99,7 @@ index f5c4ee146db2a0a3a4aba48f821d7c44baee063b..eb395ef3f2ed2bd4cf897f17885db863
      if (pending) pending.opener = null;
      try {
        if (requiresConsent && !(await send({ type: "browser", action: "accept" }))) {
-@@ -159,13 +191,30 @@ export function ProviderAuthenticationSection({
+@@ -159,13 +193,30 @@ export function ProviderAuthenticationSection({
      }
    }
  
@@ -129,7 +132,7 @@ index f5c4ee146db2a0a3a4aba48f821d7c44baee063b..eb395ef3f2ed2bd4cf897f17885db863
        description={
          signedIn && !active && provider.auth.email?.trim() ? (
            <span>
-@@ -192,7 +241,9 @@ export function ProviderAuthenticationSection({
+@@ -192,7 +243,9 @@ export function ProviderAuthenticationSection({
        }
        control={
          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -140,12 +143,16 @@ index f5c4ee146db2a0a3a4aba48f821d7c44baee063b..eb395ef3f2ed2bd4cf897f17885db863
              <Select
                value={auth?.methods?.some((method) => method.id === methodId) ? methodId : ""}
                disabled={disabled}
-@@ -220,35 +271,45 @@ export function ProviderAuthenticationSection({
+@@ -220,35 +273,49 @@ export function ProviderAuthenticationSection({
                  size="sm"
                  variant="outline"
                  disabled={disabled}
 -                onClick={() => void openBrowser()}
-+                render={<a href={url} target="_blank" rel="noopener noreferrer" />}
++                render={
++                  useBrowserLink ? (
++                    <a href={url} target="_blank" rel="noopener noreferrer" />
++                  ) : undefined
++                }
 +                onClick={(event) => void openBrowser(event)}
                >
 -                Open browser
@@ -213,7 +220,7 @@ index f5c4ee146db2a0a3a4aba48f821d7c44baee063b..eb395ef3f2ed2bd4cf897f17885db863
              </>
            ) : null}
            <>
-@@ -281,19 +342,7 @@ export function ProviderAuthenticationSection({
+@@ -281,19 +348,7 @@ export function ProviderAuthenticationSection({
                  size="sm"
                  variant="outline"
                  disabled={disabled || !provider.enabled || !provider.installed || !auth}
@@ -234,7 +241,7 @@ index f5c4ee146db2a0a3a4aba48f821d7c44baee063b..eb395ef3f2ed2bd4cf897f17885db863
                >
                  {signedIn
                    ? "Change account"
-@@ -303,7 +352,24 @@ export function ProviderAuthenticationSection({
+@@ -303,7 +358,24 @@ export function ProviderAuthenticationSection({
                        : "Retry sign-in"
                      : usesCredentials
                        ? "Connect"
@@ -260,7 +267,7 @@ index f5c4ee146db2a0a3a4aba48f821d7c44baee063b..eb395ef3f2ed2bd4cf897f17885db863
                </Button>
              ) : null}
              {!active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate) ? (
-@@ -336,11 +402,56 @@ export function ProviderAuthenticationSection({
+@@ -336,11 +408,56 @@ export function ProviderAuthenticationSection({
        query.error ? (
          <>
            {interaction?.type === "deviceCode" ? (
@@ -322,7 +329,7 @@ index f5c4ee146db2a0a3a4aba48f821d7c44baee063b..eb395ef3f2ed2bd4cf897f17885db863
            ) : null}
            {interaction?.type === "terminal" ? (
              <div className="py-2">
-@@ -478,6 +589,20 @@ export function ProviderAuthenticationSection({
+@@ -478,6 +595,20 @@ export function ProviderAuthenticationSection({
            ) : null}
          </>
        ) : null}
