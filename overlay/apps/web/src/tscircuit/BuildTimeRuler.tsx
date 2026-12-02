@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { observeResize } from "~/lib/observeResize";
+
 /** Positions on the time ruler. Reserve the last interval for the separate Live view. */
 export function buildPositions(steps: readonly { at: number }[]): number[] {
   if (steps.length < 2) return steps.map(() => 0);
@@ -14,49 +17,66 @@ const clock = new Intl.DateTimeFormat(undefined, {
   hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
 });
 
+function timeTicks(times: readonly number[], end: number, width: number) {
+  const first = times[0] ?? 0;
+  const duration = (times.at(-1) ?? first) - first;
+  const ideal = duration / Math.max(1, Math.floor((end - 9) / 96));
+  const spacing = [1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000,
+    600000, 900000, 1800000, 3600000, 10800000, 21600000, 43200000, 86400000]
+    .find((interval) => interval >= ideal) ?? Math.ceil(ideal / 86400000) * 86400000;
+  const ticks = [{ x: 9, time: first }];
+  if (duration <= 0) return ticks;
+  for (let time = Math.ceil(first / spacing) * spacing; time <= first + duration; time += spacing) {
+    const x = 9 + (time - first) / duration * (end - 9);
+    if (x - ticks[ticks.length - 1]!.x >= 80 && x < width - 60) ticks.push({ x, time });
+  }
+  return ticks;
+}
+
 export function BuildTimeRuler(props: {
   times: readonly number[];
   positions: readonly number[];
   position: number;
   selectedIndex: number;
-  width: number;
 }) {
   const { times, positions, position, selectedIndex } = props;
-  const width = Math.max(1, props.width);
-  const pad = 9;
-  const span = Math.max(0, width - 2 * pad);
-  const x = (point: number) => pad + point / Math.max(1, times.length) * span;
+  const [width, setWidth] = useState(640);
+  const [measure] = useState(() => (element: SVGSVGElement | null) => {
+    if (!element) return;
+    const update = () => setWidth(Math.max(1, element.getBoundingClientRect().width));
+    update();
+    return observeResize([element], update);
+  });
+  const x = (point: number) => 9 + point / Math.max(1, times.length) * Math.max(0, width - 18);
+  const live = x(times.length);
+  const end = x(positions.at(-1) ?? 0);
   const playhead = x(position);
-  let nextLabel = 0;
+  const ticks = timeTicks(times, end, width);
   return (
-    <svg width="100%" height="64" viewBox={`0 0 ${width} 64`} aria-hidden="true"
+    <svg ref={measure} width="100%" height="68" viewBox={`0 0 ${width} 68`} aria-hidden="true"
       style={{ display: "block", fontFamily: "ui-monospace, monospace", fontSize: 12 }}>
-      <rect width={width} height="64" rx="3" fill="#1d2228" />
-      <path d={`M${pad} 35.5H${width - pad}`} stroke="#535e69" />
-      <path d={`M${pad} 51.5H${width - pad}`} stroke="#3a444e" />
-      {positions.map((point, i) => {
-        const left = x(point);
-        const labelLeft = i === 0 ? left : left - 30;
-        const labeled = labelLeft >= nextLabel && labelLeft + 60 < width - 48;
-        if (labeled) nextLabel = labelLeft + 74;
-        const right = x(positions[i + 1] ?? times.length);
-        const subdivisions = Math.max(1, Math.floor((right - left) / 14));
-        return <g key={i}>
-          {labeled && <text x={left} y="17" textAnchor={i === 0 ? "start" : "middle"} fill="#d1d8e0">
-            {clock.format(times[i])}
-          </text>}
-          <path d={`M${left} 25V35`} stroke="#a1aeba" />
-          {Array.from({ length: subdivisions - 1 }, (_, j) => {
-            const tick = left + (right - left) * (j + 1) / subdivisions;
-            return <path key={j} d={`M${tick} 31V35`} stroke="#616d79" />;
+      <rect width={width} height="68" rx="3" fill="var(--color-zinc-900)" />
+      <rect y="38" width={width} height="28" fill="var(--color-zinc-800)" />
+      <path d={`M9 38.5H${end}`} stroke="var(--color-sky-500)" strokeWidth="2" />
+      {ticks.map(({ x: left, time }, i) => {
+        const right = ticks[i + 1]?.x ?? end;
+        const divisions = Math.max(1, Math.round((right - left) / 13));
+        return <g key={time}>
+          <text x={left} y="16" textAnchor={i === 0 ? "start" : "middle"} fill="var(--color-zinc-200)">
+            {clock.format(time)}
+          </text>
+          <path d={`M${left} 22V34`} stroke="var(--color-zinc-400)" />
+          {Array.from({ length: divisions - 1 }, (_, j) => {
+            const tick = left + (right - left) * (j + 1) / divisions;
+            return <path key={j} d={`M${tick} 29V34`} stroke="var(--color-zinc-600)" />;
           })}
-          <path d={`M${left} 46l5 5-5 5-5-5z`} fill={i === selectedIndex ? "#64bdff" : "#adbac7"} />
         </g>;
       })}
-      <text x={width - pad} y="17" textAnchor="end" fill="#bcc6d0">Live</text>
-      <path d={`M${width - pad} 25V35`} stroke="#a1aeba" />
-      <path d={`M${playhead} 31V62`} stroke="#5cbcff" strokeWidth="2" />
-      <path d={`M${playhead - 6} 22h12v7l-6 6-6-6z`} fill="#5cbcff" />
+      <text x={live} y="16" textAnchor="end" fill="var(--color-zinc-300)">Live</text>
+      {positions.map((point, i) => <path key={i} d={`M${x(point)} 47l5 5-5 5-5-5z`}
+        fill={i === selectedIndex ? "var(--color-white)" : "var(--color-zinc-400)"} />)}
+      <path d={`M${playhead} 25V67`} stroke="var(--color-red-500)" strokeWidth="2" />
+      <path d={`M${playhead - 6} 19h12v8l-6 6-6-6z`} fill="var(--color-red-500)" />
     </svg>
   );
 }

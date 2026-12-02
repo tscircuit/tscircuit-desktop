@@ -1,8 +1,7 @@
 import type { EnvironmentId } from "@t3tools/contracts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { RefObject } from "react";
 
-import { observeResize } from "~/lib/observeResize";
 import { BuildTimeRuler, buildPositions } from "./BuildTimeRuler";
 import { highlightBuild } from "./buildHighlights";
 import type { CircuitScreen } from "./circuitViews";
@@ -119,16 +118,6 @@ export function BuildTimeline(props: {
     return () => abort.abort();
   }, [open, selected, previous, environmentId, cwd]);
 
-  const rulerRef = useRef<HTMLDivElement>(null);
-  const [rulerWidth, setRulerWidth] = useState(640);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fit the time labels to the measured viewport
-  useEffect(() => {
-    const element = rulerRef.current;
-    if (!element) return;
-    const measure = () => setRulerWidth(element.clientWidth);
-    measure();
-    return observeResize([element], measure);
-  }, [visible, steps.length > 0]);
   if (!visible) return null;
   const positions = buildPositions(steps);
   const start = positions[index] ?? steps.length;
@@ -156,9 +145,9 @@ export function BuildTimeline(props: {
           <button type="button" disabled={!selected} onClick={() => setCursor(null)}>Back to live</button>
         </div>
         {steps.length ? <>
-          <div className={styles.ruler} ref={rulerRef}>
+          <div className={styles.ruler}>
             <BuildTimeRuler times={steps.map((build) => build.at)} positions={positions}
-              position={position} selectedIndex={index} width={rulerWidth} />
+              position={position} selectedIndex={index} />
             <input className={styles.slider} type="range" aria-label="Scrub builds"
               min={0} max={steps.length} step="any" value={position}
               aria-valuetext={selected ? "Build " + (index + 1) : "Live"}
