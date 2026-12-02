@@ -1,0 +1,10 @@
+/* Embedded chrome from @tscircuit/3d-viewer-placement-editor 0.0.2. */
+[data-desktop-placement-viewer]
+  .placement-viewer-host
+  > :is(.header, .editor-bar, [data-placement-control="prompt-panel"]) {
+  display: none;
+}
+
+[data-desktop-placement-viewer] .design-toolset {
+  display: none;
+}
