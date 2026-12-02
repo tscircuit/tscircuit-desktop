@@ -1,0 +1,61 @@
+name: Prepare native converter dependency patches
+
+on:
+  push:
+    branches: [chore/native-converter-deps-prepare]
+
+permissions:
+  contents: read
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/setup.ts --no-install
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .t3code/package.json
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: .t3code/package.json
+      - name: Align native converters with verified releases
+        shell: bash
+        run: |
+          npm view tscircuit@0.0.3312 dependencies --json > "$RUNNER_TEMP/tscircuit-deps.json"
+          npm view altium-to-circuit-json@0.0.117 version
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs'
+          const deps = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/tscircuit-deps.json', 'utf8'))
+          const kicad = deps['kicad-to-circuit-json'].replace(/^\^/, '')
+          const parser = deps.kicadts.replace(/^\^/, '')
+          if (kicad !== '0.0.162' || parser !== '0.0.66') throw Error('Unexpected released tscircuit dependency versions')
+          function edit(path, fn) {
+            const original = fs.readFileSync(path, 'utf8')
+            const updated = fn(original)
+            if (original === updated) throw Error('No change in ' + path)
+            fs.writeFileSync(path, updated)
+          }
+          edit('.t3code/apps/web/package.json', s => s.replace('"kicad-to-circuit-json": "0.0.155"', '"kicad-to-circuit-json": "' + kicad + '"').replace('"altium-to-circuit-json": "0.0.116"', '"altium-to-circuit-json": "0.0.117"'))
+          edit('.t3code/pnpm-workspace.yaml', s => s.replaceAll('kicad-to-circuit-json@0.0.155', 'kicad-to-circuit-json@' + kicad).replace('kicadts: 0.0.64', 'kicadts: ' + parser))
+          edit('.t3code/third-party-licenses.config.json', s => s.replace('"name": "kicad-to-circuit-json", "version": "0.0.155"', '"name": "kicad-to-circuit-json", "version": "' + kicad + '"'))
+          NODE
+          pnpm --dir .t3code install --lockfile-only --no-frozen-lockfile --ignore-scripts
+          npm run export
+          npm run export:check
+      - name: Emit regenerated patches
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs'
+          for (const path of ['patches/apps__web__package.json.patch','patches/pnpm-workspace.yaml.patch','patches/pnpm-lock.yaml.patch','patches/third-party-licenses.config.json.patch']) {
+            console.log('PATCH_JSON ' + JSON.stringify({path,content:fs.readFileSync(path,'utf8')}))
+          }
+          NODE
+      - name: Check frozen install and app
+        run: |
+          npm run setup
+          npm run check:app
