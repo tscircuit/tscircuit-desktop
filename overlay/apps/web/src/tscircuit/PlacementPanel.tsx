@@ -31,8 +31,9 @@ function viewerCanvas(viewer: ParentNode) {
   );
 }
 
-function startInOrbit(select: HTMLSelectElement, viewer: HTMLElement) {
-  if (select.value === "Perspective") return;
+function setOrbitView(viewer: HTMLElement) {
+  const select = editorControl<HTMLSelectElement>(viewer, "view");
+  if (!select || select.value === "Perspective") return;
   const focused = document.activeElement;
   select.value = "Perspective";
   select.dispatchEvent(new Event("change"));
@@ -98,10 +99,7 @@ export default function PlacementPanel({
 
     const sync = (setDefaultView: boolean) => {
       const editor = host.querySelector<HTMLElement>(".placement-viewer-host[data-ready]");
-      if (editor && setDefaultView) {
-        const camera = editorControl<HTMLSelectElement>(editor, "view");
-        if (camera) startInOrbit(camera, host);
-      }
+      if (editor && setDefaultView) setOrbitView(host);
       const next = editor ? readControls(editor) : waitingForViewer;
       setControls((current) =>
         current.ready === next.ready &&
@@ -139,6 +137,7 @@ export default function PlacementPanel({
         ? host.querySelector<HTMLButtonElement>('[data-tool-setting="pivot"]')
         : editorControl(host, id);
     control?.click();
+    if (id === "design-reset") setOrbitView(host);
   };
 
   const sendPrompt = async () => {
