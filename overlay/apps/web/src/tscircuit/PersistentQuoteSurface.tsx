@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { RightPanelSurface } from "../rightPanelStore";
 
-/** Keep quotes and placement drafts alive when another panel tab is selected. */
+/** Keep the live circuit, quotes and placement drafts alive when another panel tab is selected. */
 export function PersistentQuoteSurface(props: {
   readonly surface: RightPanelSurface | null;
   readonly surfaces: ReadonlyArray<RightPanelSurface>;
@@ -10,7 +10,7 @@ export function PersistentQuoteSurface(props: {
   readonly children: (surface: RightPanelSurface, visible: boolean) => ReactNode;
 }) {
   const retained = props.surfaces.filter(
-    (surface) => surface.kind === "circuithub" || surface.kind === "placement",
+    (surface) => surface.kind === "circuit" || surface.kind === "circuithub" || surface.kind === "placement",
   );
   const active = props.surface;
   const rendered =

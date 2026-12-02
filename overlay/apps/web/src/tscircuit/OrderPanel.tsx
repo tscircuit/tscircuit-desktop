@@ -19,7 +19,8 @@ import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelSto
 
 import { projectQuoteHistory } from "./projectQuoteHistory";
 import type { QuoteHistoryStore } from "./quoteHistory";
-import { expectedBuild } from "./builtCircuit";
+import { expectedBuild, sourceFilesystemHash } from "./builtCircuit";
+import { useTimelineStore } from "./timelineBuilds";
 import { Cover, Notice, useBuiltCircuit } from "./CircuitPanel";
 import { circuitTabFile } from "./circuitSurface";
 import {
@@ -126,6 +127,12 @@ export default function OrderPanel(props: {
         });
 
   // A build of the sources as they are now is ordered as it is, without running them again.
+  // A completed preview of these exact inputs can also supply exports and estimates.
+  const scope = JSON.stringify([environmentId, cwd, entryFile]);
+  const inputHash = project && entryFile ? sourceFilesystemHash(project.fsMap) : null;
+  const previewText = useTimelineStore((state) =>
+    state.builds.findLast((build) => build.scope === scope && build.sourceHash === inputHash)?.text ?? null,
+  );
   const built = useBuiltCircuit({
     environmentId,
     cwd,
@@ -190,7 +197,7 @@ export default function OrderPanel(props: {
       buildText={
         built.status === "current"
           ? (built.files.fsMap[built.files.mainComponentPath] ?? null)
-          : null
+          : previewText
       }
       entryFile={entryFile}
       projectName={orderProjectName(entryFile, cwd)}

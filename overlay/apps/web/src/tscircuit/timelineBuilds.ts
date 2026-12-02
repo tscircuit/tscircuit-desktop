@@ -10,17 +10,23 @@ export interface TimelineBuild {
   at: number;
   scope?: string;
   text?: string;
+  sourceHash?: string;
 }
 
 export const useTimelineStore = create<{ builds: TimelineBuild[] }>(() => ({ builds: [] }));
 let sequence = 0;
 const MAX_CHARS = 16 * 1024 * 1024;
 
-export function rememberBuild(scope: string, text: string) {
+export function rememberBuild(scope: string, text: string, sourceHash?: string) {
   if (text.length > MAX_CHARS) return;
   useTimelineStore.setState((state) => {
-    if (state.builds.findLast((b) => b.scope === scope)?.text === text) return state;
-    const builds = [...state.builds, { scope, text, at: Date.now(), id: "preview:" + ++sequence }];
+    const latest = state.builds.findLast((build) => build.scope === scope);
+    if (sourceHash !== undefined && latest?.sourceHash === sourceHash) return state;
+    if (latest?.text === text) {
+      if (sourceHash === undefined) return state;
+      return { builds: state.builds.map((build) => build === latest ? { ...build, sourceHash } : build) };
+    }
+    const builds = [...state.builds, { scope, text, ...(sourceHash === undefined ? {} : { sourceHash }), at: Date.now(), id: "preview:" + ++sequence }];
     let size = 0;
     for (let i = builds.length - 1; i >= 0; i--) {
       size += builds[i]?.text?.length ?? 0;

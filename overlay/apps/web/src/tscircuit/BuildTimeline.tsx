@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { RefObject } from "react";
 
 import { BuildTimeRuler, buildPositions, timelineClock } from "./BuildTimeRuler";
+import { sourceFilesystemHash } from "./builtCircuit";
 import { highlightBuild } from "./buildHighlights";
 import type { CircuitScreen } from "./circuitViews";
 import { readBuiltCircuitJson } from "./projectFsMap";
@@ -98,7 +99,7 @@ export function BuildTimeline(props: {
     if (!viewer) return;
     const abort = new AbortController();
     void readViewerCircuit(viewer, targetOrigin, abort.signal).then((data) => {
-      if (!abort.signal.aborted && Array.isArray(data)) rememberBuild(scope, JSON.stringify(data));
+      if (!abort.signal.aborted && Array.isArray(data)) rememberBuild(scope, JSON.stringify(data), sourceFilesystemHash(source.fsMap));
     }).catch(() => {});
     return () => abort.abort();
   }, [scope, source, frameRef, targetOrigin]);

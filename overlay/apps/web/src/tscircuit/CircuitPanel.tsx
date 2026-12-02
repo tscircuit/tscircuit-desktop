@@ -1171,7 +1171,7 @@ function CircuitViewer(props: {
     const sent = sentRef.current;
     const filesChanged =
       sent?.file !== file ||
-      sent.fsMap !== fsMap ||
+      (sent.fsMap !== fsMap && !sameFiles(sent.fsMap, fsMap)) ||
       sent.mainComponentPath !== mainComponentPath ||
       sent.rebuilds !== rebuilds;
     frameRef.current?.contentWindow?.postMessage(

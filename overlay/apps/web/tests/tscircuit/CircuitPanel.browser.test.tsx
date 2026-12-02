@@ -43,6 +43,9 @@ vi.mock(import("../../src/tscircuit/placementSurface"), async (importOriginal) =
   loadPlacementCircuit,
 }));
 
+import { PersistentQuoteSurface } from "../../src/tscircuit/PersistentQuoteSurface";
+import { useTimelineStore } from "../../src/tscircuit/timelineBuilds";
+import type { RightPanelSurface } from "~/rightPanelStore";
 import CircuitPanel from "../../src/tscircuit/CircuitPanel";
 
 function Harness(props: ComponentProps<typeof CircuitPanel>) {
@@ -308,4 +311,60 @@ it("records completed preview builds under the opened circuit path and scrubs be
   await screen.getByRole("button", { name: "PCB", exact: true }).click();
   await screen.getByRole("button", { name: "Timeline", exact: true }).click();
   await expect.element(screen.getByRole("slider", { name: "Scrub builds" })).toHaveAttribute("max", "2");
+});
+
+it("returns from Placement and Order without rebuilding until file contents change", async () => {
+  const environmentId = "nav" as EnvironmentId;
+  const threadRef = { environmentId, threadId: "round-trip" } as ScopedThreadRef;
+  const file = "power/regulator.circuit.tsx";
+  const scope = JSON.stringify([environmentId, "/round-trip", file]);
+  const circuit = { id: "circuit", kind: "circuit", relativePath: file } as const;
+  const order = { id: "order", kind: "order" } as const;
+  const placement: RightPanelSurface = {
+    id: "placement:round-trip", kind: "placement", workspaceRoot: "/round-trip",
+    relativePath: file, circuitJson: [], canUsePrompt: false,
+  };
+  const panel = (active: RightPanelSurface, revision: string) => (
+    <PersistentQuoteSurface surface={active} surfaces={[circuit, placement, order]} scopeKey={scope} visible>
+      {(surface, visible) => surface.kind === "circuit" ? (
+        <CircuitPanel environmentId={environmentId} threadRef={threadRef} cwd="/round-trip"
+          relativePath={file} visible={visible} workspaceMutationId={revision}
+          composerDraftTarget={threadRef} />
+      ) : <div>{surface.kind}</div>}
+    </PersistentQuoteSurface>
+  );
+  await using screen = await render(panel(circuit, "initial"), { router: false });
+  const frame = document.querySelector("iframe")!;
+  using posts = vi.spyOn(frame.contentWindow!, "postMessage");
+  const runs = () => posts.mock.calls.filter(([m]) => m.runframe_props?.fsMap);
+  const builds = () => useTimelineStore.getState().builds.filter((build) => build.scope === scope);
+  async function complete(width: number) {
+    const start = posts.mock.calls.length;
+    await act(() => {
+      rendered(frame);
+      send(frame, { runframe_type: "runframe_event", runframe_event: { type: "run_completed" } });
+    });
+    const request = () => posts.mock.calls.slice(start).find(([m]) => m.tscircuit_desktop_type === "get_circuit_json")?.[0];
+    await vi.waitFor(() => expect(request()).toBeDefined());
+    await act(() => send(frame, { tscircuit_desktop_type: "circuit_json", request_id: request().request_id,
+      ok: true, circuit_json: [{ type: "pcb_board", width, height: 10 }] }));
+  }
+  await act(() => ready(frame));
+  await vi.waitFor(() => expect(runs()).toHaveLength(1));
+  await complete(5);
+  await vi.waitFor(() => expect(builds()).toHaveLength(1));
+  for (const tab of [placement, order]) {
+    await screen.rerender(panel(tab, tab.id));
+    expect(frame.closest("[hidden]")).not.toBeNull();
+    await screen.rerender(panel(circuit, tab.id));
+    expect(document.querySelector("iframe")).toBe(frame);
+    expect(runs()).toHaveLength(1);
+    expect(builds()).toHaveLength(1);
+  }
+  await screen.rerender(panel(order, "before-edit"));
+  fixture.source += " // changed while ordering";
+  await screen.rerender(panel(circuit, "after-edit"));
+  await vi.waitFor(() => expect(runs()).toHaveLength(2));
+  await complete(8);
+  await vi.waitFor(() => expect(builds()).toHaveLength(2));
 });
