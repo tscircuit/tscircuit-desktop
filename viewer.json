@@ -3,5 +3,9 @@
   "tscircuit": "latest",
   "manifold": "3.5.1",
   "placementEditor": "0.0.1",
+  "placementEditorArchive": {
+    "tarball": "https://raw.githubusercontent.com/tscircuit/tscircuit-desktop/b3757017db69d9ef29b4976a33b94eb415f03bca/tscircuit-3d-viewer-placement-editor-0.0.1.tgz",
+    "integrity": "sha512-XyVsNTDqZbfkw/wC0D5In3ma/Dewj837if1qI9Tja9O8MtlsXbSPtmsWakgnq/mYWxqoXr+ZY+rX7Y443ffpzA=="
+  },
   "jlcpcbQuote": "latest"
 }

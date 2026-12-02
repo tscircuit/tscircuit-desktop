@@ -30,8 +30,10 @@ export interface ViewerSource {
   tscircuit: string
   /** Version of the manifold-3d npm package. It has to be the one RunFrame's 3D viewer asks for. */
   manifold: string
-  /** Version of the optional PCB placement editor to bundle from npm. */
+  /** Version of the optional PCB placement editor to bundle. */
   placementEditor?: string
+  /** Pinned npm tarball to use while the editor is awaiting publication. */
+  placementEditorArchive?: PackageDistribution
   /**
    * Version or tag of @tscircuit/circuit-json-to-jlcpcb-quote, which prices a board in the Order pane.
    * The viewer fetches it when a price is asked for; the build only settles which version.
@@ -94,6 +96,16 @@ interface PackageFiles {
   read: (path: string) => Buffer
 }
 
+interface PackageDistribution {
+  tarball: string
+  integrity: string
+}
+
+interface PackageMetadata {
+  version: string
+  dist: PackageDistribution
+}
+
 /** The tscircuit version a build made now would bundle. */
 export function resolveTscircuitVersion(source: ViewerSource): string {
   const scratch = mkdtempSync(join(tmpdir(), "tscircuit-desktop-version-"))
@@ -110,28 +122,34 @@ export function resolveTscircuitVersion(source: ViewerSource): string {
   }
 }
 
-/** Downloads an npm package, checks it against the registry's hash, and unpacks it. */
+/** Downloads an npm package, checks its integrity, and unpacks it. */
 function fetchPackage(name: string, versionOrTag: string, options: Sources): PackageFiles
-function fetchPackage(name: string, versionOrTag: string, options: Sources, allowMissing: true): PackageFiles | null
-function fetchPackage(name: string, versionOrTag: string, options: Sources, allowMissing = false): PackageFiles | null {
+function fetchPackage(name: string, source: string | PackageMetadata, options: Sources, allowMissing: true): PackageFiles | null
+function fetchPackage(name: string, source: string | PackageMetadata, options: Sources, allowMissing = false): PackageFiles | null {
   // The unpacked directory is renamed into the cache, which can be on another volume than the OS temp directory.
   mkdirSync(options.cacheDir, { recursive: true })
   const scratch = mkdtempSync(join(options.cacheDir, ".download-"))
   try {
-    const metadataFile = join(scratch, "metadata.json")
-    if (!download(`${options.registry}/${name}/${versionOrTag}`, metadataFile, allowMissing)) return null
-    const metadata = JSON.parse(readFileSync(metadataFile, "utf8")) as {
-      version: string
-      dist: { tarball: string; integrity: string }
+    let metadata: PackageMetadata
+    let archiveKey = ""
+    if (typeof source === "string") {
+      const metadataFile = join(scratch, "metadata.json")
+      if (!download(`${options.registry}/${name}/${source}`, metadataFile, allowMissing)) return null
+      metadata = JSON.parse(readFileSync(metadataFile, "utf8")) as PackageMetadata
+    } else {
+      metadata = source
+      // The pinned tarball and the eventual npm release may share a version.
+      archiveKey = `-${createHash("sha256").update(metadata.dist.integrity).digest("hex")}`
     }
-    const folder = join(options.cacheDir, `${name.replace("/", "+")}@${metadata.version}`)
+    const folder = join(options.cacheDir, `${name.replace("/", "+")}@${metadata.version}${archiveKey}`)
     if (!existsSync(join(folder, "package"))) {
       const tarball = join(scratch, "package.tgz")
       download(metadata.dist.tarball, tarball)
       const [algorithm = "", expected = ""] = metadata.dist.integrity.split("-")
       const actual = createHash(algorithm).update(readFileSync(tarball)).digest("base64")
       if (actual !== expected) {
-        fail(`${name}@${metadata.version} does not match the hash the registry lists for it.`)
+        const expectedHash = typeof source === "string" ? "the hash the registry lists for it" : "the configured archive hash"
+        fail(`${name}@${metadata.version} does not match ${expectedHash}.`)
       }
       const unpacked = join(scratch, "unpacked")
       mkdirSync(unpacked)
@@ -175,13 +193,13 @@ function excludeFromCheckoutGit(path: string): void {
   appendFileSync(excludeFile, `${current.endsWith("\n") || current === "" ? "" : "\n"}/${path}\n`)
 }
 
-function bundlePlacementEditor(version: string | undefined, sources: Sources): void {
+function bundlePlacementEditor({ placementEditor: version, placementEditorArchive: archive }: ViewerSource, sources: Sources): void {
   excludeFromCheckoutGit(PLACEMENT_EDITOR_DIR)
   const target = join(checkoutDir, PLACEMENT_EDITOR_DIR)
   rmSync(target, { recursive: true, force: true })
   if (version === undefined) return
 
-  const editor = fetchPackage(PLACEMENT_EDITOR_PACKAGE, version, sources, true)
+  const editor = fetchPackage(PLACEMENT_EDITOR_PACKAGE, archive ? { version, dist: archive } : version, sources, true)
   if (editor === null) {
     step(`Placement is unavailable until ${PLACEMENT_EDITOR_PACKAGE}@${version} is published`)
     return
@@ -265,5 +283,5 @@ export function bundleViewer(source: ViewerSource): void {
     `Bundled the circuit viewer: tscircuit ${tscircuit.version}, manifold-3d ${manifold.version}` +
       (jlcpcbQuote ? `, prices from ${JLCPCB_QUOTE_PACKAGE} ${jlcpcbQuote}` : ""),
   )
-  bundlePlacementEditor(source.placementEditor, resolved)
+  bundlePlacementEditor(source, resolved)
 }
