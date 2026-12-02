@@ -8,6 +8,7 @@ export type RenderedViewId =
   | "pcb"
   | "schematic"
   | "cad"
+  | "placement"
   | "system"
   | "bom"
   | "drawing"
@@ -22,6 +23,7 @@ const CIRCUIT_VIEWS: ReadonlyArray<{ readonly id: CircuitViewId; readonly label:
   { id: "pcb", label: "PCB" },
   { id: "schematic", label: "Schematic" },
   { id: "cad", label: "3D" },
+  { id: "placement", label: "Placement" },
   { id: "system", label: "System" },
   { id: "bom", label: "BOM" },
   { id: "drawing", label: "Drawings" },
@@ -32,6 +34,7 @@ const RENDERED_VIEWS: ReadonlyArray<RenderedViewId> = [
   "pcb",
   "schematic",
   "cad",
+  "placement",
   "system",
   "bom",
   "drawing",
@@ -60,6 +63,10 @@ export const preferredViewFrom = (saved: string | null): CircuitViewId =>
 const isRenderedView = (screen: CircuitScreen): screen is RenderedViewId =>
   (RENDERED_VIEWS as ReadonlyArray<string>).includes(screen);
 
+/** These tabs draw over the RunFrame iframe. */
+export const isDesktopView = (screen: CircuitScreen): boolean =>
+  screen === "source" || screen === "placement";
+
 /** How many elements of each type the rendered circuit has, as the viewer reports it. */
 export type ElementCounts = Readonly<Record<string, number>>;
 
@@ -85,6 +92,7 @@ export function viewsWithContent(counts: ElementCounts): ReadonlySet<RenderedVie
   // Parts draw without a board around them: a file that is one module has none.
   if (hasContent(counts, "pcb_")) views.add("pcb");
   if (board) views.add("cad");
+  if (counts.pcb_board === 1 && !has(counts, "pcb_panel")) views.add("placement");
   // The bill of materials has a row for each part that is placed.
   if (has(counts, "pcb_component")) views.add("bom");
   if (hasContent(counts, "drawing_")) views.add("drawing");
@@ -169,7 +177,10 @@ function circuitViewReducer(state: CircuitViewState, action: CircuitViewAction):
     case "tab_requested": {
       // Only from one drawn view to another. The app decides about errors and the source itself.
       const requested = viewTabs(state).find((view) => view.id === action.tab)?.id;
-      return requested !== undefined && requested !== "source" && isRenderedView(state.screen)
+      return requested !== undefined &&
+        !isDesktopView(requested) &&
+        isRenderedView(state.screen) &&
+        !isDesktopView(state.screen)
         ? { ...state, screen: requested, returnTo: null, userPicked: true }
         : state;
     }
@@ -286,6 +297,13 @@ export const VIEW_HELP: Readonly<Record<StandingViewId, ViewHelp>> = {
       "The 3D view builds a model from a <board> and the footprints of the parts on it. Wrap your parts in a board and give each one a footprint.",
     example: BOARD_EXAMPLE,
     prompt: "Add a TSX <board> with parts and footprints to populate the 3D view",
+  },
+  placement: {
+    title: "Placement needs one standalone PCB",
+    description:
+      "Open a board to draft placement changes. Panels and files without a board have nothing to edit here.",
+    example: BOARD_EXAMPLE,
+    prompt: "Prepare a standalone TSX <board> with parts and footprints for the Placement view",
   },
   system: {
     title: "This file has no system diagram",

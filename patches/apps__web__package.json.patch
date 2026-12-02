@@ -1,19 +1,20 @@
-Bundles the KiCad converter with the web app so the preview can run offline.
+Bundles the native design converters and Placement editor with the web app.
 
 diff --git a/apps/web/package.json b/apps/web/package.json
-index fd3aca76ad247c3101889df922e29f104f8de909..dc7c0daf2ae97f63b45fbf4eb18ee1367bb68f61 100644
+index fd3aca76ad247c3101889df922e29f104f8de909..063241808ed61c65642149eaaa95ffad7ce801c1 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
-@@ -57,6 +57,8 @@
+@@ -57,6 +57,9 @@
      "@tiptap/pm": "^3.31.3",
      "@tiptap/react": "^3.31.3",
      "@tiptap/starter-kit": "^3.31.3",
++    "@tscircuit/3d-viewer-placement-editor": "https://jscdn.tscircuit.com/@tscircuit/3d-viewer-placement-editor/0.0.2.tgz",
 +    "altium-to-circuit-json": "0.0.116",
 +    "altiumts": "0.0.95",
      "canvas-confetti": "1.9.4",
      "class-variance-authority": "^0.7.1",
      "culori": "^4.0.2",
-@@ -72,6 +74,7 @@
+@@ -72,6 +75,7 @@
      "jsonc-parser": "3.3.1",
      "jszip": "3.10.1",
      "katex": "^0.18.2",
@@ -21,7 +22,7 @@ index fd3aca76ad247c3101889df922e29f104f8de909..dc7c0daf2ae97f63b45fbf4eb18ee136
      "lucide-react": "^0.564.0",
      "mdast-util-from-markdown": "^2.0.3",
      "micromark-util-combine-extensions": "^2.0.1",
-@@ -112,6 +115,7 @@
+@@ -112,6 +116,7 @@
      "@vitest/browser-playwright": "5.0.5",
      "compression": "^1.8.2",
      "gt": "2.27.0",
