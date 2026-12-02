@@ -1,28 +1,64 @@
 Choose local browser or remote device authorization and let users copy device codes without a terminal.
 
 diff --git a/apps/web/src/components/settings/ProviderAuthenticationSection.tsx b/apps/web/src/components/settings/ProviderAuthenticationSection.tsx
-index f5c4ee146db2a0a3a4aba48f821d7c44baee063b..438fcbfff7c4b0a9c0b870c0e9f7325e8ebdbabb 100644
+index f5c4ee146db2a0a3a4aba48f821d7c44baee063b..eb395ef3f2ed2bd4cf897f17885db86357a1cb53 100644
 --- a/apps/web/src/components/settings/ProviderAuthenticationSection.tsx
 +++ b/apps/web/src/components/settings/ProviderAuthenticationSection.tsx
-@@ -14,6 +14,8 @@ import { lazy, Suspense, useRef, useState } from "react";
- import { CopyIcon } from "lucide-react";
+@@ -10,10 +10,14 @@ import type {
+   ProviderInstanceId,
+   ServerProvider,
+ } from "@t3tools/contracts";
+-import { lazy, Suspense, useRef, useState } from "react";
+-import { CopyIcon } from "lucide-react";
++import { lazy, Suspense, useRef, useState, type ComponentProps, type MouseEvent } from "react";
++import { CopyIcon, ExternalLinkIcon } from "lucide-react";
  
  import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 +import { isLoopbackHost } from "@t3tools/shared/preview";
 +import { useEnvironmentHttpBaseUrl } from "../../state/environments";
++import { formatProviderDriverKindLabel } from "../../providerModels";
++import { OpenAI } from "../Icons";
  import { ensureLocalApi } from "../../localApi";
  import { useEnvironmentQuery } from "../../state/query";
  import { serverEnvironment } from "../../state/server";
-@@ -41,6 +43,7 @@ export function ProviderAuthenticationSection({
+@@ -33,14 +37,17 @@ export function ProviderAuthenticationSection({
+   instanceId,
+   provider,
+   readOnly,
++  presentation = "settings",
+ }: {
+   readonly environmentId: EnvironmentId;
+   readonly environmentLabel: string;
+   readonly instanceId: ProviderInstanceId;
+   readonly provider: ServerProvider;
    readonly readOnly: boolean;
++  readonly presentation?: "settings" | "model-picker";
  }) {
    const target = { environmentId, input: { instanceId } };
 +  const httpBaseUrl = useEnvironmentHttpBaseUrl(environmentId);
    const query = useEnvironmentQuery(serverEnvironment.providerAuthState(target));
    const commands = { reportFailure: false, reportDefect: false };
    const start = useAtomCommand(serverEnvironment.startProviderAuth, commands);
-@@ -99,6 +102,13 @@ export function ProviderAuthenticationSection({
-             : `Sign in on ${environmentLabel}.`;
+@@ -76,6 +83,9 @@ export function ProviderAuthenticationSection({
+   const usesCredentials =
+     provider.driver === "antigravity" &&
+     (provider.auth.type === "gemini-api-key" || provider.auth.type === "agent-platform");
++  const compact = presentation === "model-picker";
++  const providerName =
++    provider.displayName?.trim() || formatProviderDriverKindLabel(provider.driver);
+   const accountDescription = active
+     ? auth?.phase === "starting"
+       ? (auth.message ?? (usesCredentials ? "Connecting…" : "Starting sign-in…"))
+@@ -96,9 +106,20 @@ export function ProviderAuthenticationSection({
+           ? "No in-app sign-in advertised. Follow the provider's docs to finish setup."
+           : usesCredentials
+             ? `Connect on ${environmentLabel} to load models.`
+-            : `Sign in on ${environmentLabel}.`;
++            : compact
++              ? provider.driver === "codex"
++                ? "Use your ChatGPT account to load your models."
++                : "Sign in to load your available models."
++              : `Sign in on ${environmentLabel}.`;
    const statusMessage = auth?.phase === "failed" ? auth.message : null;
    const disabled = readOnly || pending || query.error !== null || isDiscovering;
 +  const cliMethod =
@@ -35,18 +71,196 @@ index f5c4ee146db2a0a3a4aba48f821d7c44baee063b..438fcbfff7c4b0a9c0b870c0e9f7325e
    const draftId = `${auth?.flowId ?? ""}:${interaction?.id ?? ""}`;
    const values = draft.id === draftId ? draft.values : {};
    const url =
-@@ -287,9 +297,7 @@ export function ProviderAuthenticationSection({
-                       environmentId,
-                       input: {
-                         instanceId,
+@@ -139,11 +160,22 @@ export function ProviderAuthenticationSection({
+     );
+   }
+ 
+-  async function openBrowser() {
+-    if (!url || readOnly) return;
++  async function openBrowser(event: MouseEvent<HTMLElement>) {
++    if (!url || disabled) {
++      event.preventDefault();
++      return;
++    }
+     const requiresConsent = interaction?.type === "browser" && interaction.requiresConsent;
++    // A normal browser link keeps navigation in the user gesture and also supports
++    // opening from the context menu. Only native shell/consent flows need interception.
++    if (!window.desktopBridge && !requiresConsent) return;
++    event.preventDefault();
+     // Reserve tabs before awaiting consent; browsers block later opens.
+     const pending = requiresConsent && !window.desktopBridge ? window.open("", "_blank") : null;
++    if (requiresConsent && !window.desktopBridge && !pending) {
++      setError("Your browser blocked the sign-in tab. Allow pop-ups for this site and try again.");
++      return;
++    }
+     if (pending) pending.opener = null;
+     try {
+       if (requiresConsent && !(await send({ type: "browser", action: "accept" }))) {
+@@ -159,13 +191,30 @@ export function ProviderAuthenticationSection({
+     }
+   }
+ 
++  function beginSignIn(methodOverride?: string) {
++    const chosen = methodOverride ?? selectedMethod;
++    return run(() =>
++      start({ environmentId, input: { instanceId, ...(chosen ? { methodId: chosen } : {}) } }),
++    );
++  }
++
+   function updateDraft(name: string, value: string) {
+     setDraft({ id: draftId, values: { ...values, [name]: value } });
+   }
+ 
++  const Layout = presentation === "model-picker" ? ModelPickerAuthenticationLayout : SettingsRow;
+   return (
+-    <SettingsRow
+-      title="Account"
++    <Layout
++      title={
++        compact ? (
++          <span className="flex items-center gap-2">
++            {provider.driver === "codex" ? <OpenAI className="size-5" aria-hidden /> : null}
++            {signedIn ? `${providerName} connected` : `Connect ${providerName}`}
++          </span>
++        ) : (
++          "Account"
++        )
++      }
+       description={
+         signedIn && !active && provider.auth.email?.trim() ? (
+           <span>
+@@ -192,7 +241,9 @@ export function ProviderAuthenticationSection({
+       }
+       control={
+         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+-          {!active && (auth?.methods?.length ?? 0) > 1 ? (
++          {!active &&
++          (!compact || provider.driver !== "codex") &&
++          (auth?.methods?.length ?? 0) > 1 ? (
+             <Select
+               value={auth?.methods?.some((method) => method.id === methodId) ? methodId : ""}
+               disabled={disabled}
+@@ -220,35 +271,45 @@ export function ProviderAuthenticationSection({
+                 size="sm"
+                 variant="outline"
+                 disabled={disabled}
+-                onClick={() => void openBrowser()}
++                render={<a href={url} target="_blank" rel="noopener noreferrer" />}
++                onClick={(event) => void openBrowser(event)}
+               >
+-                Open browser
++                {compact ? (
++                  <>
++                    <ExternalLinkIcon aria-hidden className="size-3.5" />
++                    Continue in browser
++                  </>
++                ) : (
++                  "Open browser"
++                )}
+               </Button>
+-              <Tooltip>
+-                <TooltipTrigger
+-                  render={
+-                    <Button
+-                      aria-label="Copy sign-in link"
+-                      size="icon-sm"
+-                      variant="ghost-muted"
+-                      disabled={disabled}
+-                      onClick={() => {
+-                        // Copy during the click to retain clipboard activation; consent must still be
+-                        // recorded before use.
+-                        const copied = writeTextToClipboard(url, "Provider sign-in link");
+-                        void (async () => {
+-                          await copied;
+-                          if (interaction?.type === "browser" && interaction.requiresConsent)
+-                            await send({ type: "browser", action: "accept" });
+-                        })().catch(() => setError("Could not copy the sign-in link."));
+-                      }}
+-                    >
+-                      <CopyIcon />
+-                    </Button>
+-                  }
+-                />
+-                <TooltipPopup>Copy sign-in link</TooltipPopup>
+-              </Tooltip>
++              {!compact ? (
++                <Tooltip>
++                  <TooltipTrigger
++                    render={
++                      <Button
++                        aria-label="Copy sign-in link"
++                        size="icon-sm"
++                        variant="ghost-muted"
++                        disabled={disabled}
++                        onClick={() => {
++                          // Copy during the click to retain clipboard activation; consent must still be
++                          // recorded before use.
++                          const copied = writeTextToClipboard(url, "Provider sign-in link");
++                          void (async () => {
++                            await copied;
++                            if (interaction?.type === "browser" && interaction.requiresConsent)
++                              await send({ type: "browser", action: "accept" });
++                          })().catch(() => setError("Could not copy the sign-in link."));
++                        }}
++                      >
++                        <CopyIcon />
++                      </Button>
++                    }
++                  />
++                  <TooltipPopup>Copy sign-in link</TooltipPopup>
++                </Tooltip>
++              ) : null}
+             </>
+           ) : null}
+           <>
+@@ -281,19 +342,7 @@ export function ProviderAuthenticationSection({
+                 size="sm"
+                 variant="outline"
+                 disabled={disabled || !provider.enabled || !provider.installed || !auth}
+-                onClick={() =>
+-                  void run(() =>
+-                    start({
+-                      environmentId,
+-                      input: {
+-                        instanceId,
 -                        ...(methodId && auth?.methods?.some((method) => method.id === methodId)
 -                          ? { methodId }
 -                          : {}),
-+                        ...(selectedMethod ? { methodId: selectedMethod } : {}),
-                       },
-                     }),
-                   )
-@@ -336,11 +344,26 @@ export function ProviderAuthenticationSection({
+-                      },
+-                    }),
+-                  )
+-                }
++                onClick={() => void beginSignIn()}
+               >
+                 {signedIn
+                   ? "Change account"
+@@ -303,7 +352,24 @@ export function ProviderAuthenticationSection({
+                       : "Retry sign-in"
+                     : usesCredentials
+                       ? "Connect"
+-                      : "Sign in"}
++                      : compact && provider.driver === "codex"
++                        ? "Sign in with ChatGPT"
++                        : "Sign in"}
++              </Button>
++            ) : null}
++            {compact &&
++            !active &&
++            !signedIn &&
++            provider.driver === "codex" &&
++            cliMethod === "browser" &&
++            auth?.methods?.some((method) => method.id === "device") ? (
++              <Button
++                size="sm"
++                variant="ghost-muted"
++                disabled={disabled || !provider.enabled || !provider.installed}
++                onClick={() => void beginSignIn("device")}
++              >
++                Use a code instead
+               </Button>
+             ) : null}
+             {!active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate) ? (
+@@ -336,11 +402,56 @@ export function ProviderAuthenticationSection({
        query.error ? (
          <>
            {interaction?.type === "deviceCode" ? (
@@ -55,26 +269,78 @@ index f5c4ee146db2a0a3a4aba48f821d7c44baee063b..438fcbfff7c4b0a9c0b870c0e9f7325e
 -              <code className="select-all font-mono text-foreground">{interaction.userCode}</code>{" "}
 -              in your browser.
 -            </p>
-+            <div className="flex flex-wrap items-center gap-2 py-2 text-sm text-muted-foreground">
-+              <p>
-+                Enter{" "}
-+                <code className="select-all font-mono text-foreground">{interaction.userCode}</code>{" "}
-+                on the authorization page. This panel connects automatically when you finish.
-+              </p>
-+              <Button
-+                size="sm"
-+                variant="outline"
-+                disabled={disabled}
-+                onClick={() => {
-+                  void writeTextToClipboard(
-+                    interaction.userCode,
-+                    "Provider authorization code",
-+                  ).catch(() => setError("Could not copy the authorization code."));
-+                }}
-+              >
-+                Copy authorization code
-+              </Button>
-+            </div>
++            compact ? (
++              <div className="space-y-3">
++                <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/40 px-3 py-2.5">
++                  <code className="select-all font-mono text-base font-medium tracking-wider text-foreground">
++                    {interaction.userCode}
++                  </code>
++                  <Button
++                    size="icon-sm"
++                    variant="ghost-muted"
++                    aria-label="Copy authorization code"
++                    disabled={disabled}
++                    onClick={() => {
++                      void writeTextToClipboard(
++                        interaction.userCode,
++                        "Provider authorization code",
++                      ).catch(() => setError("Could not copy the authorization code."));
++                    }}
++                  >
++                    <CopyIcon aria-hidden className="size-4" />
++                  </Button>
++                </div>
++                <p className="text-xs leading-relaxed text-muted-foreground">
++                  Enter this code in your browser. Your models will appear here automatically after
++                  authorization.
++                </p>
++              </div>
++            ) : (
++              <div className="flex flex-wrap items-center gap-2 py-2 text-sm text-muted-foreground">
++                <p>
++                  Enter{" "}
++                  <code className="select-all font-mono text-foreground">
++                    {interaction.userCode}
++                  </code>{" "}
++                  on the authorization page. This panel connects automatically when you finish.
++                </p>
++                <Button
++                  size="sm"
++                  variant="outline"
++                  disabled={disabled}
++                  onClick={() => {
++                    void writeTextToClipboard(
++                      interaction.userCode,
++                      "Provider authorization code",
++                    ).catch(() => setError("Could not copy the authorization code."));
++                  }}
++                >
++                  Copy authorization code
++                </Button>
++              </div>
++            )
            ) : null}
            {interaction?.type === "terminal" ? (
              <div className="py-2">
+@@ -478,6 +589,20 @@ export function ProviderAuthenticationSection({
+           ) : null}
+         </>
+       ) : null}
+-    </SettingsRow>
++    </Layout>
++  );
++}
++
++function ModelPickerAuthenticationLayout(props: ComponentProps<typeof SettingsRow>) {
++  return (
++    <section aria-label="Provider sign-in" className="flex min-w-0 flex-col gap-4 p-5 text-sm">
++      <div className="space-y-1">
++        <h3 className="font-medium text-foreground">{props.title}</h3>
++        <div className="text-xs leading-relaxed text-muted-foreground">{props.description}</div>
++      </div>
++      {props.control}
++      {props.status}
++      {props.children ? <div className="min-w-0">{props.children}</div> : null}
++    </section>
+   );
+ }

@@ -7,8 +7,10 @@ import {
   type ProviderAuthState,
   type ServerProvider,
 } from "@t3tools/contracts";
+import { deriveProviderInstanceEntries } from "../../src/providerInstances";
+import { ProviderModelPicker } from "../../src/components/chat/ProviderModelPicker";
 import { render } from "../../test/render";
-import { ProviderAuthenticationSection } from "../../src/components/settings/ProviderAuthenticationSectionBefore";
+
 
 const state = vi.hoisted(() => ({
   auth: null as ProviderAuthState | null,
@@ -18,12 +20,22 @@ const state = vi.hoisted(() => ({
   logout: vi.fn(),
   copy: vi.fn(),
   open: vi.fn(),
+  canManage: true,
 }));
 vi.mock(import("../../src/state/server"), async (original) => {
   const actual = await original();
-  return { ...actual, serverEnvironment: { ...actual.serverEnvironment,
-    providerAuthState: () => ({}), startProviderAuth: "start", respondProviderAuth: "respond", completeProviderAuth: "complete", cancelProviderAuth: "cancel", logoutProviderAuth: "logout",
-  } } as never;
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      providerAuthState: () => ({}),
+      startProviderAuth: "start",
+      respondProviderAuth: "respond",
+      completeProviderAuth: "complete",
+      cancelProviderAuth: "cancel",
+      logoutProviderAuth: "logout",
+    },
+  } as never;
 });
 vi.mock(import("../../src/state/query"), async (original) => {
   const actual = await original();
@@ -33,14 +45,21 @@ vi.mock(import("../../src/state/environments"), async (original) => {
   const actual = await original();
   return { ...actual, useEnvironmentHttpBaseUrl: () => state.baseUrl } as never;
 });
+vi.mock(import("../../src/state/session"), async (original) => {
+  const actual = await original();
+  return { ...actual, useEnvironmentScope: () => state.canManage } as never;
+});
 vi.mock(import("../../src/state/use-atom-command"), async (original) => {
   const actual = await original();
-  return { ...actual, useAtomCommand: (command: string) => {
-    if (command === "start") return state.start;
-    if (command === "cancel") return state.cancel;
-    if (command === "logout") return state.logout;
-    return async () => ({ _tag: "Success", value: null });
-  } } as never;
+  return {
+    ...actual,
+    useAtomCommand: (command: string) => {
+      if (command === "start") return state.start;
+      if (command === "cancel") return state.cancel;
+      if (command === "logout") return state.logout;
+      return async () => ({ _tag: "Success", value: null });
+    },
+  } as never;
 });
 vi.mock(import("../../src/hooks/useCopyToClipboard"), async (original) => {
   const actual = await original();
@@ -48,12 +67,19 @@ vi.mock(import("../../src/hooks/useCopyToClipboard"), async (original) => {
 });
 vi.mock(import("../../src/localApi"), async (original) => {
   const actual = await original();
-  return { ...actual, ensureLocalApi: () => ({ shell: { openExternal: state.open }, dialogs: { confirm: async () => true } }) } as never;
+  return {
+    ...actual,
+    ensureLocalApi: () => ({
+      shell: { openExternal: state.open },
+      dialogs: { confirm: async () => true },
+    }),
+  } as never;
 });
 
 const environmentId = EnvironmentId.make("private-test");
 const instanceId = ProviderInstanceId.make("codex");
 function setup() {
+  state.canManage = true;
   state.start.mockReset().mockResolvedValue({ _tag: "Success", value: null });
   state.cancel.mockReset().mockResolvedValue({ _tag: "Success", value: null });
   state.logout.mockReset().mockResolvedValue({ _tag: "Success", value: null });
@@ -83,34 +109,47 @@ const provider = {
   auth: { status: "unauthenticated", canLogout: true },
   setup: { canInstall: false, canAuthenticate: true },
 } as ServerProvider;
-const content = (connected = false) => (
-  <section className="mx-auto max-w-3xl rounded-xl border bg-background p-6 text-foreground">
-    <h1 className="mb-6 text-xl">Providers</h1>
-    <ProviderAuthenticationSection
-      environmentId={environmentId}
-      environmentLabel="Private testing workspace"
-      instanceId={instanceId}
-      provider={
-        connected
-          ? {
-              ...provider,
-              auth: { status: "authenticated", canLogout: true, email: "test@example.com" },
-            }
-          : provider
-      }
-      readOnly={false}
-    />
-  </section>
-);
+const picker = (connected = false, openSettings = () => {}) => {
+    const snapshot: ServerProvider = {
+      ...provider,
+      version: null,
+      status: connected ? "ready" : "error",
+      checkedAt: "2026-01-01T00:00:00.000Z",
+      auth: { status: connected ? "authenticated" : "unauthenticated" },
+      models: connected
+        ? [{ slug: "test-model", name: "Test model", isCustom: false, capabilities: {} }]
+        : [],
+      slashCommands: [],
+      skills: [],
+    };
+    const entries = deriveProviderInstanceEntries([snapshot]);
+    return (
+      <ProviderModelPicker
+        environmentId={environmentId}
+        activeInstanceId={instanceId}
+        model="test-model"
+        lockedProvider={null}
+        instanceEntries={entries}
+        modelOptionsByInstance={new Map([[instanceId, entries[0]!.models]])}
+        onInstanceModelChange={vi.fn()}
+        onOpenProviderSetup={openSettings}
+        triggerAriaLabel="Choose model"
+      />
+    );
+  };
 
-it("captures the previous device authorization UI", async () => {
+
+vi.mock(import("../../src/components/chat/ModelPickerContent"), async () => {
+  return await import("../../src/components/chat/ModelPickerContentBefore");
+});
+it("captures model picker sign-in before the change", async () => {
   setup();
-  state.auth = { ...state.auth!, phase: "waiting", flowId: "flow-1", interaction: { type: "deviceCode", id: "step-1", url: "https://auth.openai.com/codex/device", userCode: "TEST-1234" } };
-  // This screenshot fixture needs no routing context.
-  await using screen = await render(content(), { router: false });
-  await expect.element(screen.getByRole("button", { name: "Open browser" })).toBeVisible();
+  await using screen = await render(picker());
+  await screen.getByRole("button", { name: "Choose model" }).click();
+  await expect.element(page.getByRole("button", { name: "Open provider setup" })).toBeVisible();
+  const popup = page.getByRole("dialog");
   await page.viewport(1000, 600);
-  await page.screenshot({ element: screen.container, path: "__screenshots__/provider-connections/before-wide.png" });
+  await page.screenshot({ element: popup.element(), path: "__screenshots__/provider-connections/before-wide.png" });
   await page.viewport(420, 700);
-  await page.screenshot({ element: screen.container, path: "__screenshots__/provider-connections/before-narrow.png" });
+  await page.screenshot({ element: popup.element(), path: "__screenshots__/provider-connections/before-narrow.png" });
 });

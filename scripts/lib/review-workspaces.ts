@@ -1,8 +1,7 @@
 import { createHash, createHmac } from "node:crypto"
 import type { IncomingMessage } from "node:http"
 import { setTimeout as delay } from "node:timers/promises"
-import { APIError, Drive, Sandbox } from "../../.cache/preview-tools/node_modules/@vercel/sandbox/dist/index.js"
-import { privateReviewHome, handOffPrivateDrive, type privateReviewIdentity } from "./private-review.ts"
+import { APIError, Sandbox } from "../../.cache/preview-tools/node_modules/@vercel/sandbox/dist/index.js"
 import { sandboxAccessHeader, sandboxHealthPath, sandboxPort } from "./hosted-review.ts"
 
 type ReviewWorkspaceName = string
@@ -46,33 +45,17 @@ async function startWorkspace({
   origin,
   key,
   credentials,
-  privateWorkspace,
 }: {
   name: ReviewWorkspaceName
   revision: string
   origin: string
   key: string
   credentials: ReturnType<typeof sandboxCredentials>
-  privateWorkspace?: NonNullable<ReturnType<typeof privateReviewIdentity>>
 }) {
-  const drive = privateWorkspace ? await Drive.getOrCreate({ ...credentials, name: privateWorkspace.driveName, maxSize: 1024 ** 3 }) : undefined
-  if (drive && privateWorkspace) {
-    await handOffPrivateDrive({
-      currentSandboxName: drive.currentSandboxName,
-      sandboxName: name,
-      owner: privateWorkspace.owner,
-      approved: true,
-      stop: async (previousName) => {
-        const previous = await Sandbox.get({ ...credentials, name: previousName, resume: false })
-        await previous.stop()
-      },
-    })
-  }
   const sandbox = await Sandbox.getOrCreate({
     ...credentials,
     name,
     image: `dockerfile:${revision}`,
-    ...(drive ? { mounts: { [privateReviewHome]: drive }, region: drive.region } : {}),
     ports: [sandboxPort],
     persistent: true,
     resume: true,
@@ -83,12 +66,6 @@ async function startWorkspace({
     if (!(error instanceof APIError) || error.response.status !== 409) throw error
     return Sandbox.get({ ...credentials, name, resume: true })
   })
-  if (drive) {
-    const permissions = await sandbox.runCommand({ cmd: "/bin/chown", args: ["node:node", privateReviewHome], sudo: true })
-    if (permissions.exitCode !== 0) throw new Error("Could not protect the private workspace.")
-    const mode = await sandbox.runCommand({ cmd: "/bin/chmod", args: ["0700", privateReviewHome], sudo: true })
-    if (mode.exitCode !== 0) throw new Error("Could not protect the private workspace.")
-  }
   const target = sandbox.domain(sandboxPort)
   if (await isReady(target, key)) return target
 
@@ -122,19 +99,17 @@ export async function prepareReviewRequest({
   origin,
   reviewer,
   revision,
-  privateWorkspace,
 }: {
   request: IncomingMessage
   origin: string
   reviewer: string
   revision: string
-  privateWorkspace?: NonNullable<ReturnType<typeof privateReviewIdentity>>
 }) {
-  const name = privateWorkspace?.sandboxName ?? `review-${createHash("sha256").update(revision).update(reviewer).digest("hex").slice(0, 32)}`
+  const name = `review-${createHash("sha256").update(revision).update(reviewer).digest("hex").slice(0, 32)}`
   const key = createHmac("sha256", reviewer).update(revision).digest("hex")
   let workspace = workspaces.get(name)
   if (!workspace) {
-    workspace = startWorkspace({ name, revision, origin, key, credentials: sandboxCredentials(request), ...(privateWorkspace ? { privateWorkspace } : {}) })
+    workspace = startWorkspace({ name, revision, origin, key, credentials: sandboxCredentials(request) })
     workspaces.set(name, workspace)
     void workspace.then(
       () => setTimeout(() => workspaces.delete(name), 15_000).unref(),

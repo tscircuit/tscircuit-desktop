@@ -1,0 +1,145 @@
+Keep provider sign-in inside the model picker so users can authorize and load models without leaving their work.
+
+diff --git a/apps/web/src/components/chat/ModelPickerContent.tsx b/apps/web/src/components/chat/ModelPickerContent.tsx
+index f316f60e61f755ea3c48537a24b87aa482965eaf..955043c3187caefb82febb0bdb9dd84e25991669 100644
+--- a/apps/web/src/components/chat/ModelPickerContent.tsx
++++ b/apps/web/src/components/chat/ModelPickerContent.tsx
+@@ -1,6 +1,7 @@
+ import { useLegendListRef } from "~/hooks/useLegendListRef";
+ import {
+   ANTIGRAVITY_DEFAULT_MODEL,
++  AuthProvidersManageScope,
+   type ProviderInstanceId,
+   type EnvironmentId,
+   type ProviderDriverKind,
+@@ -14,6 +15,8 @@ import { useNavigate } from "@tanstack/react-router";
+ import { LegendList, type LegendListRef } from "@legendapp/list/react";
+ import {
+   memo,
++  lazy,
++  Suspense,
+   useState,
+   useEffect,
+   useEffectEvent,
+@@ -43,6 +46,7 @@ import {
+ import { ModelEsque } from "./providerIconUtils";
+ import { isCommandPaletteOpen } from "../../commandPaletteBus";
+ import { registerModelPickerContent } from "../../modelPickerVisibility";
++import { useEnvironmentScope } from "../../state/session";
+ import { primaryServerKeybindingsAtom } from "../../state/server";
+ import {
+   modelPickerJumpCommandForIndex,
+@@ -67,6 +71,11 @@ import {
+ } from "../../providerInstances";
+ import { providerModelKey, sortProviderModelItems } from "../../modelOrdering";
+ 
++const InlineProviderAuthentication = lazy(async () => ({
++  default: (await import("../settings/ProviderAuthenticationSection"))
++    .ProviderAuthenticationSection,
++}));
++
+ type ModelPickerItem = {
+   slug: string;
+   name: string;
+@@ -197,12 +206,14 @@ function modelJumpLabelsByKey(
+ }
+ 
+ function ModelPickerProviderNotices({
++  environmentId,
+   setupEntries,
+   updateRequiredNotices,
+   emptyLabel,
+   onRequestClose,
+   onOpenProviderSetup,
+ }: {
++  environmentId: EnvironmentId | null;
+   setupEntries: ReadonlyArray<ProviderInstanceEntry>;
+   emptyLabel: string;
+   updateRequiredNotices: ReadonlyArray<{ instanceId: ProviderInstanceId; notice: string }>;
+@@ -210,26 +221,44 @@ function ModelPickerProviderNotices({
+   onOpenProviderSetup: ((instanceId: ProviderInstanceId) => void) | undefined;
+ }) {
+   const navigate = useNavigate();
++  const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+   return (
+     <>
+       {setupEntries.length > 0 ? (
+-        <div className="max-h-44 shrink-0 overflow-y-auto border-t border-border/70 p-2">
+-          {setupEntries.map((entry) => (
+-            <div key={entry.instanceId} className="px-1 py-1.5 text-xs leading-snug">
+-              <p className="line-clamp-3 text-muted-foreground">
+-                {getProviderStatusMessage(entry.snapshot)}
+-              </p>
+-              <InlineButton
+-                className="mt-1"
+-                onClick={() => {
+-                  onRequestClose?.();
+-                  onOpenProviderSetup?.(entry.instanceId);
+-                }}
++        <div className="min-h-0 flex-1 overflow-y-auto border-t border-border/70">
++          {setupEntries.map((entry) =>
++            environmentId && entry.installed && entry.snapshot.setup?.canAuthenticate ? (
++              <Suspense
++                key={entry.instanceId}
++                fallback={<p className="p-5 text-xs text-muted-foreground">Loading sign-in…</p>}
+               >
+-                {setupEntries.length > 1 ? `Set up ${entry.displayName}` : "Open provider setup"}
+-              </InlineButton>
+-            </div>
+-          ))}
++                <InlineProviderAuthentication
++                  environmentId={environmentId}
++                  environmentLabel={entry.displayName}
++                  instanceId={entry.instanceId}
++                  provider={entry.snapshot}
++                  readOnly={!canManageProviders}
++                  presentation="model-picker"
++                />
++              </Suspense>
++            ) : (
++              <div key={entry.instanceId} className="space-y-2 p-5 text-xs leading-relaxed">
++                <p className="text-muted-foreground">{getProviderStatusMessage(entry.snapshot)}</p>
++                {onOpenProviderSetup ? (
++                  <InlineButton
++                    onClick={() => {
++                      onRequestClose?.();
++                      onOpenProviderSetup(entry.instanceId);
++                    }}
++                  >
++                    {setupEntries.length > 1
++                      ? `Set up ${entry.displayName}`
++                      : "Open provider setup"}
++                  </InlineButton>
++                ) : null}
++              </div>
++            ),
++          )}
+         </div>
+       ) : (
+         <ComboboxEmpty className="empty:h-0">{emptyLabel}</ComboboxEmpty>
+@@ -406,7 +435,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
+     ) &&
+     !isProviderInstancePickerReady(activeEntry);
+   const activeInstanceNeedsSetup =
+-    onOpenProviderSetup !== undefined &&
++    (onOpenProviderSetup !== undefined || props.environmentId !== null) &&
+     activeEntry !== undefined &&
+     shouldOfferModelPickerSetup(
+       activeEntry,
+@@ -516,7 +545,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
+   } as const;
+   const lockedProvider = props.lockedProvider;
+   const lockedContinuationGroupKey = props.lockedContinuationGroupKey;
+-  const canOpenProviderSetup = onOpenProviderSetup !== undefined;
++  const canOpenProviderSetup = onOpenProviderSetup !== undefined || props.environmentId !== null;
+ 
+   const entryByInstanceId = new Map(instanceEntries.map((entry) => [entry.instanceId, entry]));
+   const matchesLockedProvider = (
+@@ -1068,6 +1097,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
+               }}
+             />
+             <ModelPickerProviderNotices
++              environmentId={props.environmentId}
+               setupEntries={providerSetupEntries}
+               updateRequiredNotices={updateRequiredNotices}
+               emptyLabel={

@@ -146,15 +146,11 @@ The row of views is the app's, not RunFrame's. The app tells RunFrame which view
 
 To change the icon, edit `branding/app-icon.svg` and run `sh branding/make-icons.sh`, then `npm run export`.
 
-### Provider connections and private testing
+### Provider sign-in
 
-Open **Settings → Providers** to sign in, see the connected account, or sign out. Codex's existing CLI now supports sign-in from this panel: use **Browser on this computer** for a local callback, or **Device authorization** when the provider runs remotely. The device flow displays its code with a copy button, opens the authorization page, and detects completion automatically. Models refresh after sign-in and sign-out, including a CLI's first login after the app has started. Other providers retain their own supported authentication methods.
+Open the model picker and choose Codex to sign in with ChatGPT, authorize a remote device, or see sign-in progress without leaving your thread. For remote providers, the picker displays the authorization code and links to the browser authorization page. Models refresh after authorization. Settings → Providers also supports account management and sign-out.
 
-Regular PR previews keep separate homes for each build. For a personal testing workspace that retains provider credentials and project data across updates, use a **separate Vercel project that deploys only builds you trust**, with a stable, private HTTPS address with a hostname of at most 60 characters. On the private Vercel project, set both `PREVIEW_ORIGIN` and `REVIEW_PRIVATE_ORIGIN` to that exact origin, then point that address at the build you want to test. Keep deployment protection enabled for that private project. Do not enable private mode on the project that automatically builds arbitrary PRs: its build code has access to that project's infrastructure. Without `REVIEW_PRIVATE_ORIGIN`, preview behavior is unchanged.
-
-The private address asks **Use this build with my saved connections** before each new build can access your data. Confirm only builds you trust: switching stops the previous workspace and its running agents. A profile-specific Vercel Drive retains the CLI home and app data while each build gets a fresh app image. The drive allows one writer and is restricted to its runtime user; credentials are never included in the build image, repository, or frontend storage. Do not sign into providers while building an image. Other preview addresses do not mount this drive.
-
-The profile belongs to this browser's secure, HTTP-only cookie at the stable address, retained for 30 days. Clearing cookies or using another browser creates a separate profile; it does not delete the previous drive. Signing out in Providers clears that provider's connection using its existing logout flow. This private-workspace mode does not share accounts between ordinary PR previews or provide an account-wide credential vault.
+Provider credentials remain on the machine running the provider CLI. Each regular PR preview currently has its own provider home; signing in does not yet carry across builds.
 
 ### CircuitHub quotes
 

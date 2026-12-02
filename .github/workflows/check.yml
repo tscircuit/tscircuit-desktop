@@ -41,11 +41,6 @@ jobs:
           package_json_file: .t3code/package.json
       - run: node scripts/setup.ts
 
-      - name: Verify private workspace seed paths
-        run: |
-          node scripts/review-preview.ts --seed-hosted
-          node scripts/check-private-review-seed.ts
-
       - name: Capture the PR preview
         id: preview
         if: github.event_name == 'pull_request'
@@ -88,9 +83,9 @@ jobs:
       - name: Capture previous provider sign-in UI
         if: github.event_name == 'pull_request'
         run: |
-          git -C .t3code show tscircuit-base:apps/web/src/components/settings/ProviderAuthenticationSection.tsx > .t3code/apps/web/src/components/settings/ProviderAuthenticationSectionBefore.tsx
+          git -C .t3code show tscircuit-base:apps/web/src/components/chat/ModelPickerContent.tsx > .t3code/apps/web/src/components/chat/ModelPickerContentBefore.tsx
           cp scripts/fixtures/provider-connections/before.browser.test.tsx .t3code/apps/web/tests/tscircuit/provider-connections-before.browser.test.tsx
-          trap 'rm -f .t3code/apps/web/src/components/settings/ProviderAuthenticationSectionBefore.tsx .t3code/apps/web/tests/tscircuit/provider-connections-before.browser.test.tsx' EXIT
+          trap 'rm -f .t3code/apps/web/src/components/chat/ModelPickerContentBefore.tsx .t3code/apps/web/tests/tscircuit/provider-connections-before.browser.test.tsx' EXIT
           node scripts/run.ts --dir apps/web vp test run --project browser tests/tscircuit/provider-connections-before.browser.test.tsx
 
       - uses: actions/upload-artifact@v4
