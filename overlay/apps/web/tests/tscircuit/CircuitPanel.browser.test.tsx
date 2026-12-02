@@ -283,13 +283,15 @@ it("records completed preview builds under the opened circuit path and scrubs be
   await expect.element(toolbarButton).toHaveAttribute("aria-expanded", "true");
   expect(frame.getBoundingClientRect().height).toBe(liveHeight);
   const slider = screen.getByRole("slider", { name: "Scrub builds" });
-  await expect.element(slider).toHaveAttribute("max", "2");
+  await expect.element(slider).toHaveAttribute("max", "1");
   const input = slider.element() as HTMLInputElement;
   expect(getComputedStyle(input).cursor).toBe("default");
   const ruler = input.parentElement!.querySelector("svg")!;
   const labels = Array.from(ruler.querySelectorAll("text"), (label) => label.textContent);
   expect(labels.some((label) => /^\d{2}:\d{2}:\d{2}$/.test(label ?? ""))).toBe(true);
-  expect(labels.at(-1)).toBe("Live");
+  expect(labels[0]).toBe("00:00:00");
+  expect(labels).not.toContain("Live");
+  expect(input.valueAsNumber).toBe(Number(input.max));
   await act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "0.64");
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -310,7 +312,7 @@ it("records completed preview builds under the opened circuit path and scrubs be
   await act(() => rendered(document.querySelector("iframe")!));
   await screen.getByRole("button", { name: "PCB", exact: true }).click();
   await screen.getByRole("button", { name: "Timeline", exact: true }).click();
-  await expect.element(screen.getByRole("slider", { name: "Scrub builds" })).toHaveAttribute("max", "2");
+  await expect.element(screen.getByRole("slider", { name: "Scrub builds" })).toHaveAttribute("max", "1");
 });
 
 it("returns from Placement and Order without rebuilding until file contents change", async () => {

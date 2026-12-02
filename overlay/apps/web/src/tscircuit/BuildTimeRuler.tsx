@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { observeResize } from "~/lib/observeResize";
 
-/** Positions on the time ruler. Reserve the last interval for the separate Live view. */
+/** Positions from the first completed build to the latest completed build. */
 export function buildPositions(steps: readonly { at: number }[]): number[] {
   if (steps.length < 2) return steps.map(() => 0);
   const offsets = [0];
@@ -13,9 +13,11 @@ export function buildPositions(steps: readonly { at: number }[]): number[] {
   return offsets.map((offset, i) => i === offsets.length - 1 ? steps.length - 1 : offset * factor);
 }
 
-export const timelineClock = new Intl.DateTimeFormat(undefined, {
-  hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
-});
+export function elapsedTime(milliseconds: number) {
+  const seconds = Math.floor(milliseconds / 1000);
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map((value) => String(value).padStart(2, "0")).join(":");
+}
 
 function timeTicks(times: readonly number[], end: number, width: number) {
   const first = times[0] ?? 0;
@@ -24,11 +26,11 @@ function timeTicks(times: readonly number[], end: number, width: number) {
   const spacing = [1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000,
     600000, 900000, 1800000, 3600000, 10800000, 21600000, 43200000, 86400000]
     .find((interval) => interval >= ideal) ?? Math.ceil(ideal / 86400000) * 86400000;
-  const ticks = [{ x: 9, time: first }];
+  const ticks = [{ x: 9, time: 0 }];
   if (duration <= 0) return ticks;
-  for (let time = Math.ceil(first / spacing) * spacing; time <= first + duration; time += spacing) {
-    const x = 9 + (time - first) / duration * (end - 9);
-    if (x - ticks[ticks.length - 1]!.x >= 80 && x < width - 60) ticks.push({ x, time });
+  for (let time = spacing; time < duration; time += spacing) {
+    const x = 9 + time / duration * (end - 9);
+    if (x - ticks[ticks.length - 1]!.x >= 80 && x < width - 105) ticks.push({ x, time });
   }
   return ticks;
 }
@@ -47,8 +49,7 @@ export function BuildTimeRuler(props: {
     update();
     return observeResize([element], update);
   });
-  const x = (point: number) => 9 + point / Math.max(1, times.length) * Math.max(0, width - 18);
-  const live = x(times.length);
+  const x = (point: number) => 9 + point / Math.max(1, times.length - 1) * Math.max(0, width - 18);
   const end = x(positions.at(-1) ?? 0);
   const playhead = x(position);
   const ticks = timeTicks(times, end, width);
@@ -63,7 +64,7 @@ export function BuildTimeRuler(props: {
         const divisions = Math.max(1, Math.round((right - left) / 13));
         return <g key={time}>
           <text x={left} y="16" textAnchor={i === 0 ? "start" : "middle"} fill="var(--color-zinc-200)">
-            {timelineClock.format(time)}
+            {elapsedTime(time)}
           </text>
           <path d={`M${left} 22V34`} stroke="var(--color-zinc-400)" />
           {Array.from({ length: divisions - 1 }, (_, j) => {
@@ -72,7 +73,9 @@ export function BuildTimeRuler(props: {
           })}
         </g>;
       })}
-      <text x={live} y="16" textAnchor="end" fill="var(--color-zinc-300)">Live</text>
+      {width >= 155 && times.length > 1 && <text x={end} y="16" textAnchor="end" fill="var(--color-zinc-200)">
+        {elapsedTime(times[times.length - 1]! - times[0]!)}
+      </text>}
       {positions.map((point, i) => <path key={point} d={`M${x(point)} 47l5 5-5 5-5-5z`}
         fill={i === selectedIndex ? "var(--color-white)" : "var(--color-zinc-400)"} />)}
       <path d={`M${playhead} 25V67`} stroke="var(--color-red-500)" strokeWidth="2" />

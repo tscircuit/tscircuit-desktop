@@ -2,9 +2,8 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { useEffect, useState } from "react";
 import type { RefObject } from "react";
 
-import { BuildTimeRuler, buildPositions, timelineClock } from "./BuildTimeRuler";
+import { BuildTimeRuler, buildPositions, elapsedTime } from "./BuildTimeRuler";
 import { sourceFilesystemHash } from "./builtCircuit";
-import { highlightBuild } from "./buildHighlights";
 import type { CircuitScreen } from "./circuitViews";
 import { readBuiltCircuitJson } from "./projectFsMap";
 import { readViewerCircuit } from "./readViewerCircuit";
@@ -79,13 +78,11 @@ export function BuildTimeline(props: {
 }) {
   const { scope, cwd, environmentId, steps, screen, source, frameRef, targetOrigin, visible } = props;
   const { open } = props;
-  const [highlights, setHighlights] = useState(false);
   const [cursor, setCursor] = useState<{ id: string; fraction: number } | null>(null);
   if (!open && cursor !== null) setCursor(null);
   const index = cursor ? steps.findIndex((b) => b.id === cursor.id) : -1;
   const selected = steps[index];
-  const selectedTime = selected ? timelineClock.format(selected.at) : "Live";
-  const previous = highlights && index > 0 ? steps[index - 1] : undefined;
+  const selectedTime = selected ? elapsedTime(selected.at - steps[0]!.at) : "Live";
   const [preview, setPreview] = useState<{ id: string; text: string | null } | null>(null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records successful results from the live iframe, cancelling reads on a revision change
@@ -104,33 +101,34 @@ export function BuildTimeline(props: {
     return () => abort.abort();
   }, [scope, source, frameRef, targetOrigin]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- load just the selected artifact and optional comparison from the workspace
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- load just the selected artifact from the workspace
   useEffect(() => {
     if (!selected || !open) return;
     const abort = new AbortController();
     const read = (build: TimelineBuild) => build.text ??
       readBuiltCircuitJson(environmentId, cwd, build.id, abort.signal);
-    void Promise.all([read(selected), previous ? read(previous) : null]).then(([text, base]) => {
+    void Promise.resolve(read(selected)).then((text) => {
       if (abort.signal.aborted) return;
       if (!text || !Array.isArray(JSON.parse(text))) throw new Error("Unreadable build");
-      setPreview({ id: selected.id, text: base ? highlightBuild(text, base) : text });
+      setPreview({ id: selected.id, text });
     }).catch(() => {
       if (!abort.signal.aborted) setPreview({ id: selected.id, text: null });
     });
     return () => abort.abort();
-  }, [open, selected, previous, environmentId, cwd]);
+  }, [open, selected, environmentId, cwd]);
 
   if (!visible) return null;
   const positions = buildPositions(steps);
-  const start = positions[index] ?? steps.length;
-  const end = positions[index + 1] ?? steps.length;
-  const position = selected && cursor ? start + (end - start) * cursor.fraction : steps.length;
+  const last = positions.at(-1) ?? 0;
+  const start = positions[index] ?? last;
+  const end = positions[index + 1] ?? last;
+  const position = selected && cursor ? start + (end - start) * cursor.fraction : last;
   const seek = (value: number) => {
     const i = positions.findLastIndex((point) => point <= value);
     const build = steps[i];
     const from = positions[i] ?? 0;
-    const to = positions[i + 1] ?? steps.length;
-    setCursor(build && value < steps.length ? { id: build.id, fraction: (value - from) / (to - from) } : null);
+    const to = positions[i + 1] ?? last;
+    setCursor(build && value < last ? { id: build.id, fraction: (value - from) / (to - from) } : null);
   };
   return <>
     {open && selected && (preview?.text ?
@@ -138,12 +136,10 @@ export function BuildTimeline(props: {
       <div className="absolute inset-0 grid place-items-center bg-background" role="status">
         {preview?.id === selected.id ? "Build unavailable" : "Loading build…"}
       </div>)}
-    <div id={props.id} className={`${styles.timeline} text-xs`} data-open={open}>
+    <div id={props.id} className={`${styles.timeline} select-none text-xs`} data-open={open}>
       <div className={styles.body} inert={!open} aria-hidden={!open}>
         <div className="flex items-center gap-3">
           <span className="mr-auto">{selectedTime}</span>
-          <button type="button" aria-pressed={highlights} disabled={index < 1}
-            onClick={() => setHighlights(!highlights)}>Highlights</button>
           <button type="button" disabled={!selected} onClick={() => setCursor(null)}>Back to live</button>
         </div>
         {steps.length ? <>
@@ -151,14 +147,14 @@ export function BuildTimeline(props: {
             <BuildTimeRuler times={steps.map((build) => build.at)} positions={positions}
               position={position} selectedIndex={index} />
             <input className={styles.slider} type="range" aria-label="Scrub builds"
-              min={0} max={steps.length} step="any" value={position}
+              min={0} max={last} step="any" value={position}
               aria-valuetext={selectedTime}
               onChange={(event) => seek(event.currentTarget.valueAsNumber)}
               onKeyDown={(event) => {
                 if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
                 event.preventDefault();
-                const next = (index < 0 ? steps.length : index) + (event.key === "ArrowRight" ? 1 : -1);
-                seek(positions[Math.max(0, next)] ?? steps.length);
+                const next = (index < 0 ? steps.length - 1 : index) + (event.key === "ArrowRight" ? 1 : -1);
+                seek(positions[Math.max(0, next)] ?? last);
               }} />
 
           </div>
