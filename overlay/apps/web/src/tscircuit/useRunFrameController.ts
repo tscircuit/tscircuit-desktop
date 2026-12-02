@@ -19,7 +19,10 @@ const VIEWER_FRAME = viewerFrame({
 const VIEWER_LOAD_TIMEOUT_MS = 30_000;
 
 /** What the viewer reports, with the file it is about. */
-export type RunFrameAction = CircuitViewAction & { readonly file: string };
+export type RunFrameAction = CircuitViewAction & {
+  readonly file: string;
+  readonly renderFinished?: boolean;
+};
 
 export interface RunFrameController {
   /** Goes on the iframe the controller drives, with `frame`'s src and sandbox. */
@@ -69,7 +72,10 @@ export function useRunFrameController(input: {
       const file = sentRef.current?.mainComponentPath;
       if (file === undefined) return;
       const { kind, ...detail } = message;
-      dispatch({ type: kind, file, ...detail } as RunFrameAction);
+      dispatch({
+        type: kind, file, ...detail,
+        ...(kind === "circuit_rendered" && { renderFinished: event.data.runframe_event?.type === "render_finished" }),
+      } as RunFrameAction);
     };
     window.addEventListener("message", onMessage);
     const timeout = window.setTimeout(

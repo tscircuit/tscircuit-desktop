@@ -292,11 +292,28 @@ it("records completed preview builds under the opened circuit path and scrubs be
   expect(labels[0]).toBe("00:00:00");
   expect(labels).not.toContain("Live");
   expect(input.valueAsNumber).toBe(Number(input.max));
-  await act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "0.64");
+  const scrub = (value: string) => act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  await scrub("0.64");
   await expect.element(slider).toHaveValue("0.64");
+  const savedFrame = document.querySelector<HTMLIFrameElement>('iframe[title="Saved build preview"]')!;
+  const savedLayer = savedFrame.parentElement!;
+  expect(savedLayer.inert).toBe(true);
+  using savedPosts = vi.spyOn(savedFrame.contentWindow!, "postMessage");
+  await act(() => ready(savedFrame));
+  await vi.waitFor(() => expect(savedPosts.mock.calls.some(([m]) =>
+    m.runframe_props?.mainComponentPath === "timeline.circuit.json")).toBe(true));
+  expect(savedLayer.inert).toBe(true);
+  await act(() => rendered(savedFrame));
+  await vi.waitFor(() => expect(savedLayer.inert).toBe(false));
+  await screen.getByRole("button", { name: "Back to live" }).click();
+  expect(savedLayer.inert).toBe(true);
+  await scrub("0.000001");
+  await expect.element(slider).toHaveValue("0");
+  expect(savedLayer.inert).toBe(false);
+  expect(document.querySelector('iframe[title="Saved build preview"]')).toBe(savedFrame);
   const selectedTime = input.getAttribute("aria-valuetext");
   expect(selectedTime).toMatch(/^\d{2}:\d{2}:\d{2}$/);
   expect(selectedTime).toBe(labels[0]);

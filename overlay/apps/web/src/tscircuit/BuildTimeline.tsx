@@ -1,5 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { RefObject } from "react";
 
 import { BuildTimeRuler, buildPositions, elapsedTime } from "./BuildTimeRuler";
@@ -9,20 +9,58 @@ import { readBuiltCircuitJson } from "./projectFsMap";
 import { readViewerCircuit } from "./readViewerCircuit";
 import type { CompletedViewerRun } from "./runframeMessages";
 import { listArchivedBuilds, rememberBuild, useTimelineStore, type TimelineBuild } from "./timelineBuilds";
-import { useRunFrameController } from "./useRunFrameController";
+import { type RunFrameAction, useRunFrameController } from "./useRunFrameController";
 import styles from "./buildTimeline.module.css";
 
-const ignoreViewerEvent = () => {};
+type PreviewStatus = "loading" | "ready" | "failed";
 
-function HistoricalPreview({ text, screen }: { text: string; screen: CircuitScreen }) {
+function HistoricalPreview({
+  build, cwd, environmentId, screen, shown, report,
+}: {
+  build: TimelineBuild;
+  cwd: string;
+  environmentId: EnvironmentId;
+  screen: CircuitScreen;
+  shown: boolean;
+  report: (id: string, status: PreviewStatus) => void;
+}) {
   const path = "timeline.circuit.json";
-  const fsMap = { [path]: text };
+  const [fsMap, setFsMap] = useState<Record<string, string> | null>(null);
+  const dispatch = useCallback((action: RunFrameAction) => {
+    if (action.type === "circuit_rendered" && action.renderFinished) report(build.id, "ready");
+    if (action.type === "run_failed" || (action.type === "run_completed" && action.failed)) {
+      report(build.id, "failed");
+    }
+  }, [build.id, report]);
   const { frameRef, frame, status } = useRunFrameController({
-    fsMap, mainComponentPath: path, screen, dispatch: ignoreViewerEvent,
+    fsMap, mainComponentPath: path, screen, dispatch,
   });
-  return <div className="absolute inset-0 bg-background">
-    {status === "failed" ? <p role="status">Couldn’t load this build.</p> :
-      <iframe ref={frameRef} src={frame.src} sandbox={frame.sandbox} title="Saved build preview" className="size-full border-0" />}
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- load this archived build into its own frame once
+  useEffect(() => {
+    const abort = new AbortController();
+    const load = async () => {
+      try {
+        const text = build.text ?? await readBuiltCircuitJson(environmentId, cwd, build.id, abort.signal);
+        if (!text || !Array.isArray(JSON.parse(text))) throw new Error("Unreadable build");
+        if (!abort.signal.aborted) setFsMap({ [path]: text });
+      } catch {
+        if (!abort.signal.aborted) report(build.id, "failed");
+      }
+    };
+    void load();
+    return () => abort.abort();
+  }, [build, cwd, environmentId, report]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- forward the frame's handshake timeout to the timeline
+  useEffect(() => {
+    if (status === "failed") report(build.id, "failed");
+  }, [status, build.id, report]);
+
+  return <div className={`absolute inset-0 bg-background ${shown ? "" : "invisible pointer-events-none"}`}
+    inert={!shown}>
+    <iframe ref={frameRef} src={frame.src} sandbox={frame.sandbox} title="Saved build preview"
+      className="size-full border-0" />
   </div>;
 }
 
@@ -63,6 +101,17 @@ export function useTimelineSteps(input: {
   return [...retained, ...session.filter((build) => build.scope === scope)].sort((a, b) => a.at - b.at);
 }
 
+function snapToBuild(positions: readonly number[], value: number, width: number) {
+  // Match the ruler's 9px inset and keep a free interval even between dense markers.
+  const radius = (8 / width) * (positions.at(-1) ?? 0);
+  const marker = positions.find((point, index) => {
+    const previous = positions[index - 1] ?? -Infinity;
+    const next = positions[index + 1] ?? Infinity;
+    return Math.abs(value - point) <= Math.min(radius, (point - previous) / 3, (next - point) / 3);
+  });
+  return marker ?? value;
+}
+
 export function BuildTimeline(props: {
   id: string;
   open: boolean;
@@ -83,7 +132,23 @@ export function BuildTimeline(props: {
   const index = cursor ? steps.findIndex((b) => b.id === cursor.id) : -1;
   const selected = steps[index];
   const selectedTime = selected ? elapsedTime(selected.at - steps[0]!.at) : "Live";
-  const [preview, setPreview] = useState<{ id: string; text: string | null } | null>(null);
+  const [previews, setPreviews] = useState<readonly { build: TimelineBuild; status: PreviewStatus }[]>([]);
+  const [shown, setShown] = useState<string | null>(null);
+  const report = useCallback((id: string, status: PreviewStatus) => {
+    setPreviews((current) => current.map((preview) => preview.build.id === id && preview.status !== "failed"
+      ? { ...preview, status } : preview));
+  }, []);
+  if (selected && previews.at(-1)?.build.id !== selected.id) {
+    const next = previews.find(({ build }) => build.id === selected.id) ??
+      { build: selected, status: "loading" as const };
+    const recent = previews.filter(({ build }) => build.id !== selected.id);
+    // Keep the current image and the most recent other frame while the target loads.
+    const keep = new Set([shown, recent.findLast(({ build }) => build.id !== shown)?.build.id]);
+    setPreviews([...recent.filter(({ build }) => keep.has(build.id)), next]);
+  }
+  const selectedStatus = previews.find(({ build }) => build.id === selected?.id)?.status;
+  const nextShown = !selected || !open ? null : selectedStatus === "ready" ? selected.id : shown;
+  if (nextShown !== shown) setShown(nextShown);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records successful results from the live iframe, cancelling reads on a revision change
   useEffect(() => {
@@ -101,22 +166,6 @@ export function BuildTimeline(props: {
     return () => abort.abort();
   }, [scope, source, frameRef, targetOrigin]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- load just the selected artifact from the workspace
-  useEffect(() => {
-    if (!selected || !open) return;
-    const abort = new AbortController();
-    const read = (build: TimelineBuild) => build.text ??
-      readBuiltCircuitJson(environmentId, cwd, build.id, abort.signal);
-    void Promise.resolve(read(selected)).then((text) => {
-      if (abort.signal.aborted) return;
-      if (!text || !Array.isArray(JSON.parse(text))) throw new Error("Unreadable build");
-      setPreview({ id: selected.id, text });
-    }).catch(() => {
-      if (!abort.signal.aborted) setPreview({ id: selected.id, text: null });
-    });
-    return () => abort.abort();
-  }, [open, selected, environmentId, cwd]);
-
   if (!visible) return null;
   const positions = buildPositions(steps);
   const last = positions.at(-1) ?? 0;
@@ -131,15 +180,17 @@ export function BuildTimeline(props: {
     setCursor(build && value < last ? { id: build.id, fraction: (value - from) / (to - from) } : null);
   };
   return <>
-    {open && selected && (preview?.text ?
-      <HistoricalPreview text={preview.text} screen={screen} /> :
-      <div className="absolute inset-0 grid place-items-center bg-background" role="status">
-        {preview?.id === selected.id ? "Build unavailable" : "Loading build…"}
-      </div>)}
+    {previews.toSorted((a, b) => a.build.id.localeCompare(b.build.id)).map(({ build, status }) => (
+      <HistoricalPreview key={build.id} build={build} cwd={cwd} environmentId={environmentId}
+        screen={screen} shown={open && nextShown === build.id && status === "ready"} report={report} />
+    ))}
     <div id={props.id} className={`${styles.timeline} select-none text-xs`} data-open={open}>
       <div className={styles.body} inert={!open} aria-hidden={!open}>
         <div className="flex items-center gap-3">
           <span className="mr-auto">{selectedTime}</span>
+          {selected && selectedStatus !== "ready" && (
+            <span role="status">{selectedStatus === "failed" ? "Build unavailable" : "Loading build…"}</span>
+          )}
           <button type="button" disabled={!selected} onClick={() => setCursor(null)}>Back to live</button>
         </div>
         {steps.length ? <>
@@ -149,7 +200,10 @@ export function BuildTimeline(props: {
             <input className={styles.slider} type="range" aria-label="Scrub builds"
               min={0} max={last} step="any" value={position}
               aria-valuetext={selectedTime}
-              onChange={(event) => seek(event.currentTarget.valueAsNumber)}
+              onChange={(event) => {
+                const { valueAsNumber, clientWidth } = event.currentTarget;
+                seek(snapToBuild(positions, valueAsNumber, Math.max(1, clientWidth - 18)));
+              }}
               onKeyDown={(event) => {
                 if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
                 event.preventDefault();
