@@ -1,30 +1,19 @@
-import { type ComponentType, type RefObject, useEffect, useState } from "react";
+import type { CircuitJson3dPlacementViewerProps } from "@tscircuit/3d-viewer-placement-editor";
+import { type RefObject, useEffect, useState } from "react";
 
 import { isRecord } from "./orderRequest";
 import type { CompletedViewerRun } from "./runframeMessages";
 import { requestViewerFrame } from "./viewerRequest";
 
-type CircuitElement = { readonly type: string };
-type Editor = ComponentType<{
-  readonly circuitJson: readonly CircuitElement[];
-  readonly sourcePath: string;
-  readonly onUsePrompt?: ((draft: { readonly prompt: string }) => void) | undefined;
-}>;
-
-// Setup adds the npm distribution when it is available. An empty glob keeps the rest of
-// the preview usable in a build without the editor.
-const [loadEditor] = Object.values(
-  import.meta.glob<{ CircuitJson3dPlacementViewer: Editor }>(
-    "./.placement-editor/desktop-entry.js",
-  ),
-);
+type CircuitData = CircuitJson3dPlacementViewerProps["circuitJson"];
+type Editor = typeof import("@tscircuit/3d-viewer-placement-editor").CircuitJson3dPlacementViewer;
 
 type PlacementSource = string | CompletedViewerRun;
 type PlacementAnswer =
   | {
       readonly status: "ready";
       readonly Editor: Editor;
-      readonly circuit: readonly CircuitElement[];
+      readonly circuit: CircuitData;
     }
   | { readonly status: "failed"; readonly message: string };
 type PlacementSnapshot = {
@@ -33,8 +22,8 @@ type PlacementSnapshot = {
   readonly answer: PlacementAnswer;
 };
 
-function readCircuit(value: unknown): readonly CircuitElement[] {
-  const isElement = (element: unknown): element is CircuitElement =>
+function readCircuit(value: unknown): CircuitData {
+  const isElement = (element: unknown): element is CircuitData[number] =>
     isRecord(element) && typeof element.type === "string";
   if (!Array.isArray(value) || !value.every(isElement)) {
     throw new Error("The preview did not return Circuit JSON.");
@@ -53,7 +42,7 @@ async function loadCircuit(
   viewer: Window | null | undefined,
   targetOrigin: string,
   signal: AbortSignal,
-): Promise<readonly CircuitElement[]> {
+): Promise<CircuitData> {
   if (typeof source === "string") {
     const parsed: unknown = JSON.parse(source);
     return readCircuit(parsed);
@@ -97,11 +86,12 @@ export function usePlacementPreview(input: {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads the editor and requests Circuit JSON from the preview frame
   useEffect(() => {
-    if (!active || file === null || source === null || current !== null || !loadEditor) return;
+    if (!active || file === null || source === null || current !== null) return;
     const abort = new AbortController();
     void Promise.all([
-      loadEditor(),
+      import("@tscircuit/3d-viewer-placement-editor"),
       loadCircuit(source, frameRef.current?.contentWindow, targetOrigin, abort.signal),
+      import("@tscircuit/3d-viewer-placement-editor/styles.css"),
     ]).then(
       ([module, circuit]) => {
         if (abort.signal.aborted) return;
@@ -121,5 +111,5 @@ export function usePlacementPreview(input: {
     return () => abort.abort();
   }, [active, current, file, source, frameRef, targetOrigin]);
 
-  return { answer: current, available: Boolean(loadEditor), retry: () => setSnapshot(null) };
+  return { answer: current, retry: () => setSnapshot(null) };
 }

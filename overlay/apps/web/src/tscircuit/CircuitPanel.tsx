@@ -10,6 +10,7 @@ import {
 } from "./useDesignCompanion";
 import { isCircuitJsonPath } from "./circuitSurface";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { PlacementDraft } from "@tscircuit/3d-viewer-placement-editor";
 import * as Schema from "effect/Schema";
 import { CheckIcon, EllipsisIcon, ShoppingCart } from "lucide-react";
 import {
@@ -702,9 +703,9 @@ function CircuitPane(props: CircuitPaneProps) {
             <placement.answer.Editor
               circuitJson={placement.answer.circuit}
               sourcePath={entryFile}
-              onUsePrompt={
-                props.nativeError === undefined ? ({ prompt }) => addToPrompt(prompt) : undefined
-              }
+              {...(props.nativeError === undefined
+                ? { onUsePrompt: ({ prompt }: PlacementDraft) => addToPrompt(prompt) }
+                : {})}
             />
           </div>
         ) : null}
@@ -796,7 +797,7 @@ function PlacementStatus(props: {
   readonly viewerFailed: boolean;
   readonly retryViewer: () => void;
 }) {
-  const { available, answer, retry } = props.placement;
+  const { answer, retry } = props.placement;
   if (answer?.status === "ready") return null;
   const tryAgain = (action: () => void) => (
     <Button size="sm" variant="outline" onClick={action}>
@@ -805,12 +806,7 @@ function PlacementStatus(props: {
   );
   return (
     <Cover>
-      {!available ? (
-        <Notice
-          title="Placement editor unavailable"
-          description="This build does not include the placement editor."
-        />
-      ) : props.viewerFailed ? (
+      {props.viewerFailed ? (
         <Notice title="The circuit viewer didn’t start" action={tryAgain(props.retryViewer)} />
       ) : !props.supported ? (
         <Notice title={VIEW_HELP.placement.title} description={VIEW_HELP.placement.description} />

@@ -2,6 +2,5 @@
   "into": "apps/web/public/tscircuit-viewer",
   "tscircuit": "latest",
   "manifold": "3.5.1",
-  "placementEditor": "0.0.1",
   "jlcpcbQuote": "latest"
 }

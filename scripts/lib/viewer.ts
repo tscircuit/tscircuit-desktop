@@ -16,7 +16,7 @@
  * them into overlay/.
  */
 import { createHash } from "node:crypto"
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fail, run, step, tryRun } from "./exec.ts"
@@ -30,8 +30,6 @@ export interface ViewerSource {
   tscircuit: string
   /** Version of the manifold-3d npm package. It has to be the one RunFrame's 3D viewer asks for. */
   manifold: string
-  /** Version of the optional PCB placement editor to bundle from npm. */
-  placementEditor?: string
   /**
    * Version or tag of @tscircuit/circuit-json-to-jlcpcb-quote, which prices a board in the Order pane.
    * The viewer fetches it when a price is asked for; the build only settles which version.
@@ -52,8 +50,6 @@ interface Sources {
 const DEFAULT_REGISTRY = "https://registry.npmjs.org"
 const DEFAULT_JSCDN = "https://jscdn.tscircuit.com"
 const JLCPCB_QUOTE_PACKAGE = "@tscircuit/circuit-json-to-jlcpcb-quote"
-const PLACEMENT_EDITOR_PACKAGE = "@tscircuit/3d-viewer-placement-editor"
-const PLACEMENT_EDITOR_DIR = "apps/web/src/tscircuit/.placement-editor"
 
 export const viewerFile = join(repoRoot, "viewer.json")
 
@@ -75,22 +71,15 @@ export const readViewerSource = (): ViewerSource | null =>
 const VIEWER_FILES = ["runframe.min.js", "viewer-assets.js"]
 
 /** curl follows redirects, honours proxy settings, and reads file:// URLs, which the tests use. */
-function download(url: string, target: string, allowMissing = false): boolean {
+function download(url: string, target: string): void {
   mkdirSync(dirname(target), { recursive: true })
   const partial = `${target}.partial`
-  const args = ["--fail", "--silent", "--show-error", "--location", "--output", partial, "--write-out", "%{http_code}", url]
-  const result = tryRun("curl", args)
-  if (!result.ok) {
-    if (allowMissing && result.stdout === "404") return false
-    fail(`Could not download ${url}: ${result.stderr.trim()}`)
-  }
+  run("curl", ["--fail", "--silent", "--show-error", "--location", "--output", partial, url])
   renameSync(partial, target)
-  return true
 }
 
 interface PackageFiles {
   version: string
-  directory: string
   read: (path: string) => Buffer
 }
 
@@ -111,15 +100,13 @@ export function resolveTscircuitVersion(source: ViewerSource): string {
 }
 
 /** Downloads an npm package, checks it against the registry's hash, and unpacks it. */
-function fetchPackage(name: string, versionOrTag: string, options: Sources): PackageFiles
-function fetchPackage(name: string, versionOrTag: string, options: Sources, allowMissing: true): PackageFiles | null
-function fetchPackage(name: string, versionOrTag: string, options: Sources, allowMissing = false): PackageFiles | null {
+function fetchPackage(name: string, versionOrTag: string, options: Sources): PackageFiles {
   // The unpacked directory is renamed into the cache, which can be on another volume than the OS temp directory.
   mkdirSync(options.cacheDir, { recursive: true })
   const scratch = mkdtempSync(join(options.cacheDir, ".download-"))
   try {
     const metadataFile = join(scratch, "metadata.json")
-    if (!download(`${options.registry}/${name}/${versionOrTag}`, metadataFile, allowMissing)) return null
+    download(`${options.registry}/${name}/${versionOrTag}`, metadataFile)
     const metadata = JSON.parse(readFileSync(metadataFile, "utf8")) as {
       version: string
       dist: { tarball: string; integrity: string }
@@ -139,8 +126,7 @@ function fetchPackage(name: string, versionOrTag: string, options: Sources, allo
       rmSync(folder, { recursive: true, force: true })
       renameSync(unpacked, folder)
     }
-    const directory = join(folder, "package")
-    return { version: metadata.version, directory, read: (path) => readFileSync(join(directory, path)) }
+    return { version: metadata.version, read: (path) => readFileSync(join(folder, "package", path)) }
   } finally {
     rmSync(scratch, { recursive: true, force: true })
   }
@@ -173,24 +159,6 @@ function excludeFromCheckoutGit(path: string): void {
   if (current.split("\n").includes(`/${path}`)) return
   mkdirSync(dirname(excludeFile), { recursive: true })
   appendFileSync(excludeFile, `${current.endsWith("\n") || current === "" ? "" : "\n"}/${path}\n`)
-}
-
-function bundlePlacementEditor(version: string | undefined, sources: Sources): void {
-  excludeFromCheckoutGit(PLACEMENT_EDITOR_DIR)
-  const target = join(checkoutDir, PLACEMENT_EDITOR_DIR)
-  rmSync(target, { recursive: true, force: true })
-  if (version === undefined) return
-
-  const editor = fetchPackage(PLACEMENT_EDITOR_PACKAGE, version, sources, true)
-  if (editor === null) {
-    step(`Placement is unavailable until ${PLACEMENT_EDITOR_PACKAGE}@${version} is published`)
-    return
-  }
-
-  cpSync(join(editor.directory, "dist"), target, { recursive: true })
-  // Vite bundles the editor with the app's React and loads it only when Placement is opened.
-  writeFileSync(join(target, "desktop-entry.js"), 'import "./index.css"\nexport { CircuitJson3dPlacementViewer } from "./index.js"\n')
-  step(`Bundled the placement editor: ${PLACEMENT_EDITOR_PACKAGE}@${editor.version}`)
 }
 
 /** Older RunFrame runners omit the preview's plot-only option when forwarding props. */
@@ -265,5 +233,4 @@ export function bundleViewer(source: ViewerSource): void {
     `Bundled the circuit viewer: tscircuit ${tscircuit.version}, manifold-3d ${manifold.version}` +
       (jlcpcbQuote ? `, prices from ${JLCPCB_QUOTE_PACKAGE} ${jlcpcbQuote}` : ""),
   )
-  bundlePlacementEditor(source.placementEditor, resolved)
 }
