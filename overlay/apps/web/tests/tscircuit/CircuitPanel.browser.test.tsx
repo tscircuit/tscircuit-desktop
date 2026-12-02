@@ -6,6 +6,7 @@ import { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfaceCon
 import { CircuitSplitControl } from "../../src/tscircuit/CircuitSplitControl";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
 import { act, fakeTimers, render } from "../../test/render";
 import type { ComposerThreadTarget } from "~/composerDraftStore";
 import type { SavedCircuitBuild } from "../../src/tscircuit/savedCircuitBuild";
@@ -47,6 +48,12 @@ vi.mock(import("../../src/tscircuit/viewerFrame"), () => ({
   }),
 }));
 
+vi.mock(import("@tscircuit/3d-viewer-placement-editor"), () => ({
+  CircuitJson3dPlacementViewer: ({ circuitJson }) => (
+    <output data-testid="placement-input">{JSON.stringify(circuitJson)}</output>
+  ),
+}));
+
 // Keep the dialog boundary observable without opening external report destinations.
 vi.mock(import("../../src/tscircuit/AutorouterReportDialog"), () => ({
   AutorouterReportDialog: (props) => (
@@ -82,6 +89,7 @@ function Harness(props: ComponentProps<typeof CircuitPanel>) {
       )}
       <RightPanelSurfaceContent
         surface={surface}
+        surfaces={panel?.surfaces ?? []}
         activeSurfaceId={panel?.activeSurfaceId ?? null}
         threadRef={props.threadRef}
         environmentId={props.environmentId}
@@ -522,6 +530,67 @@ it("reuses both rendered panes on a repeat seek, including after Live", async ()
   expect(navigations).not.toHaveBeenCalled();
   expect(read.mock.calls.flat()).toEqual(["first", "third"]);
   expect(payloads()).toEqual([first]);
+});
+
+it("keeps saved builds read-only and opens Placement on the original Live circuit", async () => {
+  setup();
+  workspace.builds = [{ id: "archive:saved", at: 1, label: "Saved build", path: "saved" }];
+  workspace.read = async () => '[{"type":"pcb_board","pcb_board_id":"saved"}]';
+
+  await using screen = await render(<CircuitPanel {...props} />, { router: false });
+  const live = document.querySelector("iframe")!;
+  using posted = vi.spyOn(live.contentWindow!, "postMessage");
+  await act(() => ready(live));
+  await vi.waitFor(() =>
+    expect(posted.mock.lastCall?.[0]?.runframe_props?.mainComponentPath).toBe("index.tsx"),
+  );
+  await act(() => {
+    rendered(live);
+    send(live, { runframe_type: "runframe_event", runframe_event: { type: "run_completed" } });
+  });
+
+  const timeline = screen.getByRole("group", { name: "Build timeline" });
+  await timeline.getByRole("button", { name: "Build 1" }).click();
+  const historical = screen.getByRole("region", { name: "Historical primary view" });
+  await expect.element(historical).toBeVisible();
+  expect(historical.element().textContent).not.toContain("Placement");
+  expect(historical.element().textContent).not.toContain("Order");
+
+  await timeline.getByRole("button", { name: "Live" }).click();
+  expect(document.querySelector("iframe")).toBe(live);
+  const placement = screen.getByRole("button", { name: "Placement", exact: true });
+  if (placement.query()) {
+    await placement.click();
+  } else {
+    await screen.getByRole("button", { name: "More circuit views" }).click();
+    await page.getByRole("menuitem", { name: "Placement", exact: true }).click();
+  }
+  await vi.waitFor(() =>
+    expect(
+      posted.mock.calls.some(([message]) => message.tscircuit_desktop_type === "get_circuit_json"),
+    ).toBe(true),
+  );
+  const request = posted.mock.calls.find(
+    ([message]) => message.tscircuit_desktop_type === "get_circuit_json",
+  )![0];
+  await act(() =>
+    send(live, {
+      tscircuit_desktop_type: "circuit_json",
+      request_id: request.request_id,
+      ok: true,
+      circuit_json: [{ type: "pcb_board", pcb_board_id: "live-board" }],
+    }),
+  );
+  const editor = screen.getByTestId("placement-input");
+  await expect.element(editor).toHaveTextContent(/live-board/);
+  expect(editor.element().textContent).not.toContain("saved");
+  const editorNode = editor.element();
+  await timeline.getByRole("button", { name: "Build 1" }).click();
+  await expect.element(historical).toBeVisible();
+  expect(historical.element().textContent).not.toContain("Placement");
+  await timeline.getByRole("button", { name: "Live" }).click();
+  await expect.element(editor).toBeVisible();
+  expect(editor.element()).toBe(editorNode);
 });
 
 it("bounds retained viewers and rereads the mutable disk build", async () => {

@@ -1,10 +1,18 @@
-Exposes the native design file pickers to the renderer through the desktop bridge.
+Expose both the native KiCad picker and typed CircuitHub requests through the trusted desktop bridge.
 
 diff --git a/apps/desktop/src/preload.ts b/apps/desktop/src/preload.ts
-index a538b821ff77c2502c22439b40bfa7b67d94743b..8f4c76be6346b78128ab47610d466d412e96fab1 100644
+index a538b821ff77c2502c22439b40bfa7b67d94743b..ac54440e6945af621075b0f14774126c471750bf 100644
 --- a/apps/desktop/src/preload.ts
 +++ b/apps/desktop/src/preload.ts
-@@ -237,6 +237,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
+@@ -104,6 +104,7 @@ function unwrapEnsureSshEnvironmentResult(result: unknown) {
+ }
+ 
+ contextBridge.exposeInMainWorld("desktopBridge", {
++  circuithub: (request) => ipcRenderer.invoke(IpcChannels.CIRCUITHUB_CHANNEL, request),
+   getAppBranding: () => {
+     const result = ipcRenderer.sendSync(IpcChannels.GET_APP_BRANDING_CHANNEL);
+     if (typeof result !== "object" || result === null) {
+@@ -237,6 +238,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
      ipcRenderer.invoke(IpcChannels.SET_WSL_BACKEND_ENABLED_CHANNEL, enabled),
    setWslDistro: (distro) => ipcRenderer.invoke(IpcChannels.SET_WSL_DISTRO_CHANNEL, distro),
    setWslOnly: (enabled) => ipcRenderer.invoke(IpcChannels.SET_WSL_ONLY_CHANNEL, enabled),

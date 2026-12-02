@@ -1,7 +1,7 @@
-Exports the KiCad and Altium extension helpers used by the picker and viewer.
+Export both KiCad extension helpers and the shared CircuitHub account and quote workflow.
 
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index 9df772f66d238133484b213f76a6047df97c3b8f..cc80237ad4bacafa33764ae6e93a7bfa2a4699ae 100644
+index 9df772f66d238133484b213f76a6047df97c3b8f..07786d9199f42fde5a91b945b2dd0cb1caff69ba 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
 @@ -43,6 +43,14 @@
@@ -19,3 +19,22 @@ index 9df772f66d238133484b213f76a6047df97c3b8f..cc80237ad4bacafa33764ae6e93a7bfa
      "./projectFavicon": {
        "types": "./src/projectFavicon.ts",
        "import": "./src/projectFavicon.ts"
+@@ -550,6 +558,18 @@
+     "./speech": {
+       "types": "./src/speech.ts",
+       "import": "./src/speech.ts"
++    },
++    "./circuithub/api": {
++      "types": "./src/circuithub/api.ts",
++      "import": "./src/circuithub/api.ts"
++    },
++    "./circuithub/login": {
++      "types": "./src/circuithub/login.ts",
++      "import": "./src/circuithub/login.ts"
++    },
++    "./circuithub/service": {
++      "types": "./src/circuithub/service.ts",
++      "import": "./src/circuithub/service.ts"
+     }
+   },
+   "scripts": {
