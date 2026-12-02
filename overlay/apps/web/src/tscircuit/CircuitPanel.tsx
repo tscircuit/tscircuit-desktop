@@ -763,7 +763,6 @@ function CircuitPane(props: CircuitPaneProps) {
                     type="button"
                     size="xs"
                     variant="ghost"
-                    className="gap-1.5"
                     disabled={!supportsPlacement || placementSource === null || openingPlacement}
                     onClick={() => void openPlacement()}
                   >
@@ -776,8 +775,7 @@ function CircuitPane(props: CircuitPaneProps) {
             </Tooltip>
           ) : null}
           {showTimeline ? (
-            <Button type="button" size="xs" variant={canOpenTimeline ? "ghost" : "ghost-muted"} disabled={!canOpenTimeline}
-              className="gap-1.5 text-muted-foreground transition-colors duration-150 aria-expanded:bg-muted aria-expanded:text-foreground motion-reduce:transition-none"
+            <Button type="button" size="xs" variant={timelineOpen ? "secondary" : "ghost-muted"} disabled={!canOpenTimeline}
               title={steps.length < 2 ? "Available after two completed builds" : undefined}
               aria-expanded={timelineOpen} aria-controls={timelineId}
               onClick={() => setTimelineOpen((open) => !open)}>
