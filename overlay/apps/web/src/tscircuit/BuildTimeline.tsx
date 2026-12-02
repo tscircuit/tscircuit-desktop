@@ -1,7 +1,9 @@
 import type { EnvironmentId } from "@t3tools/contracts";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
+import { observeResize } from "~/lib/observeResize";
+import { BuildTimeRuler, buildPositions } from "./BuildTimeRuler";
 import { highlightBuild } from "./buildHighlights";
 import type { CircuitScreen } from "./circuitViews";
 import { readBuiltCircuitJson } from "./projectFsMap";
@@ -117,11 +119,27 @@ export function BuildTimeline(props: {
     return () => abort.abort();
   }, [open, selected, previous, environmentId, cwd]);
 
+  const rulerRef = useRef<HTMLDivElement>(null);
+  const [rulerWidth, setRulerWidth] = useState(640);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fit the time labels to the measured viewport
+  useEffect(() => {
+    const element = rulerRef.current;
+    if (!element) return;
+    const measure = () => setRulerWidth(element.clientWidth);
+    measure();
+    return observeResize([element], measure);
+  }, [visible, steps.length > 0]);
   if (!visible) return null;
-  const position = selected && cursor ? index + cursor.fraction : steps.length;
+  const positions = buildPositions(steps);
+  const start = positions[index] ?? steps.length;
+  const end = positions[index + 1] ?? steps.length;
+  const position = selected && cursor ? start + (end - start) * cursor.fraction : steps.length;
   const seek = (value: number) => {
-    const build = steps[Math.floor(value)];
-    setCursor(build ? { id: build.id, fraction: value % 1 } : null);
+    const i = positions.findLastIndex((point) => point <= value);
+    const build = steps[i];
+    const from = positions[i] ?? 0;
+    const to = positions[i + 1] ?? steps.length;
+    setCursor(build && value < steps.length ? { id: build.id, fraction: (value - from) / (to - from) } : null);
   };
   return <>
     {open && selected && (preview?.text ?
@@ -138,7 +156,9 @@ export function BuildTimeline(props: {
           <button type="button" disabled={!selected} onClick={() => setCursor(null)}>Back to live</button>
         </div>
         {steps.length ? <>
-          <div className="relative">
+          <div className={styles.ruler} ref={rulerRef}>
+            <BuildTimeRuler times={steps.map((build) => build.at)} positions={positions}
+              position={position} selectedIndex={index} width={rulerWidth} />
             <input className={styles.slider} type="range" aria-label="Scrub builds"
               min={0} max={steps.length} step="any" value={position}
               aria-valuetext={selected ? "Build " + (index + 1) : "Live"}
@@ -146,12 +166,10 @@ export function BuildTimeline(props: {
               onKeyDown={(event) => {
                 if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
                 event.preventDefault();
-                seek(Math.max(0, Math.min(steps.length, Math.floor(position) + (event.key === "ArrowRight" ? 1 : -1))));
+                const next = (index < 0 ? steps.length : index) + (event.key === "ArrowRight" ? 1 : -1);
+                seek(positions[Math.max(0, next)] ?? steps.length);
               }} />
-            <div aria-hidden className="pointer-events-none absolute inset-x-1.5 bottom-0 h-1">
-              {steps.map((build, i) => <i key={build.id} className="absolute size-1 -translate-x-1/2 rotate-45 bg-muted-foreground"
-                style={{ left: (i / steps.length) * 100 + "%" }} />)}
-            </div>
+
           </div>
           <small>{steps.length} completed {steps.length === 1 ? "build" : "builds"}</small>
         </> : <p>No completed builds for this file yet.</p>}

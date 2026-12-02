@@ -282,6 +282,10 @@ it("records completed preview builds under the opened circuit path and scrubs be
   const slider = screen.getByRole("slider", { name: "Scrub builds" });
   await expect.element(slider).toHaveAttribute("max", "2");
   const input = slider.element() as HTMLInputElement;
+  const ruler = input.parentElement!.querySelector("svg")!;
+  const labels = Array.from(ruler.querySelectorAll("text"), (label) => label.textContent);
+  expect(labels.some((label) => /^\d{2}:\d{2}:\d{2}$/.test(label ?? ""))).toBe(true);
+  expect(labels.at(-1)).toBe("Live");
   await act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "0.64");
     input.dispatchEvent(new Event("input", { bubbles: true }));

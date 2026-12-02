@@ -13,15 +13,13 @@
   border: 1px solid var(--border); border-left: none; border-bottom: none;
   border-top-right-radius: .6rem; background: var(--background);
 }
+.ruler { position: relative; margin-block: .25rem; border-radius: 3px; }
+.ruler:focus-within { outline: 2px solid var(--ring); }
 .slider {
-  appearance: none; width: 100%; height: 1.65rem; cursor: ew-resize;
-  background: repeating-linear-gradient(90deg,var(--border) 0 1px,transparent 1px 2%) center / 100% .35rem no-repeat;
+  appearance: none; position: absolute; inset: 0;
+  width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize;
 }
-.slider::-webkit-slider-runnable-track { height: 1px; background: var(--muted-foreground); }
-.slider::-webkit-slider-thumb {
-  appearance: none; width: 12px; height: 20px; margin-top: -9px;
-  background: #68b9fa; clip-path: polygon(0 0,100% 0,100% 38%,56% 60%,56% 100%,44% 100%,44% 60%,0 38%);
-}
+.slider::-webkit-slider-thumb { appearance: none; width: 18px; height: 40px; }
 @media (prefers-reduced-motion: reduce) {
   .timeline { transition: none; }
 }
