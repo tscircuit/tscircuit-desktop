@@ -119,11 +119,7 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
   await screen.getByRole("button", { name: "PCB", exact: true }).click();
   const pcbBounds = frame.getBoundingClientRect().toJSON();
   await expect.element(timeline).toHaveAttribute("aria-expanded", "false");
-  await timeline.click();
-  await expect.element(timeline).toHaveAttribute("aria-expanded", "true");
-  expect(frame.getBoundingClientRect().toJSON()).toEqual(pcbBounds);
-  await timeline.click();
-  await expect.element(timeline).toHaveAttribute("aria-expanded", "false");
+  await expect.element(timeline).toBeDisabled();
   await expect.element(screen.getByRole("button", { name: "Build timeline" })).not.toBeInTheDocument();
   await expect
     .element(screen.getByRole("button", { name: "Placement", exact: true }))
@@ -146,7 +142,7 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
     });
   });
   await screen.getByRole("button", { name: "PCB", exact: true }).click();
-  await expect.element(timeline).toBeEnabled();
+  await expect.element(timeline).toBeDisabled();
   expect(frame.getBoundingClientRect().toJSON()).toEqual(pcbBounds);
   await editPlacement.click();
   expect(loadPlacementCircuit).toHaveBeenCalledTimes(1);
@@ -270,13 +266,19 @@ it("records completed preview builds under the opened circuit path and scrubs be
   await act(() => rendered(frame));
   await screen.getByRole("button", { name: "PCB", exact: true }).click();
   const liveHeight = frame.getBoundingClientRect().height;
-  await screen.getByRole("button", { name: "Timeline", exact: true }).click();
-  expect(frame.getBoundingClientRect().height).toBe(liveHeight);
+  const toolbarButton = screen.getByRole("button", { name: "Timeline", exact: true });
+  await expect.element(toolbarButton).toBeDisabled();
   await finishBuild(5);
+  await expect.element(toolbarButton).toBeDisabled();
+  await expect.element(toolbarButton).toHaveAttribute("aria-expanded", "false");
   fixture.source += " // revised";
   await screen.rerender(panel(file, "edit"));
   await vi.waitFor(() => expect(posted.mock.calls.some(([m]) => m.runframe_props?.fsMap?.[file] === fixture.source)).toBe(true));
   await finishBuild(7);
+  await expect.element(toolbarButton).toBeEnabled();
+  await toolbarButton.click();
+  await expect.element(toolbarButton).toHaveAttribute("aria-expanded", "true");
+  expect(frame.getBoundingClientRect().height).toBe(liveHeight);
   const slider = screen.getByRole("slider", { name: "Scrub builds" });
   await expect.element(slider).toHaveAttribute("max", "2");
   const input = slider.element() as HTMLInputElement;
@@ -291,8 +293,7 @@ it("records completed preview builds under the opened circuit path and scrubs be
   await act(() => ready(document.querySelector("iframe")!));
   await act(() => rendered(document.querySelector("iframe")!));
   await screen.getByRole("button", { name: "PCB", exact: true }).click();
-  await screen.getByRole("button", { name: "Timeline", exact: true }).click();
-  await expect.element(screen.getByText("No completed builds for this file yet.")).toBeVisible();
+  await expect.element(toolbarButton).toBeDisabled();
   await screen.rerender(panel(file, "return"));
   await expect.element(screen.getByRole("button", { name: "PCB", exact: true })).toBeInTheDocument();
   await act(() => ready(document.querySelector("iframe")!));

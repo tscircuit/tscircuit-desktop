@@ -25,28 +25,61 @@ function HistoricalPreview({ text, screen }: { text: string; screen: CircuitScre
   </div>;
 }
 
+export function useTimelineSteps(input: {
+  environmentId: EnvironmentId;
+  cwd: string | undefined;
+  scope: string;
+  outputPath: string | null;
+  visible: boolean;
+}) {
+  const { environmentId, cwd, scope, outputPath, visible } = input;
+  const key = JSON.stringify([scope, outputPath]);
+  const [archives, setArchives] = useState<{ key: string; list: readonly TimelineBuild[] } | null>(null);
+  const session = useTimelineStore((state) => state.builds);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- query retained CLI build directories while its PCB toolbar is visible
+  useEffect(() => {
+    if (!visible || !cwd || !outputPath) return;
+    const abort = new AbortController();
+    let pending = false;
+    const refresh = async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        const list = await listArchivedBuilds({ environmentId, cwd, outputPath, signal: abort.signal });
+        if (!abort.signal.aborted) setArchives((old) =>
+          old?.key === key && old.list.length === list.length && old.list.every((b, i) => b.id === list[i]?.id)
+            ? old : { key, list });
+      } catch { /* Keep the last successful listing. */ }
+      finally { pending = false; }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 5000);
+    return () => { abort.abort(); window.clearInterval(timer); };
+  }, [visible, environmentId, cwd, outputPath, key]);
+
+
+  const retained = archives?.key === key ? archives.list : [];
+  return [...retained, ...session.filter((build) => build.scope === scope)].sort((a, b) => a.at - b.at);
+}
+
 export function BuildTimeline(props: {
   id: string;
   open: boolean;
   scope: string;
   cwd: string;
   environmentId: EnvironmentId;
-  outputPath: string | null;
+  steps: readonly TimelineBuild[];
   screen: CircuitScreen;
   source: string | CompletedViewerRun | null;
   frameRef: RefObject<HTMLIFrameElement | null>;
   targetOrigin: string;
   visible: boolean;
 }) {
-  const { scope, cwd, environmentId, outputPath, screen, source, frameRef, targetOrigin, visible } = props;
+  const { scope, cwd, environmentId, steps, screen, source, frameRef, targetOrigin, visible } = props;
   const { open } = props;
   const [highlights, setHighlights] = useState(false);
   const [cursor, setCursor] = useState<{ id: string; fraction: number } | null>(null);
   if (!open && cursor !== null) setCursor(null);
-  const [archives, setArchives] = useState<readonly TimelineBuild[]>([]);
-  const session = useTimelineStore((state) => state.builds);
-  const steps = [...archives, ...session.filter((b) => b.scope === scope)]
-    .sort((a, b) => a.at - b.at);
   const index = cursor ? steps.findIndex((b) => b.id === cursor.id) : -1;
   const selected = steps[index];
   const previous = highlights && index > 0 ? steps[index - 1] : undefined;
@@ -67,26 +100,6 @@ export function BuildTimeline(props: {
     }).catch(() => {});
     return () => abort.abort();
   }, [scope, source, frameRef, targetOrigin]);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- query retained CLI build directories while the timeline is open
-  useEffect(() => {
-    if (!open || !visible || !outputPath) return;
-    const abort = new AbortController();
-    let pending = false;
-    const refresh = async () => {
-      if (pending) return;
-      pending = true;
-      try {
-        const list = await listArchivedBuilds({ environmentId, cwd, outputPath, signal: abort.signal });
-        if (!abort.signal.aborted) setArchives((old) =>
-          old.length === list.length && old.every((b, i) => b.id === list[i]?.id) ? old : list);
-      } catch { /* Keep the last successful listing. */ }
-      finally { pending = false; }
-    };
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), 5000);
-    return () => { abort.abort(); window.clearInterval(timer); };
-  }, [open, visible, environmentId, cwd, outputPath]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- load just the selected artifact and optional comparison from the workspace
   useEffect(() => {

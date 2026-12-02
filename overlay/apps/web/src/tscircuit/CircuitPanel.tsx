@@ -87,7 +87,7 @@ import {
 } from "./runframeMessages";
 import { viewerFrame } from "./viewerFrame";
 import { secondCircuitView } from "./circuitSplit";
-import { BuildTimeline } from "./BuildTimeline";
+import { BuildTimeline, useTimelineSteps } from "./BuildTimeline";
 import { loadPlacementCircuit, placementSurfaceId } from "./placementSurface";
 
 /**
@@ -627,7 +627,13 @@ function CircuitPane(props: CircuitPaneProps) {
   const timelineId = useId();
   const [timelineOpen, setTimelineOpen] = useState(false);
   const showTimeline = view.screen === "pcb";
-  const canOpenTimeline = showTimeline && notice === null && !props.reporting && !!cwd && !!entryFile;
+  const timelineVisible = showTimeline && notice === null && !props.reporting && !!cwd && !!entryFile;
+  const timelineScope = JSON.stringify([props.environmentId, cwd, entryFile]);
+  const steps = useTimelineSteps({
+    environmentId: props.environmentId, cwd, scope: timelineScope,
+    outputPath: props.timelineOutput, visible: timelineVisible,
+  });
+  const canOpenTimeline = timelineVisible && steps.length >= 2;
   if (!canOpenTimeline && timelineOpen) setTimelineOpen(false);
   const showPlacementAction = entryFile !== null && (showTimeline || view.screen === "cad");
   const supportsPlacement =
@@ -770,6 +776,8 @@ function CircuitPane(props: CircuitPaneProps) {
           ) : null}
           {showTimeline ? (
             <Button type="button" size="xs" variant="ghost" disabled={!canOpenTimeline}
+              className="disabled:text-muted-foreground"
+              title={steps.length < 2 ? "Available after two completed builds" : undefined}
               aria-expanded={timelineOpen} aria-controls={timelineId}
               onClick={() => setTimelineOpen((open) => !open)}>
               Timeline
@@ -818,18 +826,18 @@ function CircuitPane(props: CircuitPaneProps) {
         ) : null}
         {entryFile && cwd && (
           <BuildTimeline
-            key={JSON.stringify([props.environmentId, cwd, entryFile])}
-            scope={JSON.stringify([props.environmentId, cwd, entryFile])}
+            key={timelineScope}
+            scope={timelineScope}
             id={timelineId}
             open={timelineOpen}
             environmentId={props.environmentId}
             cwd={cwd}
-            outputPath={props.timelineOutput}
+            steps={steps}
             screen={view.screen}
             source={props.reportOwner ? placementSource : null}
             frameRef={frameRef}
             targetOrigin={VIEWER_FRAME.targetOrigin}
-            visible={canOpenTimeline}
+            visible={timelineVisible}
           />
         )}
       </div>
