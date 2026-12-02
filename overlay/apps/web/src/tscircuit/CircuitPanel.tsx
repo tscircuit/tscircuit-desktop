@@ -15,7 +15,7 @@ import {
 import { isCircuitJsonPath } from "./circuitSurface";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { CheckIcon, EllipsisIcon, ShoppingCart } from "lucide-react";
+import { CheckIcon, EllipsisIcon, HistoryIcon, PencilIcon, ShoppingCart } from "lucide-react";
 import {
   type Dispatch,
   type RefObject,
@@ -763,9 +763,11 @@ function CircuitPane(props: CircuitPaneProps) {
                     type="button"
                     size="xs"
                     variant="ghost"
+                    className="gap-1.5"
                     disabled={!supportsPlacement || placementSource === null || openingPlacement}
                     onClick={() => void openPlacement()}
                   >
+                    <PencilIcon aria-hidden="true" className="size-3.5" />
                     {openingPlacement ? "Opening Placement…" : "Edit Placement"}
                   </Button>
                 }
@@ -775,9 +777,11 @@ function CircuitPane(props: CircuitPaneProps) {
           ) : null}
           {showTimeline ? (
             <Button type="button" size="xs" variant={canOpenTimeline ? "ghost" : "ghost-muted"} disabled={!canOpenTimeline}
+              className="gap-1.5 text-muted-foreground transition-colors duration-150 aria-expanded:bg-muted aria-expanded:text-foreground motion-reduce:transition-none"
               title={steps.length < 2 ? "Available after two completed builds" : undefined}
               aria-expanded={timelineOpen} aria-controls={timelineId}
               onClick={() => setTimelineOpen((open) => !open)}>
+              <HistoryIcon aria-hidden="true" className="size-3.5" />
               Timeline
             </Button>
           ) : null}
