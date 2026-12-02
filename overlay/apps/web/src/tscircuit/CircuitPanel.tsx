@@ -198,7 +198,7 @@ export function useBuiltCircuit(input: {
   readonly contextKey?: string | null;
   readonly latestArchiveId?: string | null;
 }): BuiltCircuit {
-  const { environmentId, cwd, visible, workspaceMutationId, latestArchiveId } = input;
+  const { environmentId, cwd, visible, workspaceMutationId, latestArchiveId = null } = input;
   const path = input.build?.path ?? null;
   const sourceHash = input.build?.sourceHash ?? null;
   const scope = JSON.stringify([environmentId, cwd, input.contextKey]);
@@ -208,6 +208,8 @@ export function useBuiltCircuit(input: {
     readonly sourceHash: string | null;
     /** The workspace mutation this look was made for. */
     readonly revision: string | null;
+    /** The latest CLI archive observed when the file was checked. */
+    readonly archiveId: string | null;
     readonly files: ViewerFiles | null;
   } | null>(null);
   const answer =
@@ -241,9 +243,17 @@ export function useBuiltCircuit(input: {
             return sameBuild &&
               previous.files === files &&
               previous.sourceHash === sourceHash &&
-              previous.revision === workspaceMutationId
+              previous.revision === workspaceMutationId &&
+              previous.archiveId === latestArchiveId
               ? previous
-              : { scope, path, sourceHash, revision: workspaceMutationId, files };
+              : {
+                  scope,
+                  path,
+                  sourceHash,
+                  revision: workspaceMutationId,
+                  archiveId: latestArchiveId,
+                  files,
+                };
           });
         })
         .finally(() => {
