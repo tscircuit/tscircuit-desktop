@@ -13,7 +13,7 @@ export function buildPositions(steps: readonly { at: number }[]): number[] {
   return offsets.map((offset, i) => i === offsets.length - 1 ? steps.length - 1 : offset * factor);
 }
 
-const clock = new Intl.DateTimeFormat(undefined, {
+export const timelineClock = new Intl.DateTimeFormat(undefined, {
   hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
 });
 
@@ -63,7 +63,7 @@ export function BuildTimeRuler(props: {
         const divisions = Math.max(1, Math.round((right - left) / 13));
         return <g key={time}>
           <text x={left} y="16" textAnchor={i === 0 ? "start" : "middle"} fill="var(--color-zinc-200)">
-            {clock.format(time)}
+            {timelineClock.format(time)}
           </text>
           <path d={`M${left} 22V34`} stroke="var(--color-zinc-400)" />
           {Array.from({ length: divisions - 1 }, (_, j) => {

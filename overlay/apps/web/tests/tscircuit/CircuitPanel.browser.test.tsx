@@ -292,7 +292,9 @@ it("records completed preview builds under the opened circuit path and scrubs be
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await expect.element(slider).toHaveValue("0.64");
-  await expect.element(slider).toHaveAttribute("aria-valuetext", "Build 1");
+  const selectedTime = input.getAttribute("aria-valuetext");
+  expect(selectedTime).toMatch(/^\d{2}:\d{2}:\d{2}$/);
+  expect(selectedTime).toBe(labels[0]);
   await screen.rerender(panel("index.tsx", "other"));
   await expect.element(screen.getByRole("button", { name: "PCB", exact: true })).toBeInTheDocument();
   await act(() => ready(document.querySelector("iframe")!));

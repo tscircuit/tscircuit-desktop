@@ -2,7 +2,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { useEffect, useState } from "react";
 import type { RefObject } from "react";
 
-import { BuildTimeRuler, buildPositions } from "./BuildTimeRuler";
+import { BuildTimeRuler, buildPositions, timelineClock } from "./BuildTimeRuler";
 import { highlightBuild } from "./buildHighlights";
 import type { CircuitScreen } from "./circuitViews";
 import { readBuiltCircuitJson } from "./projectFsMap";
@@ -83,6 +83,7 @@ export function BuildTimeline(props: {
   if (!open && cursor !== null) setCursor(null);
   const index = cursor ? steps.findIndex((b) => b.id === cursor.id) : -1;
   const selected = steps[index];
+  const selectedTime = selected ? timelineClock.format(selected.at) : "Live";
   const previous = highlights && index > 0 ? steps[index - 1] : undefined;
   const [preview, setPreview] = useState<{ id: string; text: string | null } | null>(null);
 
@@ -139,7 +140,7 @@ export function BuildTimeline(props: {
     <div id={props.id} className={`${styles.timeline} text-xs`} data-open={open}>
       <div className={styles.body} inert={!open} aria-hidden={!open}>
         <div className="flex items-center gap-3">
-          <span className="mr-auto">{selected ? "Build " + (index + 1) + " · " + new Date(selected.at).toLocaleTimeString() : "Live"}</span>
+          <span className="mr-auto">{selectedTime}</span>
           <button type="button" aria-pressed={highlights} disabled={index < 1}
             onClick={() => setHighlights(!highlights)}>Highlights</button>
           <button type="button" disabled={!selected} onClick={() => setCursor(null)}>Back to live</button>
@@ -150,7 +151,7 @@ export function BuildTimeline(props: {
               position={position} selectedIndex={index} />
             <input className={styles.slider} type="range" aria-label="Scrub builds"
               min={0} max={steps.length} step="any" value={position}
-              aria-valuetext={selected ? "Build " + (index + 1) : "Live"}
+              aria-valuetext={selectedTime}
               onChange={(event) => seek(event.currentTarget.valueAsNumber)}
               onKeyDown={(event) => {
                 if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
@@ -160,7 +161,6 @@ export function BuildTimeline(props: {
               }} />
 
           </div>
-          <small>{steps.length} completed {steps.length === 1 ? "build" : "builds"}</small>
         </> : <p>No completed builds for this file yet.</p>}
       </div>
     </div>
