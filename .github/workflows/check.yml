@@ -41,14 +41,17 @@ jobs:
           package_json_file: .t3code/package.json
       - run: node scripts/setup.ts
 
+      - name: Install Chromium for browser checks
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 10
+        run: node .t3code/apps/web/node_modules/playwright/cli.js install --with-deps --only-shell chromium
+
       - name: Capture the PR preview
         id: preview
         if: github.event_name == 'pull_request'
         continue-on-error: true
         timeout-minutes: 5
-        run: |
-          node .t3code/apps/web/node_modules/playwright/cli.js install --with-deps --only-shell chromium
-          node scripts/review-preview.ts --screenshots "$RUNNER_TEMP/ui-preview"
+        run: node scripts/review-preview.ts --screenshots "$RUNNER_TEMP/ui-preview"
 
       - uses: actions/upload-artifact@v4
         id: upload-preview
@@ -78,7 +81,23 @@ jobs:
 
       - name: CircuitHub account-linking browser tests
         if: github.event_name == 'pull_request'
-        run: node scripts/run.ts --dir apps/web vp test run --project browser tests/tscircuit/CircuithubQuotePanel.browser.test.tsx
+        run: node scripts/run.ts --dir apps/web vp test run --project browser tests/tscircuit/CircuithubQuotePanel.browser.test.tsx tests/tscircuit/ProviderConnections.browser.test.tsx
+
+      - name: Capture previous provider sign-in UI
+        if: github.event_name == 'pull_request'
+        run: |
+          git -C .t3code show tscircuit-base:apps/web/src/components/chat/ModelPickerContent.tsx > .t3code/apps/web/src/components/chat/ModelPickerContentBefore.tsx
+          cp scripts/fixtures/provider-connections/before.browser.test.tsx .t3code/apps/web/tests/tscircuit/provider-connections-before.browser.test.tsx
+          trap 'rm -f .t3code/apps/web/src/components/chat/ModelPickerContentBefore.tsx .t3code/apps/web/tests/tscircuit/provider-connections-before.browser.test.tsx' EXIT
+          node scripts/run.ts --dir apps/web vp test run --project browser tests/tscircuit/provider-connections-before.browser.test.tsx
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: provider-connections-ui
+          path: .t3code/apps/web/tests/tscircuit/__screenshots__/provider-connections/*.png
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Capture CircuitHub before and after
         if: github.event_name == 'pull_request'

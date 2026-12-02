@@ -1,0 +1,98 @@
+Detect first CLI login and keep provider initialization working when credential directory creation or watching fails.
+
+diff --git a/apps/server/src/provider/Drivers/CodexDriver.test.ts b/apps/server/src/provider/Drivers/CodexDriver.test.ts
+index 597be85623115efb3d0b18b9a4cb79280b0263ba..065f5fbf3337f934156187fb6b954f30e8ec46be 100644
+--- a/apps/server/src/provider/Drivers/CodexDriver.test.ts
++++ b/apps/server/src/provider/Drivers/CodexDriver.test.ts
+@@ -809,11 +809,68 @@ it.layer(layerTest)("CodexDriver", (it) => {
+     { skip: windowsHost },
+   );
+ 
++  it.effect.each(["makeDirectory", "watch"] as const)(
++    "initializes when credential %s fails",
++    (operation) =>
++      Effect.gen(function* () {
++        const fs = yield* FileSystem.FileSystem;
++        const parent = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-watch-error-" });
++        const codexHome = NodePath.join(parent, "credentials");
++        const failed = yield* Deferred.make<void>();
++        const deny = Deferred.succeed(failed, undefined).pipe(
++          Effect.andThen(
++            Effect.fail(
++              PlatformError.systemError({
++                _tag: "PermissionDenied",
++                module: "FileSystem",
++                method: operation,
++                pathOrDescriptor: codexHome,
++              }),
++            ),
++          ),
++        );
++        const instanceId = ProviderInstanceId.make("codex-watch-error");
++        const driver = yield* CodexDriver.create({
++          instanceId,
++          displayName: "Codex watch error",
++          enabled: true,
++          environment: [],
++          config: { ...CodexDriver.defaultConfig(), homePath: codexHome },
++        }).pipe(
++          Effect.provideService(FileSystem.FileSystem, {
++            ...fs,
++            makeDirectory: (path, options) =>
++              operation === "makeDirectory" && path === codexHome
++                ? deny
++                : fs.makeDirectory(path, options),
++            watch: (path) =>
++              operation === "watch" && path === codexHome ? Stream.unwrap(deny) : fs.watch(path),
++          }),
++          Effect.provideService(
++            ChildProcessSpawner.ChildProcessSpawner,
++            ChildProcessSpawner.make(() =>
++              Effect.fail(
++                PlatformError.badArgument({
++                  module: "ChildProcessSpawner",
++                  method: "spawn",
++                  description: "The fixture has no Codex executable",
++                }),
++              ),
++            ),
++          ),
++        );
++        yield* Deferred.await(failed);
++        expect(driver.instanceId).toBe(instanceId);
++        expect(driver.auth).toBeDefined();
++      }).pipe(Effect.scoped),
++  );
++
+   it.effect("probes again when auth.json in the Codex home changes", () =>
+     Effect.gen(function* () {
+       const fs = yield* FileSystem.FileSystem;
+-      const codexHome = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-auth-watch-" });
+-      const watchedPath = yield* Deferred.make<string>();
++      const parent = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-auth-watch-" });
++      const codexHome = NodePath.join(parent, "first-login");
++      const watchedPath = yield* Deferred.make<{ path: string; exists: boolean }>();
+       const homeEvents = yield* Queue.unbounded<FileSystem.WatchEvent>();
+       const probes = yield* Queue.unbounded<void>();
+       yield* CodexDriver.create({
+@@ -828,7 +885,10 @@ it.layer(layerTest)("CodexDriver", (it) => {
+           ...fs,
+           watch: (path) =>
+             Stream.unwrap(
+-              Deferred.succeed(watchedPath, path).pipe(Effect.as(Stream.fromQueue(homeEvents))),
++              Effect.gen(function* () {
++                yield* Deferred.succeed(watchedPath, { path, exists: yield* fs.exists(path) });
++                return Stream.fromQueue(homeEvents);
++              }),
+             ),
+         }),
+         Effect.provideService(
+@@ -849,7 +909,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
+           ),
+         ),
+       );
+-      expect(yield* Deferred.await(watchedPath)).toBe(codexHome);
++      expect(yield* Deferred.await(watchedPath)).toEqual({ path: codexHome, exists: true });
+       yield* Queue.take(probes);
+ 
+       yield* Queue.offer(homeEvents, { _tag: "Update", path: "auth.json" });

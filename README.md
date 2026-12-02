@@ -146,6 +146,12 @@ The row of views is the app's, not RunFrame's. The app tells RunFrame which view
 
 To change the icon, edit `branding/app-icon.svg` and run `sh branding/make-icons.sh`, then `npm run export`.
 
+### Provider sign-in
+
+Open the model picker and choose Codex to sign in with ChatGPT, authorize a remote device, or see sign-in progress without leaving your thread. For remote providers, the picker displays the authorization code and links to the browser authorization page. Models refresh after authorization. Settings → Providers also supports account management and sign-out.
+
+Provider credentials remain on the machine running the provider CLI. Each regular PR preview currently has its own provider home; signing in does not yet carry across builds.
+
 ### CircuitHub quotes
 
 Uploading/importing a design saves its CircuitHub project and revision before pricing begins. Each quantity is then requested separately, with its own six-minute quote budget. Completed prices and the missing-quantity list are saved after every response. If a quantity fails or is cancelled, use **Refresh prices** to retry the remaining quantities on that saved revision without uploading the design again. Shared-service callers that submit a batch also receive completed prices and the uploaded revision in a failed response.

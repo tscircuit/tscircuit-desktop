@@ -1,0 +1,105 @@
+Expose Codex CLI authorization and detect first external login without letting optional credential watching block provider startup.
+
+diff --git a/apps/server/src/provider/Drivers/CodexDriver.ts b/apps/server/src/provider/Drivers/CodexDriver.ts
+index f2bfa4082dcbf56789125dfd2946f66d779593c9..554bc37a1f952568123349740873527f647251ac 100644
+--- a/apps/server/src/provider/Drivers/CodexDriver.ts
++++ b/apps/server/src/provider/Drivers/CodexDriver.ts
+@@ -1,5 +1,5 @@
+ import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
+-import { CodexSettings, ProviderDriverKind } from "@t3tools/contracts";
++import { CodexSettings, ProviderDriverKind, ProviderSetupError } from "@t3tools/contracts";
+ import * as Digest from "effect/crypto/Digest";
+ import * as SecureRandom from "effect/crypto/SecureRandom";
+ import type * as Signature from "effect/crypto/Signature";
+@@ -56,6 +56,7 @@ import {
+   materializeCodexShadowHome,
+   resolveCodexHomeLayout,
+ } from "./CodexHomeLayout.ts";
++import { makeCodexCliAuth } from "../CodexCliAuth.ts";
+ import { makeManagedCodexProvider } from "./CodexManagedProvider.ts";
+ import { codexUsageReader } from "./codexUsage.ts";
+ import * as CodexInstallation from "../CodexInstallation.ts";
+@@ -196,13 +197,25 @@ export const CodexDriver: ProviderDriver<
+         : config,
+     );
+     const continuationIdentity = codexContinuationIdentity(homeLayout);
+-    const stampIdentity = withInstanceIdentity({
++    const identity = withInstanceIdentity({
+       instanceId,
+       driverKind: DRIVER_KIND,
+       displayName,
+       accentColor,
+       continuationGroupKey: continuationIdentity.continuationKey,
+     });
++    const stampIdentity = (draft: Parameters<typeof identity>[0]) => {
++      const provider = identity(draft);
++      return {
++        ...provider,
++        setup: {
++          ...provider.setup,
++          canInstall: provider.setup?.canInstall ?? false,
++          canAuthenticate: true,
++        },
++        auth: { ...provider.auth, canLogout: true },
++      };
++    };
+     yield* materializeCodexShadowHome(homeLayout).pipe(
+       Effect.mapError(
+         (cause) =>
+@@ -354,6 +367,29 @@ export const CodexDriver: ProviderDriver<
+     // until the outcome, and bound the wait so a hung app-server cannot hold the account lock.
+     // Auth overlays use effectiveHomePath; the continuation key would conflate them with shared homes.
+     const accountKey = homeLayout.effectiveHomePath ?? homeLayout.sharedHomePath;
++    const auth = yield* makeCodexCliAuth({
++      instanceId,
++      credentialKey: accountKey,
++      openClient: withCodexAppServerClient({
++        binaryPath: effectiveConfig.binaryPath,
++        homePath: accountKey,
++        launchArgs: resolveCodexLaunchArgs(effectiveConfig.launchArgs, processEnv),
++        cwd: yield* HostProcess.HomeDirectory,
++        environment: processEnv,
++      }).pipe(
++        Effect.map(({ client }) => client),
++        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
++        Effect.mapError(
++          () =>
++            new ProviderSetupError({
++              instanceId,
++              operation: "start",
++              detail: "Could not start Codex. Check the executable in provider settings.",
++            }),
++        ),
++      ),
++      onChanged: snapshot.refresh.pipe(Effect.ignoreCause({ log: true }), Effect.asVoid),
++    });
+     const consumeResetCredit: NonNullable<ProviderInstance["consumeResetCredit"]> = () =>
+       resetCreditCoordinator
+         .redeem(accountKey, (idempotencyKey) =>
+@@ -404,10 +440,14 @@ export const CodexDriver: ProviderDriver<
+ 
+     // `codex login` and `codex logout` rewrite auth.json outside T3.
+     if (effectiveConfig.enabled) {
+-      yield* fileSystem.watch(accountKey).pipe(
+-        Stream.filter((event) => pathService.basename(event.path) === "auth.json"),
+-        Stream.debounce(Duration.millis(250)),
+-        Stream.runForEach(() => snapshot.refresh.pipe(Effect.ignoreCause({ log: true }))),
++      yield* fileSystem.makeDirectory(accountKey, { recursive: true }).pipe(
++        Effect.andThen(() =>
++          fileSystem.watch(accountKey).pipe(
++            Stream.filter((event) => pathService.basename(event.path) === "auth.json"),
++            Stream.debounce(Duration.millis(250)),
++            Stream.runForEach(() => snapshot.refresh.pipe(Effect.ignoreCause({ log: true }))),
++          ),
++        ),
+         Effect.catchReason("PlatformError", "NotFound", () => Effect.void),
+         Effect.ignoreCause({ log: true }),
+         Effect.forkScoped,
+@@ -422,6 +462,7 @@ export const CodexDriver: ProviderDriver<
+       enabled,
+       snapshot,
+       snapshotForCwd,
++      auth,
+       consumeResetCredit,
+       orchestrationAdapter,
+       textGeneration,
