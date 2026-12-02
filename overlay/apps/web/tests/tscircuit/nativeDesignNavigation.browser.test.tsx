@@ -8,11 +8,12 @@ import CircuitPanel from "../../src/tscircuit/CircuitPanel";
 import { circuitTabFile } from "../../src/tscircuit/circuitSurface";
 import { withFocusedNativeDesignFile } from "../../src/tscircuit/nativeDesignPrompt";
 
-const { entries, read, readAltium, refresh } = vi.hoisted(() => ({
+const { entries, read, readAltium, refresh, archiveRead } = vi.hoisted(() => ({
   entries: [] as ProjectEntry[],
   read: vi.fn(),
   readAltium: vi.fn(),
   refresh: vi.fn(),
+  archiveRead: vi.fn(),
 }));
 vi.mock(import("../../src/components/files/projectFilesQueryState"), async (original) => ({
   ...(await original()),
@@ -26,10 +27,25 @@ vi.mock(import("../../src/components/files/projectFilesQueryState"), async (orig
 vi.mock(import("../../src/tscircuit/projectFsMap"), async (original) => ({
   ...(await original()),
   readWorkspacePreviewFile: read,
+  loadProjectFsMap: async () => ({
+    fsMap: { "index.tsx": "export default () => <board />", "package.json": "{}" },
+    hashedFiles: null,
+    truncated: false,
+  }),
+  readBuiltCircuitJson: archiveRead,
+}));
+vi.mock(import("../../src/tscircuit/circuitBuildHistory"), () => ({
+  loadCircuitBuildHistory: async () => [
+    { id: "archive:old", at: 1, path: "old/circuit.json", label: "Saved build" },
+  ],
 }));
 vi.mock(import("../../src/tscircuit/readAltiumFile"), () => ({ readAltiumFile: readAltium }));
 vi.mock(import("../../src/tscircuit/viewerFrame"), () => ({
-  viewerFrame: () => ({ src: "about:blank", sandbox: "allow-scripts", targetOrigin: "*" }),
+  viewerFrame: () => ({
+    src: "about:blank",
+    sandbox: "allow-scripts allow-same-origin",
+    targetOrigin: "*",
+  }),
 }));
 
 const thread = { environmentId: "pair-test", threadId: "pair-thread" } as ScopedThreadRef;
@@ -41,8 +57,9 @@ const source = `(kicad_pcb (version 20241229) (generator "pcbnew")
   (footprint "C" (layer "F.Cu") (at 2 2)
     (path "/sheet-id/symbol-id") (sheetfile "Child.kicad_sch")))`;
 
-function Workspace(props: { revision: string }) {
+function Workspace(props: { revision: string; hidden?: boolean }) {
   const path = useRightPanelStore((s) => circuitTabFile(s.byThreadKey[scopedThreadKey(thread)]!));
+  if (props.hidden) return null;
   return (
     <CircuitPanel
       environmentId={thread.environmentId}
@@ -174,4 +191,96 @@ it("opens a project sheet, retargets the prompt and refreshes native Altium chan
   await screen.getByRole("button", { name: "PCB", exact: true }).click();
   await screen.getByRole("button", { name: "Schematic", exact: true }).click();
   await expect.element(screen.getByRole("button", { name: "Power.SchDoc" })).toBeVisible();
+});
+
+it("retains a paused TSX archive across native companion navigation and discards a delayed read", async () => {
+  entries.splice(
+    0,
+    entries.length,
+    ...[board, schematic].map((path) => ({ path, kind: "file" as const })),
+  );
+  read.mockImplementation(async (_env, _cwd, path: string) => ({
+    contents:
+      path === board
+        ? source
+        : '(kicad_sch (version 20250114) (generator "eeschema") (lib_symbols) (text "CompanionSource" (at 0 0 0)))',
+  }));
+  let finishOld!: (text: string) => void;
+  const snapshot = '[{"type":"pcb_board","pcb_board_id":"frozen"}]';
+  archiveRead
+    .mockReset()
+    .mockResolvedValue(snapshot)
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishOld = resolve;
+        }),
+    );
+  useRightPanelStore.getState().openFile(thread, "index.tsx");
+  // The same store-backed file boundary is used by the real Circuit surface.
+  await using screen = await render(<Workspace revision="paused-archive" />, { router: false });
+  await screen.getByRole("button", { name: "Play playback" }).click();
+  await screen.getByRole("button", { name: "Pause playback" }).click();
+  await expect.element(screen.getByText("Loading saved build…", { exact: true })).toBeVisible();
+  // Files replaces the Circuit surface and unmounts its panel in Desktop.
+  await screen.rerender(<Workspace revision="files" hidden />);
+  await act(() => {
+    useRightPanelStore.getState().openFile(thread, board);
+  });
+  await screen.rerender(<Workspace revision="native" />);
+  await expect
+    .element(screen.getByRole("group", { name: "Build history" }))
+    .not.toBeInTheDocument();
+  await act(async () => {
+    finishOld('[{"type":"pcb_board","pcb_board_id":"stale"}]');
+  });
+  await screen.getByRole("button", { name: "Schematic", exact: true }).click();
+  expect(withFocusedNativeDesignFile("Edit this", thread)).toContain(JSON.stringify(schematic));
+  await screen.getByRole("button", { name: "Source", exact: true }).click();
+  await expect.element(screen.getByText(/CompanionSource/).first()).toBeVisible();
+  await screen.getByRole("button", { name: "PCB", exact: true }).click();
+  expect(withFocusedNativeDesignFile("Edit this", thread)).toContain(JSON.stringify(board));
+  await screen.getByRole("button", { name: "Source", exact: true }).click();
+  await screen.rerender(<Workspace revision="files-again" hidden />);
+  await act(() => {
+    useRightPanelStore.getState().openFile(thread, "index.tsx");
+  });
+  await screen.rerender(<Workspace revision="restored" />);
+  await expect
+    .element(screen.getByRole("combobox", { name: "Saved build" }))
+    .toHaveValue("archive:old");
+  const live = document.querySelector<HTMLIFrameElement>(
+    '[aria-label="Primary circuit view"] iframe',
+  )!;
+  using livePosts = vi.spyOn(live.contentWindow!, "postMessage");
+  const ready = (frame: HTMLIFrameElement) =>
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        source: frame.contentWindow,
+        data: {
+          runframe_type: "runframe_ready_to_receive",
+          runframe_capabilities: ["show_header", "active_tab", "render_events"],
+        },
+      }),
+    );
+  await act(() => ready(live));
+  const historical = document.querySelector<HTMLIFrameElement>(
+    '[aria-label="Historical primary view"] iframe',
+  )!;
+  using historyPosts = vi.spyOn(historical.contentWindow!, "postMessage");
+  await act(() => ready(historical));
+  await vi.waitFor(() =>
+    expect(historyPosts.mock.lastCall?.[0]?.runframe_props.fsMap["playback.circuit.json"]).toBe(
+      snapshot,
+    ),
+  );
+  expect(historyPosts.mock.lastCall?.[0]?.runframe_props.activeTab).toBe("schematic");
+  expect(livePosts.mock.calls.some(([data]) => data?.runframe_props?.fsMap)).toBe(false);
+  expect(withFocusedNativeDesignFile("Edit this", thread)).toBe("Edit this");
+  expect(circuitTabFile(useRightPanelStore.getState().byThreadKey[scopedThreadKey(thread)]!)).toBe(
+    "index.tsx",
+  );
+  await screen.getByRole("button", { name: "Back to live" }).click();
+  await screen.getByRole("button", { name: "Source", exact: true }).click();
+  await expect.element(screen.getByText(/export default/).first()).toBeVisible();
 });
