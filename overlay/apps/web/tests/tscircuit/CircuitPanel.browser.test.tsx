@@ -429,6 +429,68 @@ it("opens saved builds in both panes without rerunning live source or accepting 
     .not.toBeInTheDocument();
 });
 
+it("jumps straight to a build dot and keeps both preview panes during a pending seek", async () => {
+  setup();
+  workspace.builds = [
+    { id: "archive:first", at: 1, label: "Saved build", path: "first" },
+    { id: "archive:second", at: 2, label: "Saved build", path: "second" },
+    { id: "archive:third", at: 3, label: "Saved build", path: "third" },
+    { id: "archive:disk", at: null, label: "Latest disk build", path: "disk" },
+  ];
+  const first = '[{"type":"pcb_board","pcb_board_id":"first"}]';
+  const third = '[{"type":"pcb_board","pcb_board_id":"third"}]';
+  let finishThird!: (text: string) => void;
+  const read = vi.fn((path: string) => {
+    if (path === "first") return Promise.resolve(first);
+    if (path === "third")
+      return new Promise<string>((resolve) => {
+        finishThird = resolve;
+      });
+    return Promise.resolve(null);
+  });
+  workspace.read = read;
+  await using screen = await render(<CircuitPanel {...props} split />, { router: false });
+  const timeline = screen.getByRole("group", { name: "Build timeline" });
+  await expect
+    .element(timeline.getByRole("button", { name: "Live" }))
+    .toHaveAttribute("aria-current", "step");
+  expect(document.querySelectorAll('[aria-label="Build timeline"] button')).toHaveLength(4);
+  const live = Array.from(document.querySelectorAll("iframe"));
+  await timeline.getByRole("button", { name: "Build 1" }).click();
+  const historyFrames = () =>
+    Array.from(
+      document.querySelectorAll<HTMLIFrameElement>('[aria-label="Historical design"] iframe'),
+    );
+  await vi.waitFor(() => expect(historyFrames()).toHaveLength(2));
+  const previous = historyFrames();
+  using posted = vi.spyOn(previous[0]!.contentWindow!, "postMessage");
+  await act(() => ready(previous[0]!));
+  const payloads = () =>
+    posted.mock.calls.flatMap(
+      ([message]) => message?.runframe_props?.fsMap?.["playback.circuit.json"] ?? [],
+    );
+  await vi.waitFor(() => expect(payloads()).toEqual([first]));
+  await timeline.getByRole("button", { name: "Build 3" }).click();
+  await expect
+    .element(timeline.getByRole("button", { name: "Build 3" }))
+    .toHaveAttribute("aria-current", "step");
+  await expect
+    .element(screen.getByText("Loading saved build… Showing the previous build."))
+    .toBeVisible();
+  expect(historyFrames()[0]).toBe(previous[0]);
+  expect(historyFrames()[1]).toBe(previous[1]);
+  expect(payloads()).toEqual([first]);
+  expect(read.mock.calls.flat().filter((path) => path === "second")).toEqual([]);
+  await act(() => finishThird(third));
+  await vi.waitFor(() => expect(payloads()).toEqual([first, third]));
+  expect(historyFrames()[0]).toBe(previous[0]);
+  expect(historyFrames()[1]).toBe(previous[1]);
+  await timeline.getByRole("button", { name: "Live" }).click();
+  expect(document.querySelectorAll("iframe")).toHaveLength(2);
+  expect(document.querySelectorAll("iframe")[0]).toBe(live[0]);
+  expect(document.querySelectorAll("iframe")[1]).toBe(live[1]);
+});
+
 it("waits for saved builds to load, pauses and resumes playback, and refreshes history while open", async () => {
   setup();
   const build = (id: string): SavedCircuitBuild => ({
@@ -475,9 +537,8 @@ it("waits for saved builds to load, pauses and resumes playback, and refreshes h
     build("sixth"),
   ];
   await act(() => vi.advanceTimersByTime(3_000));
-  await expect
-    .element(screen.getByRole("slider", { name: "Build timeline" }))
-    .toHaveAttribute("max", "6");
+  const timeline = screen.getByRole("group", { name: "Build timeline" });
+  await expect.element(timeline.getByRole("button", { name: "Build 6" })).toBeVisible();
   await expect.element(picker).toHaveValue("archive:newer");
   await screen.getByRole("button", { name: /(?:Play|Resume) playback/ }).click();
   await act(() => vi.advanceTimersByTime(1_500));

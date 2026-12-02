@@ -481,7 +481,7 @@ function ProjectCircuitPanel(
     scope: historyScope,
     selection,
   });
-  const snapshotText = archive.text;
+  const snapshotText = archive.text ?? archive.previousText;
   const historicalFiles =
     snapshotText === null
       ? null
@@ -592,6 +592,16 @@ function CircuitPanes(props: CircuitPanesProps) {
   const selected = playback?.selected;
   const archive = playback?.archive ?? { loading: false, text: null };
   const historicalFiles = playback?.files ?? null;
+  const showHistorical = selectedId !== null && (!archive.loading || historicalFiles !== null);
+  const archiveStatus = archive.loading
+    ? historicalFiles === null
+      ? "Loading saved build…"
+      : "Loading saved build… Showing the previous build."
+    : selected === undefined
+      ? "Saved build no longer available. Back to live returns to the current design."
+      : archive.text === null
+        ? "Saved build unavailable · the file is missing, unreadable, too large, or has no drawable circuit."
+        : "Saved build · read-only";
   return (
     <div
       className="flex min-h-0 min-w-0 flex-1 flex-col divide-y divide-border/60 bg-background"
@@ -599,7 +609,7 @@ function CircuitPanes(props: CircuitPanesProps) {
     >
       <div
         className="flex min-h-0 flex-1 flex-col divide-y divide-border/60"
-        style={selectedId === null ? undefined : { display: "none" }}
+        style={showHistorical ? { display: "none" } : undefined}
         inert={selectedId !== null}
       >
         <CircuitPane
@@ -611,7 +621,7 @@ function CircuitPanes(props: CircuitPanesProps) {
               : viewerFiles
           }
           reportOwner
-          showOrder={!native}
+          showOrder={!native && selectedId === null}
           historical={false}
           nativeError={props.nativeError}
           companion={props.companion}
@@ -649,65 +659,57 @@ function CircuitPanes(props: CircuitPanesProps) {
         )}
       </div>
       {selectedId === null ? null : (
-        <div className="flex min-h-0 flex-1 flex-col" aria-label="Historical design">
-          <p role="status" className="border-b px-3 py-2 text-xs">
-            {archive.loading
-              ? "Loading saved build…"
-              : selected === undefined
-                ? "Saved build no longer available. Back to live returns to the current design."
-                : archive.text === null
-                  ? "Saved build unavailable · the file is missing, unreadable, too large, or has no drawable circuit."
-                  : "Saved build · read-only"}
-          </p>
-          {archive.loading ? (
-            <div className="flex min-h-0 flex-1 items-center justify-center">
-              <Notice title="Loading saved build" busy />
-            </div>
-          ) : (
-            <>
-              <CircuitPaneWithLocalState
-                project={project}
-                entryFile={entryFile}
-                viewerFiles={historicalFiles}
-                reportOwner={false}
-                showOrder={false}
-                reporting={false}
-                historical
-                companion={undefined}
-                onOpenCompanion={openCompanion}
-                cwd={cwd}
-                failed={false}
-                composerDraftTarget={props.composerDraftTarget}
-                threadRef={props.threadRef}
-                initialView={
-                  canBePreferred(viewStateForFile(panelState, entryFile).screen)
-                    ? (viewStateForFile(panelState, entryFile).screen as CircuitViewId)
-                    : "schematic"
-                }
-                persistPreference={false}
-                label="Historical primary view"
-              />
-              {!props.split ? null : (
-                <CircuitPaneWithLocalState
-                  project={project}
-                  entryFile={entryFile}
-                  viewerFiles={historicalFiles}
-                  reportOwner={false}
-                  showOrder={false}
-                  reporting={false}
-                  historical
-                  companion={undefined}
-                  onOpenCompanion={openCompanion}
-                  cwd={cwd}
-                  failed={false}
-                  composerDraftTarget={props.composerDraftTarget}
-                  threadRef={props.threadRef}
-                  initialView={secondCircuitView(viewStateForFile(panelState, entryFile))}
-                  persistPreference={false}
-                  label="Historical secondary view"
-                />
-              )}
-            </>
+        <p role="status" className="border-b px-3 py-2 text-xs">
+          {archiveStatus}
+        </p>
+      )}
+      {!showHistorical ? null : (
+        <div
+          key={historyScope}
+          className="flex min-h-0 flex-1 flex-col"
+          aria-label="Historical design"
+        >
+          <CircuitPaneWithLocalState
+            project={project}
+            entryFile={entryFile}
+            viewerFiles={historicalFiles}
+            reportOwner={false}
+            showOrder={false}
+            reporting={false}
+            historical
+            companion={undefined}
+            onOpenCompanion={openCompanion}
+            cwd={cwd}
+            failed={false}
+            composerDraftTarget={props.composerDraftTarget}
+            threadRef={props.threadRef}
+            initialView={
+              canBePreferred(viewStateForFile(panelState, entryFile).screen)
+                ? (viewStateForFile(panelState, entryFile).screen as CircuitViewId)
+                : "schematic"
+            }
+            persistPreference={false}
+            label="Historical primary view"
+          />
+          {!props.split ? null : (
+            <CircuitPaneWithLocalState
+              project={project}
+              entryFile={entryFile}
+              viewerFiles={historicalFiles}
+              reportOwner={false}
+              showOrder={false}
+              reporting={false}
+              historical
+              companion={undefined}
+              onOpenCompanion={openCompanion}
+              cwd={cwd}
+              failed={false}
+              composerDraftTarget={props.composerDraftTarget}
+              threadRef={props.threadRef}
+              initialView={secondCircuitView(viewStateForFile(panelState, entryFile))}
+              persistPreference={false}
+              label="Historical secondary view"
+            />
           )}
         </div>
       )}
