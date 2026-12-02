@@ -292,7 +292,7 @@ it("reuses the split live previews across TSX files and repeated returns from hi
     await screen.getByRole("combobox", { name: "Saved build" }).selectOptions("archive:saved");
     await vi.waitFor(() => expect(frames()).toHaveLength(4));
     await screen.getByRole("button", { name: "Back to live" }).click();
-    expect(frames()).toHaveLength(2);
+    expect(frames()).toHaveLength(4);
     expect(frames()[0]).toBe(first);
     expect(frames()[1]).toBe(second);
   }
@@ -388,7 +388,9 @@ it("opens saved builds in both panes without rerunning live source or accepting 
   await expect.element(screen.getByText("Loading saved build…", { exact: true })).toBeVisible();
   await screen.getByRole("combobox", { name: "Saved build" }).selectOptions("archive:newer");
   const historyFrames = () =>
-    document.querySelectorAll<HTMLIFrameElement>('[aria-label="Historical design"] iframe');
+    document.querySelectorAll<HTMLIFrameElement>(
+      '[aria-label="Historical design"]:not([hidden]) iframe',
+    );
   await vi.waitFor(() => expect(historyFrames()).toHaveLength(2));
   const first = historyFrames()[0]!;
   const second = historyFrames()[1]!;
@@ -429,7 +431,7 @@ it("opens saved builds in both panes without rerunning live source or accepting 
     .not.toBeInTheDocument();
 });
 
-it("jumps straight to a build dot and keeps both preview panes during a pending seek", async () => {
+it("reuses both rendered panes on a repeat seek, including after Live", async () => {
   setup();
   workspace.builds = [
     { id: "archive:first", at: 1, label: "Saved build", path: "first" },
@@ -459,7 +461,9 @@ it("jumps straight to a build dot and keeps both preview panes during a pending 
   await timeline.getByRole("button", { name: "Build 1" }).click();
   const historyFrames = () =>
     Array.from(
-      document.querySelectorAll<HTMLIFrameElement>('[aria-label="Historical design"] iframe'),
+      document.querySelectorAll<HTMLIFrameElement>(
+        '[aria-label="Historical design"]:not([hidden]) iframe',
+      ),
     );
   await vi.waitFor(() => expect(historyFrames()).toHaveLength(2));
   const previous = historyFrames();
@@ -495,10 +499,61 @@ it("jumps straight to a build dot and keeps both preview panes during a pending 
     }),
   );
   expect(payloads()).toEqual([first]);
+  // Reopening the old build must not read bytes, navigate either frame, or rerun the viewer.
+  const firstWindow = previous[0]!.contentWindow;
+  const navigations = vi.fn();
+  previous[0]!.addEventListener("load", navigations);
+  await timeline.getByRole("button", { name: "Build 1" }).click();
+  expect(historyFrames()).toEqual(previous);
+  await expect.element(screen.getByText("Saved build · read-only")).toBeVisible();
   await timeline.getByRole("button", { name: "Live" }).click();
-  expect(document.querySelectorAll("iframe")).toHaveLength(2);
+  expect(historyFrames()).toHaveLength(0);
   expect(document.querySelectorAll("iframe")[0]).toBe(live[0]);
   expect(document.querySelectorAll("iframe")[1]).toBe(live[1]);
+  await timeline.getByRole("button", { name: "Build 3" }).click();
+  expect(historyFrames()).toEqual(replacement);
+  await timeline.getByRole("button", { name: "Build 1" }).click();
+  expect(historyFrames()).toEqual(previous);
+  expect(previous[0]!.contentWindow).toBe(firstWindow);
+  expect(navigations).not.toHaveBeenCalled();
+  expect(read.mock.calls.flat()).toEqual(["first", "third"]);
+  expect(payloads()).toEqual([first]);
+});
+
+it("bounds retained viewers and rereads the mutable disk build", async () => {
+  setup();
+  const paths = ["first", "second", "third", "fourth", "disk"];
+  workspace.builds = paths.map((path, index) => ({
+    id: `archive:${path}`,
+    at: path === "disk" ? null : index + 1,
+    label: path,
+    path,
+  }));
+  const read = vi.fn(async (path: string) => JSON.stringify([{ type: "pcb_board", id: path }]));
+  workspace.read = read;
+  await using screen = await render(<CircuitPanel {...props} />, { router: false });
+  const picker = screen.getByRole("combobox", { name: "Saved build" });
+  const choose = async (path: string) => {
+    await picker.selectOptions(`archive:${path}`);
+    await expect.element(screen.getByText("Saved build · read-only")).toBeVisible();
+  };
+
+  for (const path of ["first", "second", "third", "first", "fourth"]) await choose(path);
+  expect(document.querySelectorAll('[aria-label="Historical design"] iframe')).toHaveLength(3);
+  await choose("second");
+  await choose("disk");
+  await choose("second");
+  await choose("disk");
+
+  expect(read.mock.calls.flat()).toEqual([
+    "first",
+    "second",
+    "third",
+    "fourth",
+    "second",
+    "disk",
+    "disk",
+  ]);
 });
 
 it("waits for saved builds to load, pauses and resumes playback, and refreshes history while open", async () => {

@@ -65,48 +65,81 @@ export function useCircuitBuildHistory(input: {
   };
 }
 
+// Each cached build can keep two sandboxed viewers alive in split mode.
+const MAX_RETAINED_BUILDS = 3;
+
+interface LoadedSnapshot {
+  readonly revision: number;
+  readonly path: string;
+  readonly text: string;
+}
+
 export function useSavedCircuitBuild(input: {
   readonly environmentId: EnvironmentId;
   readonly cwd: string | undefined;
-  readonly path: string | null;
+  readonly build: SavedCircuitBuild | undefined;
   readonly scope: string | null;
   readonly selection: object | null;
 }) {
-  const { environmentId, cwd, path, scope, selection } = input;
-  const key = JSON.stringify([environmentId, cwd, path, scope]);
+  const { environmentId, cwd, build, scope, selection } = input;
+  const path = build?.path ?? null;
+  const immutable = build?.at != null;
+  const cacheScope = JSON.stringify([environmentId, cwd, scope]);
   const [found, setFound] = useState<{
-    key: string;
-    path: string;
-    scope: string | null;
+    scope: string;
+    revision: number;
     selection: object | null;
-    text: string | null;
+    path: string;
+    snapshot: LoadedSnapshot | null;
+    retained: ReadonlyArray<LoadedSnapshot>;
   } | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches one immutable historical artifact; scope/selection changes abort and discard late reads
+  const local = found?.scope === cacheScope ? found : null;
+  const cached = immutable ? local?.retained.find((snapshot) => snapshot.path === path) : undefined;
+  const current = local !== null && local.selection === selection && local.path === path;
+  if (local !== null && cached !== undefined && !current) {
+    setFound({
+      ...local,
+      path: cached.path,
+      selection,
+      snapshot: cached,
+      retained: [cached, ...local.retained.filter((item) => item !== cached)],
+    });
+  }
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads an archive; selection changes cancel stale reads
   useEffect(() => {
-    if (!cwd || path === null) return;
+    if (!cwd || path === null || cached !== undefined) return;
     const abort = new AbortController();
-    readBuiltCircuitJson(environmentId, cwd, path, abort.signal)
-      .then((text) => {
-        if (!abort.signal.aborted)
-          setFound({
-            key,
-            path,
-            scope,
-            selection,
-            text: text !== null && isDrawableCircuitBuild(text) ? text : null,
-          });
-      })
-      .catch(() => {
-        if (!abort.signal.aborted) setFound({ key, path, scope, selection, text: null });
+    const store = (text: string | null) => {
+      if (abort.signal.aborted) return;
+      setFound((previous) => {
+        const revision = (previous?.revision ?? 0) + 1;
+        const snapshot = text === null ? null : { revision, path, text };
+        const retained = previous?.scope === cacheScope ? previous.retained : [];
+        return {
+          scope: cacheScope,
+          revision,
+          path,
+          selection,
+          snapshot,
+          retained:
+            snapshot === null || !immutable
+              ? retained
+              : [snapshot, ...retained].slice(0, MAX_RETAINED_BUILDS),
+        };
       });
+    };
+    readBuiltCircuitJson(environmentId, cwd, path, abort.signal)
+      .then((text) => store(text !== null && isDrawableCircuitBuild(text) ? text : null))
+      .catch(() => store(null));
     return () => abort.abort();
-  }, [environmentId, cwd, path, key, scope, selection]);
-  const current = found?.key === key && found.selection === selection;
-  const loading = path !== null && !current;
-  const shown = current || (loading && found?.scope === scope) ? found : null;
+  }, [environmentId, cwd, path, cacheScope, selection, immutable, cached]);
+  const loading = path !== null && !current && cached === undefined;
+  const displayed = cached ?? (current || loading ? local?.snapshot : null) ?? null;
+  const retained = local?.retained ?? [];
   return {
     loading,
-    text: current ? found.text : null,
-    displayed: shown?.text != null ? { path: shown.path, text: shown.text } : null,
+    displayed,
+    retained:
+      displayed !== null && !retained.includes(displayed) ? [...retained, displayed] : retained,
   };
 }

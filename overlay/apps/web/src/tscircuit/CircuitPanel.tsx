@@ -477,12 +477,10 @@ function ProjectCircuitPanel(
   const archive = useSavedCircuitBuild({
     environmentId,
     cwd,
-    path: selected?.path ?? null,
+    build: selected,
     scope: historyScope,
     selection,
   });
-  const historicalFiles =
-    archive.displayed === null ? null : archivedViewerFiles(archive.displayed);
   const select = (id: string | null) => {
     if (id === null) setLiveRequested(true);
     if (historyScope !== null)
@@ -531,7 +529,6 @@ function ProjectCircuitPanel(
         selectedId,
         selected,
         archive,
-        files: historicalFiles,
         select,
         failed: savedBuilds.failed,
       }}
@@ -553,8 +550,7 @@ interface CircuitPlayback {
   readonly steps: ReadonlyArray<SavedCircuitBuild>;
   readonly selectedId: string | null;
   readonly selected: SavedCircuitBuild | undefined;
-  readonly archive: { readonly loading: boolean; readonly text: string | null };
-  readonly files: ViewerFiles | null;
+  readonly archive: ReturnType<typeof useSavedCircuitBuild>;
   readonly select: (id: string | null) => void;
   readonly failed: boolean;
 }
@@ -593,16 +589,16 @@ function CircuitPanes(props: CircuitPanesProps) {
   const selectedId = reporting ? null : (playback?.selectedId ?? null);
   const historyScope = playback?.scope;
   const selected = playback?.selected;
-  const archive = playback?.archive ?? { loading: false, text: null };
-  const historicalFiles = playback?.files ?? null;
-  const showHistorical = selectedId !== null && (!archive.loading || historicalFiles !== null);
-  const archiveStatus = archive.loading
-    ? historicalFiles === null
+  const archive = playback?.archive;
+  const displayed = archive?.displayed ?? null;
+  const showHistorical = selectedId !== null && (!archive?.loading || displayed !== null);
+  const archiveStatus = archive?.loading
+    ? displayed === null
       ? "Loading saved build…"
       : "Loading saved build… Showing the previous build."
     : selected === undefined
       ? "Saved build no longer available. Back to live returns to the current design."
-      : archive.text === null
+      : displayed === null
         ? "Saved build unavailable · the file is missing, unreadable, too large, or has no drawable circuit."
         : "Saved build · read-only";
   return (
@@ -666,56 +662,31 @@ function CircuitPanes(props: CircuitPanesProps) {
           {archiveStatus}
         </p>
       )}
-      {!showHistorical ? null : (
-        <div
-          key={`historical:${historyScope}`}
-          className="flex min-h-0 flex-1 flex-col"
-          aria-label="Historical design"
-        >
-          <CircuitPaneWithLocalState
+      {/* Never move a retained iframe in the DOM: moving it reloads its document. */}
+      {archive?.retained
+        .toSorted((left, right) => left.revision - right.revision)
+        .map((snapshot) => (
+          <HistoricalCircuitPanes
+            key={JSON.stringify([historyScope, snapshot.revision])}
+            active={showHistorical && displayed === snapshot}
+            snapshot={snapshot}
             project={project}
             entryFile={entryFile}
-            viewerFiles={historicalFiles}
-            reportOwner={false}
-            showOrder={false}
-            reporting={false}
-            historical
-            companion={undefined}
-            onOpenCompanion={openCompanion}
             cwd={cwd}
-            failed={false}
             composerDraftTarget={props.composerDraftTarget}
             threadRef={props.threadRef}
-            initialView={
-              canBePreferred(viewStateForFile(panelState, entryFile).screen)
-                ? (viewStateForFile(panelState, entryFile).screen as CircuitViewId)
-                : "schematic"
-            }
-            persistPreference={false}
-            label="Historical primary view"
+            split={props.split === true}
+            primaryView={viewStateForFile(panelState, entryFile)}
           />
-          {!props.split ? null : (
-            <CircuitPaneWithLocalState
-              project={project}
-              entryFile={entryFile}
-              viewerFiles={historicalFiles}
-              reportOwner={false}
-              showOrder={false}
-              reporting={false}
-              historical
-              companion={undefined}
-              onOpenCompanion={openCompanion}
-              cwd={cwd}
-              failed={false}
-              composerDraftTarget={props.composerDraftTarget}
-              threadRef={props.threadRef}
-              initialView={secondCircuitView(viewStateForFile(panelState, entryFile))}
-              persistPreference={false}
-              label="Historical secondary view"
-            />
-          )}
+        ))}
+      {showHistorical && displayed === null ? (
+        <div className="flex min-h-0 flex-1 items-center justify-center">
+          <Notice
+            title="Build unavailable"
+            description="No drawable Circuit JSON is available for this build."
+          />
         </div>
-      )}
+      ) : null}
       {playback?.failed && !reporting ? (
         <p role="status" className="px-3 py-2 text-xs">
           Couldn't refresh saved builds. Refocus the app to retry.
@@ -725,12 +696,70 @@ function CircuitPanes(props: CircuitPanesProps) {
         <CircuitPlaybackControls
           key={historyScope}
           steps={playback.steps}
-          loading={archive.loading}
+          loading={archive?.loading ?? false}
           selectedId={selectedId}
           onSelect={playback.select}
           visible={visible}
         />
       )}
+    </div>
+  );
+}
+
+function HistoricalCircuitPanes({
+  active,
+  snapshot,
+  project,
+  entryFile,
+  cwd,
+  composerDraftTarget,
+  threadRef,
+  split,
+  primaryView,
+}: Pick<
+  CircuitPanesProps,
+  "project" | "entryFile" | "cwd" | "composerDraftTarget" | "threadRef" | "split"
+> & {
+  readonly active: boolean;
+  readonly snapshot: Parameters<typeof archivedViewerFiles>[0];
+  readonly primaryView: CircuitPanelState["view"];
+}) {
+  const files = archivedViewerFiles(snapshot);
+  const paneProps = {
+    project,
+    entryFile,
+    viewerFiles: files,
+    reportOwner: false,
+    showOrder: false,
+    reporting: false,
+    historical: true,
+    companion: undefined,
+    onOpenCompanion: () => {},
+    cwd,
+    failed: false,
+    composerDraftTarget,
+    threadRef,
+    persistPreference: false,
+  };
+  return (
+    <div
+      hidden={!active}
+      style={active ? undefined : { display: "none" }}
+      className="flex min-h-0 flex-1 flex-col"
+      aria-label="Historical design"
+    >
+      <CircuitPaneWithLocalState
+        {...paneProps}
+        initialView={canBePreferred(primaryView.screen) ? primaryView.screen : "schematic"}
+        label="Historical primary view"
+      />
+      {split ? (
+        <CircuitPaneWithLocalState
+          {...paneProps}
+          initialView={secondCircuitView(primaryView)}
+          label="Historical secondary view"
+        />
+      ) : null}
     </div>
   );
 }
@@ -878,12 +907,7 @@ function CircuitPane(props: CircuitPaneProps) {
       />
       <div className="relative flex min-h-0 flex-1 flex-col">
         <CircuitViewer
-          // An already-started static preview does not reliably repaint another archive.
-          // Keep the pane and its selected tab; recreate only the renderer for a new snapshot.
-          key={JSON.stringify([
-            viewerAttempt,
-            props.historical ? viewerFiles?.mainComponentPath : null,
-          ])}
+          key={viewerAttempt}
           file={entryFile}
           files={viewerFiles}
           screen={view.screen}
