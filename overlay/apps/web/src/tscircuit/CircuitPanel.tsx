@@ -15,7 +15,7 @@ import {
 import { isCircuitJsonPath } from "./circuitSurface";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { CheckIcon, EllipsisIcon, ExternalLinkIcon, ShoppingCart } from "lucide-react";
+import { CheckIcon, EllipsisIcon, ShoppingCart } from "lucide-react";
 import {
   type Dispatch,
   type RefObject,
@@ -766,8 +766,7 @@ function CircuitPane(props: CircuitPaneProps) {
                     disabled={!supportsPlacement || placementSource === null || openingPlacement}
                     onClick={() => void openPlacement()}
                   >
-                    {openingPlacement ? "Opening Placement…" : "Edit placement"}
-                    <ExternalLinkIcon aria-hidden />
+                    {openingPlacement ? "Opening Placement…" : "Edit Placement"}
                   </Button>
                 }
               />

@@ -117,7 +117,7 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
   );
 
   const tools = screen.getByRole("group", { name: "Circuit tools" });
-  const editPlacement = tools.getByRole("button", { name: "Edit placement", exact: true });
+  const editPlacement = tools.getByRole("button", { name: "Edit Placement", exact: true });
   const timeline = tools.getByRole("button", { name: "Timeline", exact: true });
   await screen.getByRole("button", { name: "PCB", exact: true }).click();
   const pcbBounds = frame.getBoundingClientRect().toJSON();
