@@ -2,6 +2,9 @@
   "into": "apps/web/public/tscircuit-viewer",
   "tscircuit": "latest",
   "manifold": "3.5.1",
-  "placementEditor": "0.0.1",
+  "placementEditor": {
+    "repository": "https://github.com/tscircuit/3d-viewer-placement-editor.git",
+    "commit": "6f26c02fc7b8c198bfaa609a6b4fd7841a61f778"
+  },
   "jlcpcbQuote": "latest"
 }

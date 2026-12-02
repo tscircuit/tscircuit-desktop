@@ -375,7 +375,7 @@ test("the viewer named in viewer.json is bundled from npm packages, and never ex
     "manifold.wasm": Buffer.from([0, 97, 115, 109]),
   })
   const placementDir = "apps/web/src/tscircuit/.placement-editor"
-  publishToFakeRegistry(registry, "@tscircuit/circuit-json-3d-placement-viewer", "0.0.1", {
+  publishToFakeRegistry(registry, "@tscircuit/3d-viewer-placement-editor", "0.0.1", {
     "dist/index.js": "export const CircuitJson3dPlacementViewer = () => null",
     "dist/index.css": ".placement-viewer {}",
     "dist/model-chunk.js": "export default {}",

@@ -15,6 +15,7 @@
  * are listed in the checkout's .git/info/exclude, so `export` never copies
  * them into overlay/.
  */
+import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -30,8 +31,8 @@ export interface ViewerSource {
   tscircuit: string
   /** Version of the manifold-3d npm package. It has to be the one RunFrame's 3D viewer asks for. */
   manifold: string
-  /** Version of the optional PCB placement editor to bundle from npm. */
-  placementEditor?: string
+  /** npm version or pinned source revision of the optional PCB placement editor. */
+  placementEditor?: string | PlacementEditorSource
   /**
    * Version or tag of @tscircuit/circuit-json-to-jlcpcb-quote, which prices a board in the Order pane.
    * The viewer fetches it when a price is asked for; the build only settles which version.
@@ -43,6 +44,11 @@ export interface ViewerSource {
   jscdn?: string
 }
 
+interface PlacementEditorSource {
+  repository: string
+  commit: string
+}
+
 interface Sources {
   registry: string
   /** Where downloads are kept between runs. */
@@ -52,7 +58,7 @@ interface Sources {
 const DEFAULT_REGISTRY = "https://registry.npmjs.org"
 const DEFAULT_JSCDN = "https://jscdn.tscircuit.com"
 const JLCPCB_QUOTE_PACKAGE = "@tscircuit/circuit-json-to-jlcpcb-quote"
-const PLACEMENT_EDITOR_PACKAGE = "@tscircuit/circuit-json-3d-placement-viewer"
+const PLACEMENT_EDITOR_PACKAGE = "@tscircuit/3d-viewer-placement-editor"
 const PLACEMENT_EDITOR_DIR = "apps/web/src/tscircuit/.placement-editor"
 
 export const viewerFile = join(repoRoot, "viewer.json")
@@ -175,22 +181,71 @@ function excludeFromCheckoutGit(path: string): void {
   appendFileSync(excludeFile, `${current.endsWith("\n") || current === "" ? "" : "\n"}/${path}\n`)
 }
 
-function bundlePlacementEditor(version: string | undefined, sources: Sources): void {
+/** Builds the browser distribution while the editor is awaiting its first npm release. */
+function buildPlacementEditor(source: PlacementEditorSource, cacheDir: string): string {
+  const { repository, commit } = source
+  if (!/^[0-9a-f]{40}$/.test(commit)) fail("The placement editor source needs a full Git commit SHA.")
+  const cached = join(cacheDir, `placement-editor-${commit}`)
+  if (existsSync(cached)) return cached
+
+  const cwd = mkdtempSync(join(cacheDir, ".placement-editor-"))
+  const options = { cwd, stdio: "inherit" } as const
+  try {
+    step(`Building the placement editor at ${commit.slice(0, 10)}`)
+    execFileSync("git", ["init", "--quiet"], options)
+    execFileSync("git", ["fetch", "--quiet", "--depth", "1", "--", repository, commit], options)
+    execFileSync("git", ["checkout", "--quiet", "--detach", commit], options)
+
+    const bun = ["exec", "--yes", "--package=bun@1.4.5", "--", "bun"]
+    for (const args of [[...bun, "install", "--frozen-lockfile"], [...bun, "run", "build"]]) {
+      if (process.platform === "win32") {
+        // npm is a command script on Windows. Its arguments here are all fixed.
+        execFileSync("cmd.exe", ["/d", "/c", "npm", ...args], options)
+      } else {
+        execFileSync("npm", args, options)
+      }
+    }
+
+    const dist = join(cwd, "dist")
+    for (const file of ["index.js", "index.css"]) {
+      if (!existsSync(join(dist, file))) throw new Error(`The placement editor build did not produce dist/${file}.`)
+    }
+    try {
+      renameSync(dist, cached)
+    } catch (error) {
+      if (!existsSync(cached)) throw error
+    }
+    return cached
+  } finally {
+    rmSync(cwd, { recursive: true, force: true })
+  }
+}
+
+function bundlePlacementEditor(source: ViewerSource["placementEditor"], sources: Sources): void {
   excludeFromCheckoutGit(PLACEMENT_EDITOR_DIR)
   const target = join(checkoutDir, PLACEMENT_EDITOR_DIR)
   rmSync(target, { recursive: true, force: true })
-  if (version === undefined) return
+  if (source === undefined) return
 
-  const editor = fetchPackage(PLACEMENT_EDITOR_PACKAGE, version, sources, true)
-  if (editor === null) {
-    step(`Placement is unavailable until ${PLACEMENT_EDITOR_PACKAGE}@${version} is published`)
-    return
+  let dist: string
+  let revision: string
+  if (typeof source === "string") {
+    const editor = fetchPackage(PLACEMENT_EDITOR_PACKAGE, source, sources, true)
+    if (editor === null) {
+      step(`Placement is unavailable until ${PLACEMENT_EDITOR_PACKAGE}@${source} is published`)
+      return
+    }
+    dist = join(editor.directory, "dist")
+    revision = editor.version
+  } else {
+    dist = buildPlacementEditor(source, sources.cacheDir)
+    revision = source.commit.slice(0, 10)
   }
 
-  cpSync(join(editor.directory, "dist"), target, { recursive: true })
+  cpSync(dist, target, { recursive: true })
   // Vite bundles the editor with the app's React and loads it only when Placement is opened.
   writeFileSync(join(target, "desktop-entry.js"), 'import "./index.css"\nexport { CircuitJson3dPlacementViewer } from "./index.js"\n')
-  step(`Bundled the placement editor: ${PLACEMENT_EDITOR_PACKAGE}@${editor.version}`)
+  step(`Bundled the placement editor: ${PLACEMENT_EDITOR_PACKAGE}@${revision}`)
 }
 
 /** Older RunFrame runners omit the preview's plot-only option when forwarding props. */
