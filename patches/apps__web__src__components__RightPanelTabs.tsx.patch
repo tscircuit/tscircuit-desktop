@@ -1,7 +1,7 @@
-Lists Circuit and Order in the empty-panel launcher and the "+" menu, and gives each tab its title and icon. The pieces come from apps/web/src/tscircuit/.
+Lists Circuit, Order and CircuitHub in the empty-panel launcher and the "+" menu, and gives each tab its title and icon. The pieces come from apps/web/src/tscircuit/.
 
 diff --git a/apps/web/src/components/RightPanelTabs.tsx b/apps/web/src/components/RightPanelTabs.tsx
-index b08f5031903c86d04be86f84e1a7d7d20beacd5d..5e8f7c63aeed957941fdaa1c8235d1dde1047f9e 100644
+index b08f5031903c86d04be86f84e1a7d7d20beacd5d..910218072310ca3dc483e78d206e8db5da2d97ed 100644
 --- a/apps/web/src/components/RightPanelTabs.tsx
 +++ b/apps/web/src/components/RightPanelTabs.tsx
 @@ -106,6 +106,8 @@ import { resolvePullRequestState } from "./pullRequest/pullRequestPresentation";
@@ -18,7 +18,7 @@ index b08f5031903c86d04be86f84e1a7d7d20beacd5d..5e8f7c63aeed957941fdaa1c8235d1dd
    onAddDiff: () => void;
    onAddFiles: () => void;
 +  /** tscircuit desktop: absent where there is no thread to open a circuit for. */
-+  onAddTscircuitTab?: ((kind: "circuit" | "order") => void) | undefined;
++  onAddTscircuitTab?: ((kind: "circuit" | "order" | "circuithub") => void) | undefined;
    onAddPullRequest: () => void;
    onAddPullRequests: () => void;
    onAddDevice: () => void;
@@ -27,7 +27,7 @@ index b08f5031903c86d04be86f84e1a7d7d20beacd5d..5e8f7c63aeed957941fdaa1c8235d1dd
    onAddDiff: () => void;
    onAddFiles: () => void;
 +  /** tscircuit desktop: absent where there is no thread to open a circuit for. */
-+  onAddTscircuitTab?: ((kind: "circuit" | "order") => void) | undefined;
++  onAddTscircuitTab?: ((kind: "circuit" | "order" | "circuithub") => void) | undefined;
    onAddPullRequest: () => void;
    onAddPullRequests: () => void;
    onAddDevice: () => void;
@@ -39,7 +39,7 @@ index b08f5031903c86d04be86f84e1a7d7d20beacd5d..5e8f7c63aeed957941fdaa1c8235d1dd
      {
        label: "Diff",
        icon: FileDiff,
-@@ -596,6 +603,10 @@ function surfaceTitle(
+@@ -596,6 +603,12 @@ function surfaceTitle(
        return surface.title ?? surface.target?.name ?? "Device";
      case "side-chat":
        return "Side chat";
@@ -47,21 +47,24 @@ index b08f5031903c86d04be86f84e1a7d7d20beacd5d..5e8f7c63aeed957941fdaa1c8235d1dd
 +      return circuitTabTitle(surface);
 +    case "order":
 +      return "Order";
++    case "circuithub":
++      return "CircuitHub";
      case "preview": {
        const snapshot = surface.resourceId ? sessions[surface.resourceId] : null;
        if (!snapshot || snapshot.navStatus._tag === "Idle") return "Browser";
-@@ -686,6 +697,10 @@ function SurfaceIcon({
+@@ -686,6 +699,11 @@ function SurfaceIcon({
        return <PullRequestGlyph.link className="size-3 shrink-0" />;
      case "side-chat":
        return <SideChatTabIcon environmentId={environmentId} threadId={surface.threadId} />;
 +    case "circuit":
 +      return <CircuitTabIcon />;
 +    case "order":
++    case "circuithub":
 +      return <OrderTabIcon />;
      case "device":
        return surface.target?.platform === "ios" ? (
          <AppleIcon className="size-3 shrink-0" />
-@@ -1122,6 +1137,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
+@@ -1122,6 +1140,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
        disabledReason: SURFACE_DISABLED_REASONS.files,
        onClick: props.onAddFiles,
      },
@@ -69,7 +72,7 @@ index b08f5031903c86d04be86f84e1a7d7d20beacd5d..5e8f7c63aeed957941fdaa1c8235d1dd
      {
        label: "Diff",
        icon: FileDiff,
-@@ -1545,6 +1561,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
+@@ -1545,6 +1564,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
              onAddTerminal={props.onAddTerminal}
              onAddDiff={props.onAddDiff}
              onAddFiles={props.onAddFiles}

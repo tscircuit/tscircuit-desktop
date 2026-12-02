@@ -148,6 +148,22 @@ The Circuit tab also has **Build history** for saved CLI builds, including build
 
 To change the icon, edit `branding/app-icon.svg` and run `sh branding/make-icons.sh`, then `npm run export`.
 
+### CircuitHub quotes
+
+Uploading/importing a design saves its CircuitHub project and revision before pricing begins. Each quantity is then requested separately, with its own six-minute quote budget. Completed prices and the missing-quantity list are saved after every response. If a quantity fails or is cancelled, use **Refresh prices** to retry the remaining quantities on that saved revision without uploading the design again. Shared-service callers that submit a batch also receive completed prices and the uploaded revision in a failed response.
+
+The quote comparison includes fabrication country, assembly line and the complete dispatch-date range. Expand each quantity's details for quote/revision identifiers, validity, price locks, manufacturing line items, discounts, exclusions, promotions, design feedback and ordering blockers. Missing legacy breakdowns stay marked unavailable; totals are CircuitHub's returned amounts, excluding shipping and tax.
+
+Completed quotes are saved as separate JSON records in `.circuithub-quotes/` inside the project. **Saved quotes** reopens earlier results after page refresh or an app restart. It retains CircuitHub project, revision, quote and offer IDs, settings, source fingerprints and pricing snapshots, with no account credentials. **Refresh prices** creates a fresh saved result for the selected uploaded revision; **Quote new revision** uploads the current design while retaining older results. Source changes mark older snapshots accordingly. Share or commit that directory with the project to carry its quote history; prices may expire and require a refresh. Save failures keep the result visible with **Retry saving quote**.
+
+Open **Order → CircuitHub** to launch its dedicated quote tab, then sign in using your system browser. Choose a workspace from your connected account and enter board quantities. Export classification defaults to EAR99; choose **Not export controlled** or **Other classification (ECCN)** when applicable. An existing project ID adds a revision to that project instead of creating another project.
+
+**Get quote** asks you to name a new CircuitHub project, then uploads the completed board as a KiCad project, including its schematic symbols. The CircuitHub name is independent of the source filename. If that name already exists in the workspace, choose another in the naming prompt. The panel shows import progress, service offers, unresolved parts and whether pricing is preliminary. **Refresh prices** requests fresh prices for the uploaded revision; **Quote new revision** uploads the current board. Quotes from an earlier board version stay labelled as such. **Review in CircuitHub** opens checkout in the browser; requesting a quote never orders a board.
+
+CircuitHub sign-in uses OAuth with PKCE and asks for **Engineering** access (reading designs, changing designs, and issues). It does not ask for ordering or billing access. Short-lived access tokens are renewed automatically with rotating refresh tokens; desktop sign-ins are encrypted using OS safe storage, or kept in memory when secure storage is unavailable. Tokens never reach the viewer. **Disconnect** revokes the sign-in at CircuitHub before removing it locally; if revocation fails, retry Disconnect. Connections saved by the old JWT flow require one new sign-in.
+
+In browser and cloud previews, open **Authorize CircuitHub** and approve access. Your original app tab connects automatically. The authorization tab closes when the browser permits it, or shows a confirmation that it can be closed; no callback URL needs to be copied. Preview credentials stay only in that session's server memory. Restarting the workspace requires sign-in again. Account management requires the workspace's provider-management permission.
+
 ### The bundled skill
 
 `setup` downloads the newest [tscircuit skill](https://github.com/tscircuit/skill) and packs it into the app, so every build carries the skill as it was on the day it was built. It is generated, not committed.

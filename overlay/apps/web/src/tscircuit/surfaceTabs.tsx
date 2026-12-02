@@ -13,7 +13,7 @@ export function OrderTabIcon() {
  * where the panel has no thread to open them for.
  */
 export function tscircuitSurfaceActions(
-  onAddTab: ((kind: "circuit" | "order") => void) | undefined,
+  onAddTab: ((kind: "circuit" | "order" | "circuithub") => void) | undefined,
 ) {
   if (!onAddTab) return [];
   return [
@@ -34,6 +34,15 @@ export function tscircuitSurfaceActions(
       available: true,
       disabledReason: "",
       onClick: () => onAddTab("order"),
+    },
+    {
+      label: "CircuitHub",
+      description: "Compare manufacturing quotes for this board.",
+      icon: ShoppingCart,
+      shortcut: "",
+      available: true,
+      disabledReason: "",
+      onClick: () => onAddTab("circuithub"),
     },
   ];
 }

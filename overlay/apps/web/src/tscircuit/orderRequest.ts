@@ -2,7 +2,7 @@
  * tscircuit desktop: how the Order pane asks the viewer frame for something
  * made from the circuit it last rendered (public/tscircuit-viewer/frame.html).
  */
-import { randomUUID } from "~/lib/utils";
+import { requestViewerFrame } from "./viewerRequest";
 
 const REQUEST_TYPE = "get_order_output";
 const RESPONSE_TYPE = "order_output";
@@ -12,7 +12,8 @@ export type OrderRequestKind =
   | "bom"
   | "pick_and_place"
   | "kicad_project"
-  | "jlcpcb_quote";
+  | "jlcpcb_quote"
+  | "circuithub_project";
 
 export interface OrderRequest {
   readonly kind: OrderRequestKind;
@@ -56,31 +57,19 @@ export function parseOrderResponse(data: unknown, requestId: string): OrderRespo
   };
 }
 
-export function requestFromViewer(input: {
+export async function requestFromViewer(input: {
   readonly viewer: Window;
   readonly targetOrigin: string;
   readonly request: OrderRequest;
   readonly timeoutMs: number;
 }): Promise<OrderResponsePayload> {
-  const requestId = randomUUID();
-  return new Promise((resolve, reject) => {
-    const finish = (settle: () => void) => {
-      window.removeEventListener("message", onMessage);
-      window.clearTimeout(timeout);
-      settle();
-    };
-    const onMessage = (event: MessageEvent) => {
-      // In a browser the frame's origin is "null", so its window is what names it.
-      if (event.source !== input.viewer) return;
-      const response = parseOrderResponse(event.data, requestId);
-      if (response === null) return;
-      finish(() => (response.ok ? resolve(response.payload) : reject(new Error(response.message))));
-    };
-    const timeout = window.setTimeout(
-      () => finish(() => reject(new Error("The circuit viewer took too long to answer."))),
-      input.timeoutMs,
-    );
-    window.addEventListener("message", onMessage);
-    input.viewer.postMessage(orderRequestMessage(requestId, input.request), input.targetOrigin);
+  const response = await requestViewerFrame({
+    viewer: input.viewer,
+    targetOrigin: input.targetOrigin,
+    timeoutMs: input.timeoutMs,
+    message: (requestId) => orderRequestMessage(requestId, input.request),
+    parse: parseOrderResponse,
   });
+  if (!response.ok) throw new Error(response.message);
+  return response.payload;
 }
