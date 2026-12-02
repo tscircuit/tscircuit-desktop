@@ -1,7 +1,7 @@
 Renders the content of the Circuit, Order and CircuitHub tabs (CircuitPanel.tsx and OrderPanel.tsx in apps/web/src/tscircuit/, loaded lazily). The Circuit tab gets the thread's composer target so its "Add to prompt" can write to the prompt. Both get the thread: the Circuit tab opens the Order tab in its panel, and the Order tab keeps its choice of file there. Keeps the CircuitHub surface mounted while its tab is open so file preparation, uploads, quote results, and form state survive selection of another panel tab. Hidden surfaces receive visible=false; other tab content retains its normal lifetime.
 
 diff --git a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
-index 358be56d994f24b11a0aea722830db5881877deb..077e1fdf1dd29846777e582f55117bc472bc567b 100644
+index 358be56d994f24b11a0aea722830db5881877deb..fda15c2b435db957ee5c62cca75434308404517a 100644
 --- a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
 +++ b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
 @@ -9,7 +9,8 @@ import type {
@@ -14,16 +14,17 @@ index 358be56d994f24b11a0aea722830db5881877deb..077e1fdf1dd29846777e582f55117bc4
  import SideChatPane from "./SideChatPane";
  import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
  import type { ShortcutMatchContext } from "../../keybindings";
-@@ -33,6 +34,8 @@ const DevicePanel = lazy(() =>
+@@ -33,6 +34,9 @@ const DevicePanel = lazy(() =>
    import("../device/DevicePanel").then((module) => ({ default: module.DevicePanel })),
  );
  const FilePreviewPanel = lazy(() => import("../files/FilePreviewPanel"));
 +const CircuitPanel = lazy(() => import("../../tscircuit/CircuitPanel"));
 +const OrderPanel = lazy(() => import("../../tscircuit/OrderPanel"));
++const PlacementPanel = lazy(() => import("../../tscircuit/PlacementPanel"));
  
  type RightPanelTerminalProps = Omit<
    PersistentThreadTerminalPanelProps,
-@@ -59,7 +62,26 @@ interface RightPanelFileProps {
+@@ -59,7 +63,26 @@ interface RightPanelFileProps {
    readonly onPendingChange: (relativePath: string, pending: boolean) => void;
  }
  
@@ -51,7 +52,7 @@ index 358be56d994f24b11a0aea722830db5881877deb..077e1fdf1dd29846777e582f55117bc4
    readonly surface: RightPanelSurface | null;
    readonly activeSurfaceId: string | null;
    readonly threadRef: ScopedThreadRef;
-@@ -200,6 +222,37 @@ export function RightPanelSurfaceContent(props: {
+@@ -200,6 +223,44 @@ export function RightPanelSurfaceContent(props: {
            />
          </Suspense>
        );
@@ -84,6 +85,13 @@ index 358be56d994f24b11a0aea722830db5881877deb..077e1fdf1dd29846777e582f55117bc4
 +            visible={visible}
 +            workspaceMutationId={props.workspaceMutationId}
 +          />
++        </Suspense>
++      );
++    case "placement":
++      if (surface.workspaceRoot !== props.files.workspaceRoot) return null;
++      return (
++        <Suspense fallback={null}>
++          <PlacementPanel surface={surface} composerDraftTarget={props.composerDraftTarget} />
 +        </Suspense>
 +      );
      case "files":

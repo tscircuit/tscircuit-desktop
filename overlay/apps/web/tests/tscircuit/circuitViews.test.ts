@@ -30,16 +30,12 @@ const run = (
 
 describe("viewsWithContent", () => {
   it.each([
-    ["a board with parts", BOARD, ["pcb", "cad", "placement", "bom", "schematic"]],
-    [
-      "a board with drawings",
-      WITH_DRAWINGS,
-      ["pcb", "cad", "placement", "bom", "schematic", "drawing"],
-    ],
+    ["a board with parts", BOARD, ["pcb", "cad", "bom", "schematic"]],
+    ["a board with drawings", WITH_DRAWINGS, ["pcb", "cad", "bom", "schematic", "drawing"]],
     ["a system diagram on its own", SYSTEM_ONLY, ["system"]],
     // A circuit with no parts still has a schematic group, and nothing in it.
     ["a system diagram and an empty schematic", { ...SYSTEM_ONLY, schematic_group: 1 }, ["system"]],
-    ["an empty board", { pcb_board: 1 }, ["pcb", "cad", "placement"]],
+    ["an empty board", { pcb_board: 1 }, ["pcb", "cad"]],
     ["two boards", { pcb_board: 2 }, ["pcb", "cad"]],
     [
       "parts with no board around them",
@@ -52,7 +48,7 @@ describe("viewsWithContent", () => {
     [
       "a board with a simulation while results are pending",
       { ...BOARD, simulation_experiment: 1 },
-      ["pcb", "cad", "placement", "bom", "schematic", "analog_simulation"],
+      ["pcb", "cad", "bom", "schematic", "analog_simulation"],
     ],
     // The viewer has no schematic for a panel of boards.
     [
@@ -133,11 +129,6 @@ describe("circuitPanelReducer", () => {
     ]);
     expect(reading.view.screen).toBe("source");
     expect(run([{ type: "tab_requested", tab: "placement" }]).view.screen).toBe("pcb");
-    const editing = run([
-      { type: "user_picked", screen: "placement" },
-      { type: "tab_requested", tab: "cad" },
-    ]);
-    expect(editing.view.screen).toBe("placement");
   });
 
   it("starts another file on the last view the user chose, with nothing carried over", () => {
@@ -172,7 +163,6 @@ describe("the Drawings tab", () => {
       "pcb",
       "schematic",
       "cad",
-      "placement",
       "system",
       "bom",
       "drawing",
@@ -213,7 +203,7 @@ it("opens on the saved view, unless it is one this version does not offer", () =
 describe("unmutedViews", () => {
   it("mutes nothing before the first render, then only the views with nothing in them", () => {
     const { view } = initialCircuitPanelState("pcb");
-    expect(unmutedViews(view).size).toBe(8);
+    expect(unmutedViews(view).size).toBe(7);
     expect(unmutedViews(view).has("analog_simulation")).toBe(true);
     expect([...unmutedViews({ ...view, counts: SYSTEM_ONLY })]).toEqual(["system"]);
   });

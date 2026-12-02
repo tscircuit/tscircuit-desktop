@@ -1,6 +1,10 @@
 import { altiumExtension } from "@t3tools/shared/altium";
 import { AltiumProjectFiles } from "./AltiumProjectFiles";
-import { useRightPanelStore } from "~/rightPanelStore";
+import {
+  rightPanelHostRef,
+  selectThreadRightPanelState,
+  useRightPanelStore,
+} from "~/rightPanelStore";
 import { kiCadExtension } from "@t3tools/shared/kicad";
 import { useNativeDesignPreview } from "./useNativeDesignPreview";
 import {
@@ -10,9 +14,8 @@ import {
 } from "./useDesignCompanion";
 import { isCircuitJsonPath } from "./circuitSurface";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
-import type { PlacementDraft } from "@tscircuit/3d-viewer-placement-editor";
 import * as Schema from "effect/Schema";
-import { CheckIcon, EllipsisIcon, ShoppingCart } from "lucide-react";
+import { CheckIcon, EllipsisIcon, ExternalLinkIcon, ShoppingCart } from "lucide-react";
 import {
   type Dispatch,
   type RefObject,
@@ -83,7 +86,7 @@ import {
 } from "./runframeMessages";
 import { viewerFrame } from "./viewerFrame";
 import { secondCircuitView } from "./circuitSplit";
-import { usePlacementPreview } from "./usePlacementPreview";
+import { loadPlacementCircuit, placementSurfaceId } from "./placementSurface";
 
 /**
  * The app's own copy of RunFrame, a bare viewer that takes files over
@@ -548,6 +551,8 @@ function CircuitPane(props: CircuitPaneProps) {
   const [viewerFailed, setViewerFailed] = useState(false);
   const [completedRun, setCompletedRun] = useState<CompletedViewerRun | null>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const placementRequest = useRef<AbortController | null>(null);
+  const [openingPlacement, setOpeningPlacement] = useState(false);
   const [viewerAttempt, setViewerAttempt] = useState(0);
   const [helpFor, setHelpFor] = useState<StandingViewId | null>(null);
   const fileView = viewStateForFile(panelState, entryFile);
@@ -596,7 +601,6 @@ function CircuitPane(props: CircuitPaneProps) {
   const help =
     helpFor === null || entryFile === null ? null : helpForView(helpFor, view, entryFile);
 
-  const placementSelected = view.screen === "placement";
   const jsonPath = viewerFiles?.mainComponentPath;
   const circuitJsonText =
     jsonPath !== undefined && isCircuitJsonPath(jsonPath)
@@ -613,13 +617,71 @@ function CircuitPane(props: CircuitPaneProps) {
     completedRun.rebuilds === rebuilds
       ? completedRun
       : null;
-  const placement = usePlacementPreview({
-    active: placementSelected && notice === null && unmuted.has("placement"),
-    file: entryFile,
-    source: circuitJsonText ?? liveCircuit,
-    frameRef,
-    targetOrigin: VIEWER_FRAME.targetOrigin,
-  });
+  const placementSource = circuitJsonText ?? liveCircuit;
+  const showTimeline = view.screen === "pcb";
+  const showPlacementAction = entryFile !== null && (showTimeline || view.screen === "cad");
+  const supportsPlacement =
+    showPlacementAction &&
+    notice === null &&
+    !viewerFailed &&
+    view.counts?.pcb_board === 1 &&
+    !view.counts.pcb_panel;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the iframe request when its board or viewer changes
+  useEffect(() => {
+    if (!supportsPlacement || !cwd || entryFile === null || placementSource === null) return;
+    return () => placementRequest.current?.abort();
+  }, [cwd, entryFile, placementSource, supportsPlacement]);
+
+  async function openPlacement() {
+    if (!supportsPlacement || !cwd || entryFile === null || placementSource === null) return;
+    if (placementRequest.current !== null) return;
+
+    const panelRef = rightPanelHostRef(props.threadRef);
+    const panels = useRightPanelStore.getState();
+    const id = placementSurfaceId(cwd, entryFile);
+    if (
+      selectThreadRightPanelState(panels.byThreadKey, panelRef).surfaces.some(
+        (tab) => tab.id === id,
+      )
+    ) {
+      panels.activateSurface(panelRef, id);
+      return;
+    }
+
+    const revision = panels.getUserActionRevision(panelRef);
+    const request = new AbortController();
+    placementRequest.current = request;
+    setOpeningPlacement(true);
+    try {
+      const circuitJson = await loadPlacementCircuit(
+        placementSource,
+        frameRef.current?.contentWindow,
+        VIEWER_FRAME.targetOrigin,
+        request.signal,
+      );
+      if (request.signal.aborted || panels.getUserActionRevision(panelRef) !== revision) return;
+      panels.openPlacement(panelRef, {
+        id,
+        kind: "placement",
+        workspaceRoot: cwd,
+        relativePath: entryFile,
+        circuitJson,
+        canUsePrompt: props.nativeError === undefined,
+      });
+    } catch (error) {
+      if (!request.signal.aborted) {
+        toastManager.add({
+          type: "error",
+          title: "Couldn’t open Placement",
+          description: error instanceof Error ? error.message : "The board could not be loaded.",
+        });
+      }
+    } finally {
+      placementRequest.current = null;
+      setOpeningPlacement(false);
+    }
+  }
 
   function retryViewer() {
     setViewerFailed(false);
@@ -671,6 +733,38 @@ function CircuitPane(props: CircuitPaneProps) {
         onPick={pickScreen}
         onOrder={props.showOrder ? () => openOrderPane(props.threadRef) : undefined}
       />
+      {entryFile !== null ? (
+        <div
+          role={showPlacementAction ? "group" : undefined}
+          aria-label={showPlacementAction ? "Circuit tools" : undefined}
+          className="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-border/60 border-b px-2"
+        >
+          {showPlacementAction ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    disabled={!supportsPlacement || placementSource === null || openingPlacement}
+                    onClick={() => void openPlacement()}
+                  >
+                    {openingPlacement ? "Opening Placement…" : "Edit placement"}
+                    <ExternalLinkIcon aria-hidden />
+                  </Button>
+                }
+              />
+              <TooltipPopup side="bottom">Opens in a Placement tab</TooltipPopup>
+            </Tooltip>
+          ) : null}
+          {showTimeline ? (
+            <Button type="button" size="xs" variant="ghost" disabled>
+              Timeline
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="relative flex min-h-0 flex-1 flex-col">
         <CircuitViewer
           key={viewerAttempt}
@@ -678,7 +772,7 @@ function CircuitPane(props: CircuitPaneProps) {
           files={viewerFiles}
           screen={view.screen}
           onTabRequest={(file, tab) => {
-            if (placementSelected || file !== entryFile || tab !== props.companion?.screen) {
+            if (file !== entryFile || tab !== props.companion?.screen) {
               return false;
             }
             props.onOpenCompanion();
@@ -693,31 +787,8 @@ function CircuitPane(props: CircuitPaneProps) {
           onRetry={retryViewer}
           frameRef={frameRef}
         />
-        {placement.answer?.status === "ready" && entryFile !== null ? (
-          <div
-            role="application"
-            aria-label="PCB placement editor"
-            className="absolute inset-0"
-            hidden={!placementSelected || notice !== null}
-          >
-            <placement.answer.Editor
-              circuitJson={placement.answer.circuit}
-              sourcePath={entryFile}
-              {...(props.nativeError === undefined
-                ? { onUsePrompt: ({ prompt }: PlacementDraft) => addToPrompt(prompt) }
-                : {})}
-            />
-          </div>
-        ) : null}
         {notice !== null ? (
           <Cover>{notice}</Cover>
-        ) : placementSelected ? (
-          <PlacementStatus
-            placement={placement}
-            supported={unmuted.has("placement")}
-            viewerFailed={viewerFailed}
-            retryViewer={retryViewer}
-          />
         ) : view.screen === "source" && entryFile !== null && source !== null ? (
           <div className="absolute inset-0 flex min-h-0 flex-col bg-background">
             <ReadOnlySourcePreview name={entryFile} text={source} />
@@ -788,38 +859,6 @@ function CircuitPane(props: CircuitPaneProps) {
         />
       ) : null}
     </section>
-  );
-}
-
-function PlacementStatus(props: {
-  readonly placement: ReturnType<typeof usePlacementPreview>;
-  readonly supported: boolean;
-  readonly viewerFailed: boolean;
-  readonly retryViewer: () => void;
-}) {
-  const { answer, retry } = props.placement;
-  if (answer?.status === "ready") return null;
-  const tryAgain = (action: () => void) => (
-    <Button size="sm" variant="outline" onClick={action}>
-      Try again
-    </Button>
-  );
-  return (
-    <Cover>
-      {props.viewerFailed ? (
-        <Notice title="The circuit viewer didn’t start" action={tryAgain(props.retryViewer)} />
-      ) : !props.supported ? (
-        <Notice title={VIEW_HELP.placement.title} description={VIEW_HELP.placement.description} />
-      ) : answer?.status === "failed" ? (
-        <Notice
-          title="Couldn’t open Placement"
-          description={answer.message}
-          action={tryAgain(retry)}
-        />
-      ) : (
-        <Notice title="Loading the placement editor" busy />
-      )}
-    </Cover>
   );
 }
 
