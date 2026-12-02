@@ -76,6 +76,7 @@ export function useSavedCircuitBuild(input: {
   const key = JSON.stringify([environmentId, cwd, path, scope]);
   const [found, setFound] = useState<{
     key: string;
+    path: string;
     scope: string | null;
     selection: object | null;
     text: string | null;
@@ -89,21 +90,23 @@ export function useSavedCircuitBuild(input: {
         if (!abort.signal.aborted)
           setFound({
             key,
+            path,
             scope,
             selection,
             text: text !== null && isDrawableCircuitBuild(text) ? text : null,
           });
       })
       .catch(() => {
-        if (!abort.signal.aborted) setFound({ key, scope, selection, text: null });
+        if (!abort.signal.aborted) setFound({ key, path, scope, selection, text: null });
       });
     return () => abort.abort();
   }, [environmentId, cwd, path, key, scope, selection]);
   const current = found?.key === key && found.selection === selection;
   const loading = path !== null && !current;
+  const shown = current || (loading && found?.scope === scope) ? found : null;
   return {
     loading,
     text: current ? found.text : null,
-    previousText: loading && found?.scope === scope ? found.text : null,
+    displayed: shown?.text != null ? { path: shown.path, text: shown.text } : null,
   };
 }

@@ -270,7 +270,7 @@ it("retains a paused TSX archive across native companion navigation and discards
   using historyPosts = vi.spyOn(historical.contentWindow!, "postMessage");
   await act(() => ready(historical));
   await vi.waitFor(() =>
-    expect(historyPosts.mock.lastCall?.[0]?.runframe_props.fsMap["playback.circuit.json"]).toBe(
+    expect(historyPosts.mock.lastCall?.[0]?.runframe_props.fsMap["playback/old/circuit.json"]).toBe(
       snapshot,
     ),
   );

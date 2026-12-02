@@ -481,14 +481,8 @@ function ProjectCircuitPanel(
     scope: historyScope,
     selection,
   });
-  const snapshotText = archive.text ?? archive.previousText;
   const historicalFiles =
-    snapshotText === null
-      ? null
-      : {
-          fsMap: { "playback.circuit.json": snapshotText },
-          mainComponentPath: "playback.circuit.json",
-        };
+    archive.displayed === null ? null : archivedViewerFiles(archive.displayed);
   const select = (id: string | null) => {
     if (id === null) setLiveRequested(true);
     if (historyScope !== null)
@@ -543,6 +537,15 @@ function ProjectCircuitPanel(
       }}
     />
   );
+}
+
+function archivedViewerFiles(snapshot: {
+  readonly path: string;
+  readonly text: string;
+}): ViewerFiles {
+  const path = isCircuitJsonPath(snapshot.path) ? snapshot.path : `${snapshot.path}.circuit.json`;
+  const mainComponentPath = `playback/${path}`;
+  return { fsMap: { [mainComponentPath]: snapshot.text }, mainComponentPath };
 }
 
 interface CircuitPlayback {
@@ -875,7 +878,12 @@ function CircuitPane(props: CircuitPaneProps) {
       />
       <div className="relative flex min-h-0 flex-1 flex-col">
         <CircuitViewer
-          key={viewerAttempt}
+          // An already-started static preview does not reliably repaint another archive.
+          // Keep the pane and its selected tab; recreate only the renderer for a new snapshot.
+          key={JSON.stringify([
+            viewerAttempt,
+            props.historical ? viewerFiles?.mainComponentPath : null,
+          ])}
           file={entryFile}
           files={viewerFiles}
           screen={view.screen}

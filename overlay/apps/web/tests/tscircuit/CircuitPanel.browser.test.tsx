@@ -401,8 +401,8 @@ it("opens saved builds in both panes without rerunning live source or accepting 
     await act(() => ready(frame));
     await vi.waitFor(() =>
       expect(sent.mock.lastCall?.[0]?.runframe_props).toMatchObject({
-        mainComponentPath: "playback.circuit.json",
-        fsMap: { "playback.circuit.json": snapshot },
+        mainComponentPath: "playback/newer.circuit.json",
+        fsMap: { "playback/newer.circuit.json": snapshot },
       }),
     );
   }
@@ -410,7 +410,7 @@ it("opens saved builds in both panes without rerunning live source or accepting 
     finishOld('[{"type":"pcb_board","pcb_board_id":"late"}]');
     await Promise.resolve();
   });
-  expect(firstPosts.mock.lastCall?.[0]?.runframe_props.fsMap["playback.circuit.json"]).toBe(
+  expect(firstPosts.mock.lastCall?.[0]?.runframe_props.fsMap["playback/newer.circuit.json"]).toBe(
     snapshot,
   );
   const count = posted.mock.calls.length;
@@ -467,7 +467,7 @@ it("jumps straight to a build dot and keeps both preview panes during a pending 
   await act(() => ready(previous[0]!));
   const payloads = () =>
     posted.mock.calls.flatMap(
-      ([message]) => message?.runframe_props?.fsMap?.["playback.circuit.json"] ?? [],
+      ([message]) => message?.runframe_props?.fsMap?.["playback/first.circuit.json"] ?? [],
     );
   await vi.waitFor(() => expect(payloads()).toEqual([first]));
   await timeline.getByRole("button", { name: "Build 3" }).click();
@@ -482,9 +482,19 @@ it("jumps straight to a build dot and keeps both preview panes during a pending 
   expect(payloads()).toEqual([first]);
   expect(read.mock.calls.flat().filter((path) => path === "second")).toEqual([]);
   await act(() => finishThird(third));
-  await vi.waitFor(() => expect(payloads()).toEqual([first, third]));
-  expect(historyFrames()[0]).toBe(previous[0]);
-  expect(historyFrames()[1]).toBe(previous[1]);
+  await vi.waitFor(() => expect(historyFrames()[0]).not.toBe(previous[0]));
+  const replacement = historyFrames();
+  expect(replacement).toHaveLength(2);
+  expect(replacement[1]).not.toBe(previous[1]);
+  using thirdPosts = vi.spyOn(replacement[0]!.contentWindow!, "postMessage");
+  await act(() => ready(replacement[0]!));
+  await vi.waitFor(() =>
+    expect(thirdPosts.mock.lastCall?.[0]?.runframe_props).toMatchObject({
+      mainComponentPath: "playback/third.circuit.json",
+      fsMap: { "playback/third.circuit.json": third },
+    }),
+  );
+  expect(payloads()).toEqual([first]);
   await timeline.getByRole("button", { name: "Live" }).click();
   expect(document.querySelectorAll("iframe")).toHaveLength(2);
   expect(document.querySelectorAll("iframe")[0]).toBe(live[0]);
