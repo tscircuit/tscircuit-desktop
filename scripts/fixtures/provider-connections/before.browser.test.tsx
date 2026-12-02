@@ -19,54 +19,37 @@ const state = vi.hoisted(() => ({
   copy: vi.fn(),
   open: vi.fn(),
 }));
-vi.mock(
-  import("../../src/state/server"),
-  () =>
-    ({
-      serverEnvironment: {
-        providerAuthState: () => ({}),
-        startProviderAuth: "start",
-        respondProviderAuth: "respond",
-        completeProviderAuth: "complete",
-        cancelProviderAuth: "cancel",
-        logoutProviderAuth: "logout",
-      },
-    }) as never,
-);
-vi.mock(
-  import("../../src/state/query"),
-  () => ({ useEnvironmentQuery: () => ({ data: state.auth, error: null }) }) as never,
-);
-vi.mock(
-  import("../../src/state/environments"),
-  () => ({ useEnvironmentHttpBaseUrl: () => state.baseUrl }) as never,
-);
-vi.mock(
-  import("../../src/state/use-atom-command"),
-  () =>
-    ({
-      useAtomCommand: (command: string) => {
-        if (command === "start") return state.start;
-        if (command === "cancel") return state.cancel;
-        if (command === "logout") return state.logout;
-        return async () => ({ _tag: "Success", value: null });
-      },
-    }) as never,
-);
-vi.mock(
-  import("../../src/hooks/useCopyToClipboard"),
-  () => ({ writeTextToClipboard: (...args: unknown[]) => state.copy(...args) }) as never,
-);
-vi.mock(
-  import("../../src/localApi"),
-  () =>
-    ({
-      ensureLocalApi: () => ({
-        shell: { openExternal: state.open },
-        dialogs: { confirm: async () => true },
-      }),
-    }) as never,
-);
+vi.mock(import("../../src/state/server"), async (original) => {
+  const actual = await original();
+  return { ...actual, serverEnvironment: { ...actual.serverEnvironment,
+    providerAuthState: () => ({}), startProviderAuth: "start", respondProviderAuth: "respond", completeProviderAuth: "complete", cancelProviderAuth: "cancel", logoutProviderAuth: "logout",
+  } } as never;
+});
+vi.mock(import("../../src/state/query"), async (original) => {
+  const actual = await original();
+  return { ...actual, useEnvironmentQuery: () => ({ data: state.auth, error: null }) } as never;
+});
+vi.mock(import("../../src/state/environments"), async (original) => {
+  const actual = await original();
+  return { ...actual, useEnvironmentHttpBaseUrl: () => state.baseUrl } as never;
+});
+vi.mock(import("../../src/state/use-atom-command"), async (original) => {
+  const actual = await original();
+  return { ...actual, useAtomCommand: (command: string) => {
+    if (command === "start") return state.start;
+    if (command === "cancel") return state.cancel;
+    if (command === "logout") return state.logout;
+    return async () => ({ _tag: "Success", value: null });
+  } } as never;
+});
+vi.mock(import("../../src/hooks/useCopyToClipboard"), async (original) => {
+  const actual = await original();
+  return { ...actual, writeTextToClipboard: (...args: unknown[]) => state.copy(...args) } as never;
+});
+vi.mock(import("../../src/localApi"), async (original) => {
+  const actual = await original();
+  return { ...actual, ensureLocalApi: () => ({ shell: { openExternal: state.open }, dialogs: { confirm: async () => true } }) } as never;
+});
 
 const environmentId = EnvironmentId.make("private-test");
 const instanceId = ProviderInstanceId.make("codex");
