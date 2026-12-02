@@ -1,3 +1,4 @@
+import "~/index.css";
 import type { ComponentProps } from "react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -5,6 +6,7 @@ import { RightPanelSurfaceContent } from "~/components/chat/RightPanelSurfaceCon
 import { CircuitSplitControl } from "../../src/tscircuit/CircuitSplitControl";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
 import { act, fakeTimers, render } from "../../test/render";
 import type { ComposerThreadTarget } from "~/composerDraftStore";
 import type { SavedCircuitBuild } from "../../src/tscircuit/savedCircuitBuild";
@@ -44,6 +46,12 @@ vi.mock(import("../../src/tscircuit/viewerFrame"), () => ({
     sandbox: "allow-scripts allow-same-origin",
     targetOrigin: "*",
   }),
+}));
+
+vi.mock(import("@tscircuit/3d-viewer-placement-editor"), () => ({
+  CircuitJson3dPlacementViewer: ({ circuitJson }) => (
+    <output data-testid="placement-input">{JSON.stringify(circuitJson)}</output>
+  ),
 }));
 
 // Keep the dialog boundary observable without opening external report destinations.
@@ -293,7 +301,7 @@ it("reuses the split live previews across TSX files and repeated returns from hi
     await screen.getByRole("combobox", { name: "Saved build" }).selectOptions("archive:saved");
     await vi.waitFor(() => expect(frames()).toHaveLength(4));
     await screen.getByRole("button", { name: "Back to live" }).click();
-    expect(frames()).toHaveLength(2);
+    expect(frames()).toHaveLength(4);
     expect(frames()[0]).toBe(first);
     expect(frames()[1]).toBe(second);
   }
@@ -389,7 +397,9 @@ it("opens saved builds in both panes without rerunning live source or accepting 
   await expect.element(screen.getByText("Loading saved build…", { exact: true })).toBeVisible();
   await screen.getByRole("combobox", { name: "Saved build" }).selectOptions("archive:newer");
   const historyFrames = () =>
-    document.querySelectorAll<HTMLIFrameElement>('[aria-label="Historical design"] iframe');
+    document.querySelectorAll<HTMLIFrameElement>(
+      '[aria-label="Historical design"]:not([hidden]) iframe',
+    );
   await vi.waitFor(() => expect(historyFrames()).toHaveLength(2));
   const first = historyFrames()[0]!;
   const second = historyFrames()[1]!;
@@ -402,8 +412,8 @@ it("opens saved builds in both panes without rerunning live source or accepting 
     await act(() => ready(frame));
     await vi.waitFor(() =>
       expect(sent.mock.lastCall?.[0]?.runframe_props).toMatchObject({
-        mainComponentPath: "playback.circuit.json",
-        fsMap: { "playback.circuit.json": snapshot },
+        mainComponentPath: "playback/newer.circuit.json",
+        fsMap: { "playback/newer.circuit.json": snapshot },
       }),
     );
   }
@@ -411,7 +421,7 @@ it("opens saved builds in both panes without rerunning live source or accepting 
     finishOld('[{"type":"pcb_board","pcb_board_id":"late"}]');
     await Promise.resolve();
   });
-  expect(firstPosts.mock.lastCall?.[0]?.runframe_props.fsMap["playback.circuit.json"]).toBe(
+  expect(firstPosts.mock.lastCall?.[0]?.runframe_props.fsMap["playback/newer.circuit.json"]).toBe(
     snapshot,
   );
   const count = posted.mock.calls.length;
@@ -428,6 +438,195 @@ it("opens saved builds in both panes without rerunning live source or accepting 
   await expect
     .element(screen.getByRole("group", { name: "Build history" }))
     .not.toBeInTheDocument();
+});
+
+it("reuses both rendered panes on a repeat seek, including after Live", async () => {
+  setup();
+  workspace.builds = [
+    { id: "archive:first", at: 1, label: "Saved build", path: "first" },
+    { id: "archive:second", at: 2, label: "Saved build", path: "second" },
+    { id: "archive:third", at: 3, label: "Saved build", path: "third" },
+    { id: "archive:disk", at: null, label: "Latest disk build", path: "disk" },
+  ];
+  const first = '[{"type":"pcb_board","pcb_board_id":"first"}]';
+  const third = '[{"type":"pcb_board","pcb_board_id":"third"}]';
+  let finishThird!: (text: string) => void;
+  const read = vi.fn((path: string) => {
+    if (path === "first") return Promise.resolve(first);
+    if (path === "third")
+      return new Promise<string>((resolve) => {
+        finishThird = resolve;
+      });
+    return Promise.resolve(null);
+  });
+  workspace.read = read;
+  await using screen = await render(<CircuitPanel {...props} split />, { router: false });
+  const timeline = screen.getByRole("group", { name: "Build timeline" });
+  await expect
+    .element(timeline.getByRole("button", { name: "Live" }))
+    .toHaveAttribute("aria-current", "step");
+  expect(document.querySelectorAll('[aria-label="Build timeline"] button')).toHaveLength(4);
+  const live = Array.from(document.querySelectorAll("iframe"));
+  const livePreviewTop = live[0]!.getBoundingClientRect().top;
+  await timeline.getByRole("button", { name: "Build 1" }).click();
+  const historyFrames = () =>
+    Array.from(
+      document.querySelectorAll<HTMLIFrameElement>(
+        '[aria-label="Historical design"]:not([hidden]) iframe',
+      ),
+    );
+  await vi.waitFor(() => expect(historyFrames()).toHaveLength(2));
+  const previous = historyFrames();
+  expect(previous[0]!.getBoundingClientRect().top).toBeCloseTo(livePreviewTop, 0);
+  using posted = vi.spyOn(previous[0]!.contentWindow!, "postMessage");
+  await act(() => ready(previous[0]!));
+  const payloads = () =>
+    posted.mock.calls.flatMap(
+      ([message]) => message?.runframe_props?.fsMap?.["playback/first.circuit.json"] ?? [],
+    );
+  await vi.waitFor(() => expect(payloads()).toEqual([first]));
+  await timeline.getByRole("button", { name: "Build 3" }).click();
+  await expect
+    .element(timeline.getByRole("button", { name: "Build 3" }))
+    .toHaveAttribute("aria-current", "step");
+  await expect
+    .element(screen.getByText("Loading saved build… Showing the previous build."))
+    .toHaveClass("sr-only");
+  expect(historyFrames()[0]).toBe(previous[0]);
+  expect(historyFrames()[1]).toBe(previous[1]);
+  expect(previous[0]!.getBoundingClientRect().top).toBeCloseTo(livePreviewTop, 0);
+  expect(payloads()).toEqual([first]);
+  expect(read.mock.calls.flat().filter((path) => path === "second")).toEqual([]);
+  await act(() => finishThird(third));
+  await vi.waitFor(() => expect(historyFrames()[0]).not.toBe(previous[0]));
+  const replacement = historyFrames();
+  expect(replacement).toHaveLength(2);
+  expect(replacement[1]).not.toBe(previous[1]);
+  using thirdPosts = vi.spyOn(replacement[0]!.contentWindow!, "postMessage");
+  await act(() => ready(replacement[0]!));
+  await vi.waitFor(() =>
+    expect(thirdPosts.mock.lastCall?.[0]?.runframe_props).toMatchObject({
+      mainComponentPath: "playback/third.circuit.json",
+      fsMap: { "playback/third.circuit.json": third },
+    }),
+  );
+  expect(payloads()).toEqual([first]);
+  // Reopening the old build must not read bytes, navigate either frame, or rerun the viewer.
+  const firstWindow = previous[0]!.contentWindow;
+  const navigations = vi.fn();
+  previous[0]!.addEventListener("load", navigations);
+  await timeline.getByRole("button", { name: "Build 1" }).click();
+  expect(historyFrames()).toEqual(previous);
+  await expect.element(screen.getByText("Saved build · read-only")).toHaveClass("sr-only");
+  await timeline.getByRole("button", { name: "Live" }).click();
+  expect(historyFrames()).toHaveLength(0);
+  expect(document.querySelectorAll("iframe")[0]).toBe(live[0]);
+  expect(document.querySelectorAll("iframe")[1]).toBe(live[1]);
+  await timeline.getByRole("button", { name: "Build 3" }).click();
+  expect(historyFrames()).toEqual(replacement);
+  await timeline.getByRole("button", { name: "Build 1" }).click();
+  expect(historyFrames()).toEqual(previous);
+  expect(previous[0]!.contentWindow).toBe(firstWindow);
+  expect(navigations).not.toHaveBeenCalled();
+  expect(read.mock.calls.flat()).toEqual(["first", "third"]);
+  expect(payloads()).toEqual([first]);
+});
+
+it("keeps saved builds read-only and opens Placement on the original Live circuit", async () => {
+  setup();
+  workspace.builds = [{ id: "archive:saved", at: 1, label: "Saved build", path: "saved" }];
+  workspace.read = async () => '[{"type":"pcb_board","pcb_board_id":"saved"}]';
+
+  await using screen = await render(<CircuitPanel {...props} />, { router: false });
+  const live = document.querySelector("iframe")!;
+  using posted = vi.spyOn(live.contentWindow!, "postMessage");
+  await act(() => ready(live));
+  await vi.waitFor(() =>
+    expect(posted.mock.lastCall?.[0]?.runframe_props?.mainComponentPath).toBe("index.tsx"),
+  );
+  await act(() => {
+    rendered(live);
+    send(live, { runframe_type: "runframe_event", runframe_event: { type: "run_completed" } });
+  });
+
+  const timeline = screen.getByRole("group", { name: "Build timeline" });
+  await timeline.getByRole("button", { name: "Build 1" }).click();
+  const historical = screen.getByRole("region", { name: "Historical primary view" });
+  await expect.element(historical).toBeVisible();
+  expect(historical.element().textContent).not.toContain("Placement");
+  expect(historical.element().textContent).not.toContain("Order");
+
+  await timeline.getByRole("button", { name: "Live" }).click();
+  expect(document.querySelector("iframe")).toBe(live);
+  const placement = screen.getByRole("button", { name: "Placement", exact: true });
+  if (placement.query()) {
+    await placement.click();
+  } else {
+    await screen.getByRole("button", { name: "More circuit views" }).click();
+    await page.getByRole("menuitem", { name: "Placement", exact: true }).click();
+  }
+  await vi.waitFor(() =>
+    expect(
+      posted.mock.calls.some(([message]) => message.tscircuit_desktop_type === "get_circuit_json"),
+    ).toBe(true),
+  );
+  const request = posted.mock.calls.find(
+    ([message]) => message.tscircuit_desktop_type === "get_circuit_json",
+  )![0];
+  await act(() =>
+    send(live, {
+      tscircuit_desktop_type: "circuit_json",
+      request_id: request.request_id,
+      ok: true,
+      circuit_json: [{ type: "pcb_board", pcb_board_id: "live-board" }],
+    }),
+  );
+  const editor = screen.getByTestId("placement-input");
+  await vi.waitFor(() => expect(editor.query()?.textContent).toContain("live-board"));
+  expect(editor.element().textContent).not.toContain("saved");
+  const editorNode = editor.element();
+  await timeline.getByRole("button", { name: "Build 1" }).click();
+  await expect.element(historical).toBeVisible();
+  expect(historical.element().textContent).not.toContain("Placement");
+  await timeline.getByRole("button", { name: "Live" }).click();
+  await expect.element(editor).toBeVisible();
+  expect(editor.element()).toBe(editorNode);
+});
+
+it("bounds retained viewers and rereads the mutable disk build", async () => {
+  setup();
+  const paths = ["first", "second", "third", "fourth", "disk"];
+  workspace.builds = paths.map((path, index) => ({
+    id: `archive:${path}`,
+    at: path === "disk" ? null : index + 1,
+    label: path,
+    path,
+  }));
+  const read = vi.fn(async (path: string) => JSON.stringify([{ type: "pcb_board", id: path }]));
+  workspace.read = read;
+  await using screen = await render(<CircuitPanel {...props} />, { router: false });
+  const picker = screen.getByRole("combobox", { name: "Saved build" });
+  const choose = async (path: string) => {
+    await picker.selectOptions(`archive:${path}`);
+    await expect.element(screen.getByText("Saved build · read-only")).toHaveClass("sr-only");
+  };
+
+  for (const path of ["first", "second", "third", "first", "fourth"]) await choose(path);
+  expect(document.querySelectorAll('[aria-label="Historical design"] iframe')).toHaveLength(3);
+  await choose("second");
+  await choose("disk");
+  await choose("second");
+  await choose("disk");
+
+  expect(read.mock.calls.flat()).toEqual([
+    "first",
+    "second",
+    "third",
+    "fourth",
+    "second",
+    "disk",
+    "disk",
+  ]);
 });
 
 it("waits for saved builds to load, pauses and resumes playback, and refreshes history while open", async () => {
@@ -476,9 +675,8 @@ it("waits for saved builds to load, pauses and resumes playback, and refreshes h
     build("sixth"),
   ];
   await act(() => vi.advanceTimersByTime(3_000));
-  await expect
-    .element(screen.getByRole("slider", { name: "Build timeline" }))
-    .toHaveAttribute("max", "6");
+  const timeline = screen.getByRole("group", { name: "Build timeline" });
+  await expect.element(timeline.getByRole("button", { name: "Build 6" })).toBeVisible();
   await expect.element(picker).toHaveValue("archive:newer");
   await screen.getByRole("button", { name: /(?:Play|Resume) playback/ }).click();
   await act(() => vi.advanceTimersByTime(1_500));

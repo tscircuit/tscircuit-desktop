@@ -476,18 +476,10 @@ function ProjectCircuitPanel(
   const archive = useSavedCircuitBuild({
     environmentId,
     cwd,
-    path: selected?.path ?? null,
+    build: selected,
     scope: historyScope,
     selection,
   });
-  const snapshotText = archive.text;
-  const historicalFiles =
-    snapshotText === null
-      ? null
-      : {
-          fsMap: { "playback.circuit.json": snapshotText },
-          mainComponentPath: "playback.circuit.json",
-        };
   const select = (id: string | null) => {
     if (id === null) setLiveRequested(true);
     if (historyScope !== null)
@@ -536,7 +528,6 @@ function ProjectCircuitPanel(
         selectedId,
         selected,
         archive,
-        files: historicalFiles,
         select,
         failed: savedBuilds.failed,
       }}
@@ -544,13 +535,21 @@ function ProjectCircuitPanel(
   );
 }
 
+function archivedViewerFiles(snapshot: {
+  readonly path: string;
+  readonly text: string;
+}): ViewerFiles {
+  const path = isCircuitJsonPath(snapshot.path) ? snapshot.path : `${snapshot.path}.circuit.json`;
+  const mainComponentPath = `playback/${path}`;
+  return { fsMap: { [mainComponentPath]: snapshot.text }, mainComponentPath };
+}
+
 interface CircuitPlayback {
   readonly scope: string | null;
   readonly steps: ReadonlyArray<SavedCircuitBuild>;
   readonly selectedId: string | null;
   readonly selected: SavedCircuitBuild | undefined;
-  readonly archive: { readonly loading: boolean; readonly text: string | null };
-  readonly files: ViewerFiles | null;
+  readonly archive: ReturnType<typeof useSavedCircuitBuild>;
   readonly select: (id: string | null) => void;
   readonly failed: boolean;
 }
@@ -589,16 +588,29 @@ function CircuitPanes(props: CircuitPanesProps) {
   const selectedId = reporting ? null : (playback?.selectedId ?? null);
   const historyScope = playback?.scope;
   const selected = playback?.selected;
-  const archive = playback?.archive ?? { loading: false, text: null };
-  const historicalFiles = playback?.files ?? null;
+  const archive = playback?.archive;
+  const displayed = archive?.displayed ?? null;
+  const showHistorical = selectedId !== null && (!archive?.loading || displayed !== null);
+  const archiveStatus = archive?.loading
+    ? displayed === null
+      ? "Loading saved build…"
+      : "Loading saved build… Showing the previous build."
+    : selected === undefined
+      ? "Saved build no longer available. Back to live returns to the current design."
+      : displayed === null
+        ? "Saved build unavailable · the file is missing, unreadable, too large, or has no drawable circuit."
+        : "Saved build · read-only";
   return (
     <div
       className="flex min-h-0 min-w-0 flex-1 flex-col divide-y divide-border/60 bg-background"
       data-circuit-panel
     >
+      <p role="status" className="sr-only">
+        {selectedId === null ? "" : archiveStatus}
+      </p>
       <div
         className="flex min-h-0 flex-1 flex-col divide-y divide-border/60"
-        style={selectedId === null ? undefined : { display: "none" }}
+        style={showHistorical ? { display: "none" } : undefined}
         inert={selectedId !== null}
       >
         <CircuitPane
@@ -610,7 +622,7 @@ function CircuitPanes(props: CircuitPanesProps) {
               : viewerFiles
           }
           reportOwner
-          showOrder={!native}
+          showOrder={!native && selectedId === null}
           historical={false}
           nativeError={props.nativeError}
           companion={props.companion}
@@ -647,69 +659,31 @@ function CircuitPanes(props: CircuitPanesProps) {
           />
         )}
       </div>
-      {selectedId === null ? null : (
-        <div className="flex min-h-0 flex-1 flex-col" aria-label="Historical design">
-          <p role="status" className="border-b px-3 py-2 text-xs">
-            {archive.loading
-              ? "Loading saved build…"
-              : selected === undefined
-                ? "Saved build no longer available. Back to live returns to the current design."
-                : archive.text === null
-                  ? "Saved build unavailable · the file is missing, unreadable, too large, or has no drawable circuit."
-                  : "Saved build · read-only"}
-          </p>
-          {archive.loading ? (
-            <div className="flex min-h-0 flex-1 items-center justify-center">
-              <Notice title="Loading saved build" busy />
-            </div>
-          ) : (
-            <>
-              <CircuitPaneWithLocalState
-                project={project}
-                entryFile={entryFile}
-                viewerFiles={historicalFiles}
-                reportOwner={false}
-                showOrder={false}
-                reporting={false}
-                historical
-                companion={undefined}
-                onOpenCompanion={openCompanion}
-                cwd={cwd}
-                failed={false}
-                composerDraftTarget={props.composerDraftTarget}
-                threadRef={props.threadRef}
-                initialView={
-                  canBePreferred(viewStateForFile(panelState, entryFile).screen)
-                    ? (viewStateForFile(panelState, entryFile).screen as CircuitViewId)
-                    : "schematic"
-                }
-                persistPreference={false}
-                label="Historical primary view"
-              />
-              {!props.split ? null : (
-                <CircuitPaneWithLocalState
-                  project={project}
-                  entryFile={entryFile}
-                  viewerFiles={historicalFiles}
-                  reportOwner={false}
-                  showOrder={false}
-                  reporting={false}
-                  historical
-                  companion={undefined}
-                  onOpenCompanion={openCompanion}
-                  cwd={cwd}
-                  failed={false}
-                  composerDraftTarget={props.composerDraftTarget}
-                  threadRef={props.threadRef}
-                  initialView={secondCircuitView(viewStateForFile(panelState, entryFile))}
-                  persistPreference={false}
-                  label="Historical secondary view"
-                />
-              )}
-            </>
-          )}
+      {/* Never move a retained iframe in the DOM: moving it reloads its document. */}
+      {archive?.retained
+        .toSorted((left, right) => left.revision - right.revision)
+        .map((snapshot) => (
+          <HistoricalCircuitPanes
+            key={JSON.stringify([historyScope, snapshot.revision])}
+            active={showHistorical && displayed === snapshot}
+            snapshot={snapshot}
+            project={project}
+            entryFile={entryFile}
+            cwd={cwd}
+            composerDraftTarget={props.composerDraftTarget}
+            threadRef={props.threadRef}
+            split={props.split === true}
+            primaryView={viewStateForFile(panelState, entryFile)}
+          />
+        ))}
+      {showHistorical && displayed === null ? (
+        <div className="flex min-h-0 flex-1 items-center justify-center">
+          <Notice
+            title="Build unavailable"
+            description="No drawable Circuit JSON is available for this build."
+          />
         </div>
-      )}
+      ) : null}
       {playback?.failed && !reporting ? (
         <p role="status" className="px-3 py-2 text-xs">
           Couldn't refresh saved builds. Refocus the app to retry.
@@ -719,12 +693,70 @@ function CircuitPanes(props: CircuitPanesProps) {
         <CircuitPlaybackControls
           key={historyScope}
           steps={playback.steps}
-          loading={archive.loading}
+          loading={archive?.loading ?? false}
           selectedId={selectedId}
           onSelect={playback.select}
           visible={visible}
         />
       )}
+    </div>
+  );
+}
+
+function HistoricalCircuitPanes({
+  active,
+  snapshot,
+  project,
+  entryFile,
+  cwd,
+  composerDraftTarget,
+  threadRef,
+  split,
+  primaryView,
+}: Pick<
+  CircuitPanesProps,
+  "project" | "entryFile" | "cwd" | "composerDraftTarget" | "threadRef" | "split"
+> & {
+  readonly active: boolean;
+  readonly snapshot: Parameters<typeof archivedViewerFiles>[0];
+  readonly primaryView: CircuitPanelState["view"];
+}) {
+  const files = archivedViewerFiles(snapshot);
+  const paneProps = {
+    project,
+    entryFile,
+    viewerFiles: files,
+    reportOwner: false,
+    showOrder: false,
+    reporting: false,
+    historical: true,
+    companion: undefined,
+    onOpenCompanion: () => {},
+    cwd,
+    failed: false,
+    composerDraftTarget,
+    threadRef,
+    persistPreference: false,
+  };
+  return (
+    <div
+      hidden={!active}
+      style={active ? undefined : { display: "none" }}
+      className="flex min-h-0 flex-1 flex-col"
+      aria-label="Historical design"
+    >
+      <CircuitPaneWithLocalState
+        {...paneProps}
+        initialView={canBePreferred(primaryView.screen) ? primaryView.screen : "schematic"}
+        label="Historical primary view"
+      />
+      {split ? (
+        <CircuitPaneWithLocalState
+          {...paneProps}
+          initialView={secondCircuitView(primaryView)}
+          label="Historical secondary view"
+        />
+      ) : null}
     </div>
   );
 }
@@ -837,7 +869,8 @@ function CircuitPane(props: CircuitPaneProps) {
     viewerFiles !== null &&
     completedRun !== null &&
     completedRun.file === entryFile &&
-    (completedRun.fsMap === viewerFiles.fsMap || sameFiles(completedRun.fsMap, viewerFiles.fsMap)) &&
+    (completedRun.fsMap === viewerFiles.fsMap ||
+      sameFiles(completedRun.fsMap, viewerFiles.fsMap)) &&
     completedRun.mainComponentPath === viewerFiles.mainComponentPath &&
     completedRun.rebuilds === rebuilds
       ? completedRun
@@ -1302,7 +1335,10 @@ function CircuitViewer(props: {
       const sent = sentRef.current;
       if (sent === null) return;
       const sentFile = sent.file;
-      if (message.kind === "run_completed" || (message.kind === "circuit_rendered" && message.finished)) {
+      if (
+        message.kind === "run_completed" ||
+        (message.kind === "circuit_rendered" && message.finished)
+      ) {
         sentRef.current = { ...sent, settled: true };
       }
       if (message.kind === "tab_requested" && onTabRequest(sentFile, message.tab)) return;
