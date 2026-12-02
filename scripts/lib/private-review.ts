@@ -1,6 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto"
 
-export const privateReviewHome = "/private-review"
+// The seeded database stores this absolute workspace path. Mount persisted data at the same path.
+export const privateReviewHome = "/tmp/tscircuit-hosted-review"
 export const privateBuildCookie = "__Host-tscircuit-private-build"
 
 export function privateReviewIdentity({ origin, configuredOrigin, reviewer, revision }: {

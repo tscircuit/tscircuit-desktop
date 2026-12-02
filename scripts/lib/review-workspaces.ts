@@ -106,7 +106,6 @@ async function startWorkspace({
       TMPDIR: "/tmp",
       PREVIEW_ORIGIN: origin,
       REVIEW_SANDBOX_KEY: key,
-      ...(drive ? { REVIEW_PRIVATE_HOME: privateReviewHome } : {}),
     },
     detached: true,
   })

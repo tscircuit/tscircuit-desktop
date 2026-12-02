@@ -41,6 +41,11 @@ jobs:
           package_json_file: .t3code/package.json
       - run: node scripts/setup.ts
 
+      - name: Verify private workspace seed paths
+        run: |
+          node scripts/review-preview.ts --seed-hosted
+          node scripts/check-private-review-seed.ts
+
       - name: Capture the PR preview
         id: preview
         if: github.event_name == 'pull_request'

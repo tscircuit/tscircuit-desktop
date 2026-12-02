@@ -9,6 +9,7 @@ import { createInterface } from "node:readline"
 import { setTimeout as delay } from "node:timers/promises"
 import { parseArgs, promisify } from "node:util"
 import { checkoutDir } from "./lib/paths.ts"
+import { privateReviewHome } from "./lib/private-review.ts"
 
 const { values } = parseArgs({
   options: {
@@ -35,10 +36,9 @@ const replayModel = { instanceId: "devReplay", model: "showcase" }
 
 // The snapshot stores the project's absolute path. Build and runtime use the
 // same path inside their isolated containers.
-const privateHome = sandbox ? process.env.REVIEW_PRIVATE_HOME : undefined
-const previewDirectory = privateHome ?? (sandbox || seedHosted
-  ? join(tmpdir(), "tscircuit-hosted-review")
-  : await mkdtemp(join(tmpdir(), "tscircuit-review-")))
+const previewDirectory = sandbox || seedHosted
+  ? privateReviewHome
+  : await mkdtemp(join(tmpdir(), "tscircuit-review-"))
 if (sandbox || seedHosted) await mkdir(previewDirectory, { recursive: sandbox, mode: 0o700 })
 const appHome = join(previewDirectory, "app-home")
 const stateDirectory = join(appHome, "userdata")
