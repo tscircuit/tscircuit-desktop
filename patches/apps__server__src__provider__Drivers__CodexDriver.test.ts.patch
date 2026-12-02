@@ -1,0 +1,39 @@
+First CLI login must refresh provider status even when the Codex home did not exist at startup.
+
+diff --git a/apps/server/src/provider/Drivers/CodexDriver.test.ts b/apps/server/src/provider/Drivers/CodexDriver.test.ts
+index 597be85623115efb3d0b18b9a4cb79280b0263ba..fa40aa456527b86306b9d698f524d3a596883542 100644
+--- a/apps/server/src/provider/Drivers/CodexDriver.test.ts
++++ b/apps/server/src/provider/Drivers/CodexDriver.test.ts
+@@ -812,8 +812,9 @@ it.layer(layerTest)("CodexDriver", (it) => {
+   it.effect("probes again when auth.json in the Codex home changes", () =>
+     Effect.gen(function* () {
+       const fs = yield* FileSystem.FileSystem;
+-      const codexHome = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-auth-watch-" });
+-      const watchedPath = yield* Deferred.make<string>();
++      const parent = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-auth-watch-" });
++      const codexHome = NodePath.join(parent, "first-login");
++      const watchedPath = yield* Deferred.make<{ path: string; exists: boolean }>();
+       const homeEvents = yield* Queue.unbounded<FileSystem.WatchEvent>();
+       const probes = yield* Queue.unbounded<void>();
+       yield* CodexDriver.create({
+@@ -828,7 +829,10 @@ it.layer(layerTest)("CodexDriver", (it) => {
+           ...fs,
+           watch: (path) =>
+             Stream.unwrap(
+-              Deferred.succeed(watchedPath, path).pipe(Effect.as(Stream.fromQueue(homeEvents))),
++              Effect.gen(function* () {
++                yield* Deferred.succeed(watchedPath, { path, exists: yield* fs.exists(path) });
++                return Stream.fromQueue(homeEvents);
++              }),
+             ),
+         }),
+         Effect.provideService(
+@@ -849,7 +853,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
+           ),
+         ),
+       );
+-      expect(yield* Deferred.await(watchedPath)).toBe(codexHome);
++      expect(yield* Deferred.await(watchedPath)).toEqual({ path: codexHome, exists: true });
+       yield* Queue.take(probes);
+ 
+       yield* Queue.offer(homeEvents, { _tag: "Update", path: "auth.json" });

@@ -1,0 +1,80 @@
+Choose local browser or remote device authorization and let users copy device codes without a terminal.
+
+diff --git a/apps/web/src/components/settings/ProviderAuthenticationSection.tsx b/apps/web/src/components/settings/ProviderAuthenticationSection.tsx
+index f5c4ee146db2a0a3a4aba48f821d7c44baee063b..438fcbfff7c4b0a9c0b870c0e9f7325e8ebdbabb 100644
+--- a/apps/web/src/components/settings/ProviderAuthenticationSection.tsx
++++ b/apps/web/src/components/settings/ProviderAuthenticationSection.tsx
+@@ -14,6 +14,8 @@ import { lazy, Suspense, useRef, useState } from "react";
+ import { CopyIcon } from "lucide-react";
+ 
+ import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
++import { isLoopbackHost } from "@t3tools/shared/preview";
++import { useEnvironmentHttpBaseUrl } from "../../state/environments";
+ import { ensureLocalApi } from "../../localApi";
+ import { useEnvironmentQuery } from "../../state/query";
+ import { serverEnvironment } from "../../state/server";
+@@ -41,6 +43,7 @@ export function ProviderAuthenticationSection({
+   readonly readOnly: boolean;
+ }) {
+   const target = { environmentId, input: { instanceId } };
++  const httpBaseUrl = useEnvironmentHttpBaseUrl(environmentId);
+   const query = useEnvironmentQuery(serverEnvironment.providerAuthState(target));
+   const commands = { reportFailure: false, reportDefect: false };
+   const start = useAtomCommand(serverEnvironment.startProviderAuth, commands);
+@@ -99,6 +102,13 @@ export function ProviderAuthenticationSection({
+             : `Sign in on ${environmentLabel}.`;
+   const statusMessage = auth?.phase === "failed" ? auth.message : null;
+   const disabled = readOnly || pending || query.error !== null || isDiscovering;
++  const cliMethod =
++    provider.driver === "codex" && auth?.credentialOwner === "provider"
++      ? httpBaseUrl && isLoopbackHost(new URL(httpBaseUrl).hostname)
++        ? "browser"
++        : "device"
++      : undefined;
++  const selectedMethod = auth?.methods?.find((method) => method.id === (methodId || cliMethod))?.id;
+   const draftId = `${auth?.flowId ?? ""}:${interaction?.id ?? ""}`;
+   const values = draft.id === draftId ? draft.values : {};
+   const url =
+@@ -287,9 +297,7 @@ export function ProviderAuthenticationSection({
+                       environmentId,
+                       input: {
+                         instanceId,
+-                        ...(methodId && auth?.methods?.some((method) => method.id === methodId)
+-                          ? { methodId }
+-                          : {}),
++                        ...(selectedMethod ? { methodId: selectedMethod } : {}),
+                       },
+                     }),
+                   )
+@@ -336,11 +344,26 @@ export function ProviderAuthenticationSection({
+       query.error ? (
+         <>
+           {interaction?.type === "deviceCode" ? (
+-            <p className="py-2 text-sm text-muted-foreground">
+-              Enter code{" "}
+-              <code className="select-all font-mono text-foreground">{interaction.userCode}</code>{" "}
+-              in your browser.
+-            </p>
++            <div className="flex flex-wrap items-center gap-2 py-2 text-sm text-muted-foreground">
++              <p>
++                Enter{" "}
++                <code className="select-all font-mono text-foreground">{interaction.userCode}</code>{" "}
++                on the authorization page. This panel connects automatically when you finish.
++              </p>
++              <Button
++                size="sm"
++                variant="outline"
++                disabled={disabled}
++                onClick={() => {
++                  void writeTextToClipboard(
++                    interaction.userCode,
++                    "Provider authorization code",
++                  ).catch(() => setError("Could not copy the authorization code."));
++                }}
++              >
++                Copy authorization code
++              </Button>
++            </div>
+           ) : null}
+           {interaction?.type === "terminal" ? (
+             <div className="py-2">

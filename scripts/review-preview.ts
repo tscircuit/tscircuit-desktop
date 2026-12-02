@@ -35,10 +35,11 @@ const replayModel = { instanceId: "devReplay", model: "showcase" }
 
 // The snapshot stores the project's absolute path. Build and runtime use the
 // same path inside their isolated containers.
-const previewDirectory = sandbox || seedHosted
+const privateHome = sandbox ? process.env.REVIEW_PRIVATE_HOME : undefined
+const previewDirectory = privateHome ?? (sandbox || seedHosted
   ? join(tmpdir(), "tscircuit-hosted-review")
-  : await mkdtemp(join(tmpdir(), "tscircuit-review-"))
-if (sandbox || seedHosted) await mkdir(previewDirectory, { recursive: sandbox })
+  : await mkdtemp(join(tmpdir(), "tscircuit-review-")))
+if (sandbox || seedHosted) await mkdir(previewDirectory, { recursive: sandbox, mode: 0o700 })
 const appHome = join(previewDirectory, "app-home")
 const stateDirectory = join(appHome, "userdata")
 const database = join(stateDirectory, "statev2.sqlite")
