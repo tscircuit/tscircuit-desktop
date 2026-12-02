@@ -665,7 +665,7 @@ function CircuitPanes(props: CircuitPanesProps) {
       )}
       {!showHistorical ? null : (
         <div
-          key={historyScope}
+          key={`historical:${historyScope}`}
           className="flex min-h-0 flex-1 flex-col"
           aria-label="Historical design"
         >
