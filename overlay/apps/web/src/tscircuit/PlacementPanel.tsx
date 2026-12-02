@@ -147,7 +147,6 @@ export default function PlacementPanel({
       const store = useComposerDraftStore.getState();
       const existing = store.getComposerDraft(composerDraftTarget)?.prompt ?? "";
       store.setPrompt(composerDraftTarget, appendToPrompt(existing, prompt));
-      toastManager.add({ type: "success", title: "Added to your prompt" });
       return;
     }
 

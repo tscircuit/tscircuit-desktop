@@ -144,6 +144,7 @@ export function PlacementToolbar({
       </div>
       <Button
         size="xs"
+        variant="outline"
         disabled={!canSend}
         title={copyOnly ? "Copy placement prompt" : "Add the prompt to the chat draft"}
         onClick={sendPrompt}
