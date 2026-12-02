@@ -196,8 +196,9 @@ export function useBuiltCircuit(input: {
   /** Null hash opens an explicitly selected result; source previews require a matching hash. */
   readonly build: { readonly path: string; readonly sourceHash: string | null } | null;
   readonly contextKey?: string | null;
+  readonly latestArchiveId?: string | null;
 }): BuiltCircuit {
-  const { environmentId, cwd, visible, workspaceMutationId } = input;
+  const { environmentId, cwd, visible, workspaceMutationId, latestArchiveId } = input;
   const path = input.build?.path ?? null;
   const sourceHash = input.build?.sourceHash ?? null;
   const scope = JSON.stringify([environmentId, cwd, input.contextKey]);
@@ -215,11 +216,10 @@ export function useBuiltCircuit(input: {
     found.path === path &&
     found.sourceHash === sourceHash &&
     (sourceHash !== null || found.revision === workspaceMutationId);
-  const settled = answer && found.files !== null;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the build's file from the environment; looks again after agent work and on focus, when a build may have been made
   useEffect(() => {
-    if (!cwd || !visible || path === null || (settled && sourceHash !== null)) return;
+    if (!cwd || !visible || path === null) return;
     const abort = new AbortController();
     let reading = false;
     const look = () => {
@@ -231,12 +231,19 @@ export function useBuiltCircuit(input: {
           if (abort.signal.aborted) return;
           const available =
             text !== null && (sourceHash === null || isBuildOfSources(text, sourceHash));
-          setFound({
-            scope,
-            path,
-            sourceHash,
-            revision: workspaceMutationId,
-            files: available ? { fsMap: { [path]: text }, mainComponentPath: path } : null,
+          setFound((previous) => {
+            const sameBuild = previous?.scope === scope && previous.path === path;
+            const files = !available
+              ? null
+              : sameBuild && previous.files?.fsMap[path] === text
+                ? previous.files
+                : { fsMap: { [path]: text }, mainComponentPath: path };
+            return sameBuild &&
+              previous.files === files &&
+              previous.sourceHash === sourceHash &&
+              previous.revision === workspaceMutationId
+              ? previous
+              : { scope, path, sourceHash, revision: workspaceMutationId, files };
           });
         })
         .finally(() => {
@@ -249,7 +256,7 @@ export function useBuiltCircuit(input: {
       abort.abort();
       window.removeEventListener("focus", look);
     };
-  }, [environmentId, cwd, visible, workspaceMutationId, path, sourceHash, settled, scope]);
+  }, [environmentId, cwd, visible, workspaceMutationId, path, sourceHash, latestArchiveId, scope]);
 
   if (path === null) return { status: "none" };
   if (!answer) return { status: "checking" };
@@ -490,6 +497,7 @@ function ProjectCircuitPanel(
     visible,
     workspaceMutationId,
     contextKey: historyScope,
+    latestArchiveId: steps.findLast((step) => step.at !== null)?.id ?? null,
     build:
       entryFile !== null && isCircuitJsonPath(entryFile)
         ? { path: entryFile, sourceHash: null }
@@ -1242,7 +1250,7 @@ function CircuitViewer(props: {
     }
     const filesChanged =
       sent?.file !== file ||
-      sent.fsMap !== fsMap ||
+      (sent.fsMap !== fsMap && !sameFiles(sent.fsMap, fsMap)) ||
       sent.mainComponentPath !== mainComponentPath ||
       sent.rebuilds !== rebuilds;
     frameRef.current?.contentWindow?.postMessage(
