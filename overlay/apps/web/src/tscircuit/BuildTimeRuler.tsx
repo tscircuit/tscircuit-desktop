@@ -68,12 +68,12 @@ export function BuildTimeRuler(props: {
           <path d={`M${left} 22V34`} stroke="var(--color-zinc-400)" />
           {Array.from({ length: divisions - 1 }, (_, j) => {
             const tick = left + (right - left) * (j + 1) / divisions;
-            return <path key={j} d={`M${tick} 29V34`} stroke="var(--color-zinc-600)" />;
+            return <path key={tick} d={`M${tick} 29V34`} stroke="var(--color-zinc-600)" />;
           })}
         </g>;
       })}
       <text x={live} y="16" textAnchor="end" fill="var(--color-zinc-300)">Live</text>
-      {positions.map((point, i) => <path key={i} d={`M${x(point)} 47l5 5-5 5-5-5z`}
+      {positions.map((point, i) => <path key={point} d={`M${x(point)} 47l5 5-5 5-5-5z`}
         fill={i === selectedIndex ? "var(--color-white)" : "var(--color-zinc-400)"} />)}
       <path d={`M${playhead} 25V67`} stroke="var(--color-red-500)" strokeWidth="2" />
       <path d={`M${playhead - 6} 19h12v8l-6 6-6-6z`} fill="var(--color-red-500)" />
