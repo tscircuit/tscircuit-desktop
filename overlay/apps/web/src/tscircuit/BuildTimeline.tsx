@@ -1,5 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { RefObject } from "react";
 
 import { BuildTimeRuler, buildPositions, elapsedTime } from "./BuildTimeRuler";
@@ -26,12 +26,12 @@ function HistoricalPreview({
 }) {
   const path = "timeline.circuit.json";
   const [fsMap, setFsMap] = useState<Record<string, string> | null>(null);
-  const dispatch = useCallback((action: RunFrameAction) => {
+  const dispatch = (action: RunFrameAction) => {
     if (action.type === "circuit_rendered" && action.renderFinished) report(build.id, "ready");
     if (action.type === "run_failed" || (action.type === "run_completed" && action.failed)) {
       report(build.id, "failed");
     }
-  }, [build.id, report]);
+  };
   const { frameRef, frame, status } = useRunFrameController({
     fsMap, mainComponentPath: path, screen, dispatch,
   });
@@ -134,10 +134,10 @@ export function BuildTimeline(props: {
   const selectedTime = selected ? elapsedTime(selected.at - steps[0]!.at) : "Live";
   const [previews, setPreviews] = useState<readonly { build: TimelineBuild; status: PreviewStatus }[]>([]);
   const [shown, setShown] = useState<string | null>(null);
-  const report = useCallback((id: string, status: PreviewStatus) => {
+  const report = (id: string, status: PreviewStatus) => {
     setPreviews((current) => current.map((preview) => preview.build.id === id && preview.status !== "failed"
       ? { ...preview, status } : preview));
-  }, []);
+  };
   if (selected && previews.at(-1)?.build.id !== selected.id) {
     const next = previews.find(({ build }) => build.id === selected.id) ??
       { build: selected, status: "loading" as const };
