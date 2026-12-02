@@ -97,6 +97,29 @@ export default function PlacementPanel({
     const host = viewer.current;
     if (!host) return;
 
+    // The pinned editor calls showModal() even when embedded. Open the same
+    // dialog in the pane so the rest of Desktop can still receive input.
+    let openingInPane = false;
+    const openDialogInPane = (event: ToggleEvent) => {
+      const dialog = event.target;
+      if (
+        openingInPane ||
+        event.newState !== "open" ||
+        !(dialog instanceof HTMLDialogElement) ||
+        dialog.dataset.placementControl !== "modal"
+      )
+        return;
+      event.preventDefault();
+      dialog.closedBy = "any";
+      openingInPane = true;
+      try {
+        dialog.show();
+      } finally {
+        openingInPane = false;
+      }
+    };
+    host.addEventListener("beforetoggle", openDialogInPane, true);
+
     const sync = (setDefaultView: boolean) => {
       const editor = host.querySelector<HTMLElement>(".placement-viewer-host[data-ready]");
       if (editor && setDefaultView) setOrbitView(host);
@@ -120,7 +143,10 @@ export default function PlacementPanel({
       attributeFilter: ["data-ready", "disabled", "aria-pressed", "hidden"],
     });
     sync(true);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      host.removeEventListener("beforetoggle", openDialogInPane, true);
+    };
   }, []);
 
   const runTool = (id: string) => {

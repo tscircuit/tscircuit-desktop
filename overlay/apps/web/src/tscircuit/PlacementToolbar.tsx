@@ -63,6 +63,9 @@ export function PlacementToolbar({
   runTool: (control: string) => void;
   sendPrompt: () => void;
 }) {
+  // Let the menu finish handling the click before the editor takes focus.
+  const runMenuTool = (id: string) => queueMicrotask(() => runTool(id));
+
   return (
     <div
       role="group"
@@ -124,7 +127,7 @@ export function PlacementToolbar({
               <MenuItem
                 key={tool.id}
                 disabled={"needsSelection" in tool && !controls.hasSelection}
-                onClick={() => runTool(tool.id)}
+                onClick={() => runMenuTool(tool.id)}
               >
                 {tool.label}
               </MenuItem>
@@ -134,7 +137,7 @@ export function PlacementToolbar({
               <MenuItem
                 key={tool.id}
                 disabled={"needsSelection" in tool && !controls.hasSelection}
-                onClick={() => runTool(tool.id)}
+                onClick={() => runMenuTool(tool.id)}
               >
                 {tool.label}
               </MenuItem>
