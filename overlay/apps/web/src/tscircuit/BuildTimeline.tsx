@@ -173,9 +173,12 @@ export function BuildTimeline(props: {
 }) {
   const { cwd, environmentId, steps, screen } = props;
   const { open } = props;
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  if (!open && selectedId !== null) setSelectedId(null);
-  const index = selectedId === null ? -1 : steps.findIndex((build) => build.id === selectedId);
+  const [cursor, setCursor] = useState<number | null>(null);
+  if (!open && cursor !== null) setCursor(null);
+  const last = Math.max(0, steps.length - 1);
+  const position = cursor === null ? last : Math.min(cursor, last);
+  const nearest = Math.round(position);
+  const index = nearest < last ? nearest : -1;
   const selected = steps[index];
   const selectedTime = selected ? elapsedTime(selected.at - steps[0]!.at) : "Live";
   const [previews, setPreviews] = useState<readonly { build: TimelineBuild; status: PreviewStatus }[]>([]);
@@ -198,8 +201,6 @@ export function BuildTimeline(props: {
 
 
   const positions = steps.map((_, index) => index);
-  const last = Math.max(0, steps.length - 1);
-  const position = index < 0 ? last : index;
   return <>
     {previews.toSorted((a, b) => a.build.id.localeCompare(b.build.id)).map(({ build, status }) => (
       <HistoricalPreview key={build.id} build={build} cwd={cwd} environmentId={environmentId}
@@ -212,18 +213,23 @@ export function BuildTimeline(props: {
           {selected && selectedStatus !== "ready" && (
             <span role="status">{selectedStatus === "failed" ? "Build unavailable" : "Loading build…"}</span>
           )}
-          <button type="button" disabled={!selected} onClick={() => setSelectedId(null)}>Back to live</button>
+          <button type="button" disabled={!selected} onClick={() => setCursor(null)}>Back to live</button>
         </div>
         {steps.length ? <>
           <div className={styles.ruler}>
             <BuildTimeRuler times={steps.map((build) => build.at)} positions={positions}
               position={position} selectedIndex={index} />
             <input className={styles.slider} type="range" aria-label="Scrub builds"
-              min={0} max={last} step={1} value={position}
+              min={0} max={last} step="any" value={position}
               aria-valuetext={selectedTime}
               onChange={(event) => {
-                const next = event.currentTarget.valueAsNumber;
-                setSelectedId(next < last ? steps[next]?.id ?? null : null);
+                setCursor(event.currentTarget.valueAsNumber);
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                event.preventDefault();
+                const direction = event.key === "ArrowRight" ? 1 : -1;
+                setCursor(Math.max(0, Math.min(last, nearest + direction)));
               }} />
 
           </div>
