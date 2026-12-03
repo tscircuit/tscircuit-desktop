@@ -99,7 +99,6 @@ describe("viewer props", () => {
     expect(viewerTabProps("cad")).toEqual({ activeTab: "cad" });
     // The source is drawn by the app, so the viewer keeps whatever it shows.
     expect(viewerTabProps("source")).toEqual({});
-    expect(viewerTabProps("placement")).toEqual({});
   });
 
   it("sends the preview options and a tab even while the source is on screen", () => {

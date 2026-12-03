@@ -1,0 +1,54 @@
+/* Embedded chrome from @tscircuit/3d-viewer-placement-editor 0.0.2. */
+[data-desktop-placement-viewer]
+  .placement-viewer-host
+  > :is(.header, .editor-bar, [data-placement-control="prompt-panel"]) {
+  display: none;
+}
+
+[data-desktop-placement-viewer] .design-toolset {
+  display: none;
+}
+
+/* Keep the embedded editor and its dialogs within the resizable Desktop pane. */
+[data-desktop-placement-viewer] .circuit-json-3d-placement-viewer {
+  min-height: 0;
+  overflow: clip;
+}
+
+[data-desktop-placement-viewer]
+  .placement-viewer-host:has(> [data-placement-control="modal"][open])::after {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  background: #273a4c30;
+  content: "";
+}
+
+[data-desktop-placement-viewer]
+  .placement-viewer-host:has(> [data-placement-control="modal"][open])
+  > :not(dialog) {
+  interactivity: inert;
+}
+
+[data-desktop-placement-viewer]
+  .placement-viewer-host
+  > dialog[data-placement-control="modal"][open] {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  margin: auto;
+  width: min(480px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  & > [data-placement-control="modal-body"] {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* Keep the search and Done controls visible as the component list scrolls. */
+  & > [data-placement-control="modal-body"]:has(> .part-list) {
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+}

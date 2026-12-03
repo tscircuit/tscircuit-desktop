@@ -1,3 +1,4 @@
+import "~/index.css";
 import type { ComponentProps } from "react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -32,6 +33,12 @@ const { openOrderPane } = vi.hoisted(() => ({ openOrderPane: vi.fn() }));
 vi.mock(import("../../src/tscircuit/orderActions"), async (importOriginal) => ({
   ...(await importOriginal()),
   openOrderPane,
+}));
+
+const { loadPlacementCircuit } = vi.hoisted(() => ({ loadPlacementCircuit: vi.fn() }));
+vi.mock(import("../../src/tscircuit/placementSurface"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  loadPlacementCircuit,
 }));
 
 import CircuitPanel from "../../src/tscircuit/CircuitPanel";
@@ -69,6 +76,76 @@ function rendered(frame: HTMLIFrameElement) {
     },
   });
 }
+
+it("keeps the viewer in place and opens the same Placement tab from 3D and PCB", async () => {
+  const threadRef = { environmentId: "test", threadId: "placement" } as ScopedThreadRef;
+  const panels = useRightPanelStore.getState();
+  panels.openFile(threadRef, "index.tsx");
+  const board = [{ type: "pcb_board", pcb_board_id: "board", width: 10, height: 10 }];
+  loadPlacementCircuit.mockReset();
+  loadPlacementCircuit.mockResolvedValueOnce(board);
+  const container = document.createElement("div");
+  Object.assign(container.style, { display: "flex", width: "680px", height: "480px" });
+
+  // This panel harness drives the viewer and tab store without a route.
+  await using screen = await render(
+    <CircuitPanel
+      environmentId={threadRef.environmentId}
+      cwd="/test"
+      relativePath="index.tsx"
+      visible
+      workspaceMutationId={null}
+      composerDraftTarget={threadRef}
+      threadRef={threadRef}
+    />,
+    { container, router: false },
+  );
+  await vi.waitFor(() => expect(document.querySelectorAll("iframe")).toHaveLength(1));
+  const frame = document.querySelector("iframe")!;
+  await act(() => ready(frame));
+  await act(() => rendered(frame));
+  await act(() =>
+    send(frame, {
+      runframe_type: "runframe_event",
+      runframe_event: { type: "run_completed", has_execution_error: false },
+    }),
+  );
+
+  const tools = screen.getByRole("group", { name: "Circuit tools" });
+  const editPlacement = tools.getByRole("button", { name: "Edit Placement", exact: true });
+  const timeline = tools.getByRole("button", { name: "Timeline", exact: true });
+  await screen.getByRole("button", { name: "PCB", exact: true }).click();
+  await expect.element(timeline).toBeDisabled();
+  const pcbBounds = frame.getBoundingClientRect().toJSON();
+  await expect
+    .element(screen.getByRole("button", { name: "Placement", exact: true }))
+    .not.toBeInTheDocument();
+  await screen.getByRole("button", { name: "Schematic", exact: true }).click();
+  await expect.element(tools).not.toBeInTheDocument();
+  expect(frame.getBoundingClientRect().toJSON()).toEqual(pcbBounds);
+  await screen.getByRole("button", { name: "3D", exact: true }).click();
+  await expect.element(timeline).not.toBeInTheDocument();
+  expect(frame.getBoundingClientRect().toJSON()).toEqual(pcbBounds);
+  await editPlacement.click();
+
+  await vi.waitFor(() => {
+    const panel = useRightPanelStore.getState().byThreadKey[scopedThreadKey(threadRef)];
+    expect(panel?.surfaces).toHaveLength(2);
+    expect(panel?.surfaces.find((surface) => surface.id === panel.activeSurfaceId)).toMatchObject({
+      kind: "placement",
+      relativePath: "index.tsx",
+      circuitJson: board,
+    });
+  });
+  await screen.getByRole("button", { name: "PCB", exact: true }).click();
+  await expect.element(timeline).toBeDisabled();
+  expect(frame.getBoundingClientRect().toJSON()).toEqual(pcbBounds);
+  await editPlacement.click();
+  expect(loadPlacementCircuit).toHaveBeenCalledTimes(1);
+  expect(
+    useRightPanelStore.getState().byThreadKey[scopedThreadKey(threadRef)]?.surfaces,
+  ).toHaveLength(2);
+});
 
 it("stacks at most two panes, isolates navigation/errors, and closes with focus retained", async () => {
   const props = {

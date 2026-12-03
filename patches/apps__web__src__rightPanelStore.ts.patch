@@ -1,10 +1,10 @@
-Adds the Circuit, Order and CircuitHub tabs as kinds of right-panel tab, and makes opening a .tsx file show it in the Circuit tab instead of the source viewer. The logic lives in apps/web/src/tscircuit/circuitSurface.ts and orderSurface.ts; this file only calls it.
+Adds Circuit, Placement, Order, and CircuitHub as right-panel tabs. Circuit sources open in the Circuit tab, and Placement snapshots stay in memory.
 
 diff --git a/apps/web/src/rightPanelStore.ts b/apps/web/src/rightPanelStore.ts
-index 7de186174d3487dfd0f7c0346a92743e21a1c2db..aea4ff15411405277d2d558b4566487ca551882b 100644
+index 7de186174d3487dfd0f7c0346a92743e21a1c2db..ae1f2128dc092515a78c1c4ccfc341023106216d 100644
 --- a/apps/web/src/rightPanelStore.ts
 +++ b/apps/web/src/rightPanelStore.ts
-@@ -10,6 +10,17 @@ import { createJSONStorage, persist } from "zustand/middleware";
+@@ -10,6 +10,18 @@ import { createJSONStorage, persist } from "zustand/middleware";
  import { useClosedViewStore } from "./closedViewStore";
  import { resolveStorage } from "./lib/storage";
  import type { ThreadPanelPresentation } from "./rightPanelLayout";
@@ -19,31 +19,76 @@ index 7de186174d3487dfd0f7c0346a92743e21a1c2db..aea4ff15411405277d2d558b4566487c
 +  orderSurface,
 +  circuithubSurface,
 +} from "./tscircuit/orderSurface";
++import type { PlacementSurface } from "./tscircuit/placementSurface";
  import type { ChatFileAttachment } from "./types";
  
  const RIGHT_PANEL_KINDS = [
-@@ -22,6 +33,9 @@ const RIGHT_PANEL_KINDS = [
+@@ -22,8 +34,16 @@ const RIGHT_PANEL_KINDS = [
    "pull-request",
    "pull-requests",
    "side-chat",
 +  "circuit",
++  "placement",
 +  "order",
 +  "circuithub",
  ] as const;
  export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
++type OpenRightPanelKind = Exclude<
++  RightPanelKind,
++  "file" | "terminal" | "pull-request" | "side-chat" | "placement"
++>;
  
-@@ -78,7 +92,10 @@ export type RightPanelSurface =
+ export type PullRequestDetailTab = "summary" | "guide" | "timeline" | "code";
+ 
+@@ -78,7 +98,11 @@ export type RightPanelSurface =
        detailTab?: PullRequestDetailTab;
      }
    | { id: "pull-requests"; kind: "pull-requests" }
 -  | { id: `side-chat:${string}`; kind: "side-chat"; threadId: ThreadId };
 +  | { id: `side-chat:${string}`; kind: "side-chat"; threadId: ThreadId }
 +  | CircuitSurface
++  | PlacementSurface
 +  | OrderSurface
 +  | CircuithubSurface;
  
  const RIGHT_PANEL_STORAGE_KEY = "t3code:right-panel-state:v2";
  const RIGHT_PANEL_STORAGE_VERSION = 14;
+@@ -123,10 +147,8 @@ interface RightPanelStoreState {
+     expectedUserActionRevision: number,
+     activateExisting?: boolean,
+   ) => boolean;
+-  open: (
+-    ref: ScopedThreadRef,
+-    kind: Exclude<RightPanelKind, "file" | "terminal" | "pull-request" | "side-chat">,
+-  ) => void;
++  open: (ref: ScopedThreadRef, kind: OpenRightPanelKind) => void;
++  openPlacement: (ref: ScopedThreadRef, surface: PlacementSurface) => void;
+   openSideChat: (ref: ScopedThreadRef, threadId: ThreadId) => void;
+   openDevice: (ref: ScopedThreadRef, target: DeviceTabTarget, automatic?: boolean) => void;
+   renameDevice: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
+@@ -189,10 +211,7 @@ interface RightPanelStoreState {
+   close: (ref: ScopedThreadRef) => void;
+   setMaximized: (ref: ScopedThreadRef, maximized: boolean) => void;
+   toggleVisibility: (ref: ScopedThreadRef) => void;
+-  toggle: (
+-    ref: ScopedThreadRef,
+-    kind: Exclude<RightPanelKind, "file" | "terminal" | "pull-request" | "side-chat">,
+-  ) => void;
++  toggle: (ref: ScopedThreadRef, kind: OpenRightPanelKind) => void;
+   setThreadPanelOpen: (
+     ref: ScopedThreadRef,
+     presentation: ThreadPanelPresentation,
+@@ -213,9 +232,7 @@ const DEFAULT_THREAD_PANEL_VISIBILITY: ThreadPanelVisibility = {
+   popoverOpen: false,
+ };
+ 
+-const singletonSurface = (
+-  kind: Exclude<RightPanelKind, "file" | "preview" | "terminal" | "pull-request" | "side-chat">,
+-): RightPanelSurface => {
++const singletonSurface = (kind: Exclude<OpenRightPanelKind, "preview">): RightPanelSurface => {
+   switch (kind) {
+     case "diff":
+       return { id: "diff", kind };
 @@ -225,6 +242,12 @@ const singletonSurface = (
        return { id: "pull-requests", kind };
      case "device":
@@ -57,7 +102,40 @@ index 7de186174d3487dfd0f7c0346a92743e21a1c2db..aea4ff15411405277d2d558b4566487c
    }
  };
  
-@@ -815,6 +838,8 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -306,6 +329,21 @@ const withoutReveal = (surface: RightPanelSurface): RightPanelSurface => {
+   return rest;
+ };
+ 
++/** Placement tabs hold an in-memory snapshot of a rendered board. */
++const persistentThreadPanel = (panel: ThreadRightPanelState): ThreadRightPanelState => {
++  const surfaces = panel.surfaces
++    .filter((surface) => surface.kind !== "placement")
++    .map(withoutReveal);
++  if (!panel.activeSurfaceId?.startsWith("placement:")) return { ...panel, surfaces };
++  return {
++    ...panel,
++    surfaces,
++    isOpen: panel.isOpen && surfaces.length > 0,
++    activeSurfaceId:
++      surfaces.find((surface) => surface.kind === "circuit")?.id ?? surfaces.at(-1)?.id ?? null,
++  };
++};
++
+ const upsertSurface = (
+   current: ThreadRightPanelState,
+   surface: RightPanelSurface,
+@@ -739,6 +777,10 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+             upsertSurface(current, { id: `side-chat:${threadId}`, kind: "side-chat", threadId }),
+           ),
+         ),
++      openPlacement: (ref, surface) =>
++        set((state) =>
++          userAction(state, scopedThreadKey(ref), (current) => upsertSurface(current, surface)),
++        ),
+       renameDevice: (ref, surfaceId, title) =>
+         set((state) =>
+           userAction(state, scopedThreadKey(ref), (current) => ({
+@@ -815,6 +857,8 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
              if (requestedPath === ".") {
                return upsertSurface(current, singletonSurface("files"));
              }
@@ -66,3 +144,25 @@ index 7de186174d3487dfd0f7c0346a92743e21a1c2db..aea4ff15411405277d2d558b4566487c
              // Workspace entry paths use '/', including on Windows.
              const relativePath = /^[A-Za-z]:\/+$/.test(requestedPath)
                ? requestedPath
+@@ -1077,6 +1121,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+             const surfaces = current.surfaces.filter(
+               (surface) =>
+                 surface.kind !== "files" &&
++                surface.kind !== "placement" &&
+                 (surface.kind !== "file" || surface.attachment !== undefined),
+             );
+             if (surfaces.length === current.surfaces.length) return current;
+@@ -1195,12 +1240,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+           Object.entries(state.byThreadKey).flatMap(([threadKey, threadState]) =>
+             isPullRequestsPanelKey(threadKey)
+               ? []
+-              : [
+-                  [
+-                    threadKey,
+-                    { ...threadState, surfaces: threadState.surfaces.map(withoutReveal) },
+-                  ],
+-                ],
++              : [[threadKey, persistentThreadPanel(threadState)]],
+           ),
+         ),
+         threadPanelVisibilityByThreadKey: Object.fromEntries(
