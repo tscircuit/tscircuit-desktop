@@ -66,7 +66,6 @@ export function rememberBuild(scope: string, text: string, sourceHash?: string):
   let recorded: TimelineBuild | null = null;
   useTimelineStore.setState((state) => {
     const latest = state.builds.findLast((build) => build.scope === scope);
-    if (sourceHash !== undefined && latest?.sourceHash === sourceHash) return state;
     if (latest?.text === text) {
       if (sourceHash === undefined) return state;
       return { builds: state.builds.map((build) => build === latest ? { ...build, sourceHash } : build) };
