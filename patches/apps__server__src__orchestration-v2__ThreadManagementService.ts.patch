@@ -1,0 +1,20 @@
+Drops `childOfThreadId` from a client's thread.create, like the other fields only the server may set.
+
+diff --git a/apps/server/src/orchestration-v2/ThreadManagementService.ts b/apps/server/src/orchestration-v2/ThreadManagementService.ts
+index 1dd01ae504ca5e1fe09aa900d274e4a3355af13c..419ef42cc6b563c0e087dd519e034980f9950188 100644
+--- a/apps/server/src/orchestration-v2/ThreadManagementService.ts
++++ b/apps/server/src/orchestration-v2/ThreadManagementService.ts
+@@ -84,7 +84,12 @@ export function withCreationProvenance(
+   switch (command.type) {
+     case "thread.create": {
+       // Only the server stamps a link's origin, so a client cannot set one.
+-      const { linkOrigin: _linkOrigin, delegatedFrom: _delegatedFrom, ...rest } = command;
++      const {
++        linkOrigin: _linkOrigin,
++        delegatedFrom: _delegatedFrom,
++        childOfThreadId: _childOfThreadId,
++        ...rest
++      } = command;
+       return { ...rest, ...provenance };
+     }
+     case "message.dispatch":

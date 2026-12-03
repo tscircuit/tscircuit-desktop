@@ -1,0 +1,57 @@
+Declares the two Devices requests of a batch project: one reads its devices, one changes them.
+
+diff --git a/packages/contracts/src/rpc.ts b/packages/contracts/src/rpc.ts
+index 01e064722bc80b7520da5852dc292c2839a294ef..b3e20b6ebd627532e0b32be55a7ad770c39caba0 100644
+--- a/packages/contracts/src/rpc.ts
++++ b/packages/contracts/src/rpc.ts
+@@ -413,6 +413,13 @@ import {
+ } from "./sourceControl.ts";
+ import { VcsError } from "./vcs.ts";
+ import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
++import {
++  BatchCommandInput,
++  BatchCommandResult,
++  BatchError,
++  BatchSnapshotInput,
++  BatchSnapshotResult,
++} from "./tscircuitBatch.ts";
+ 
+ export const WS_METHODS = {
+   projectsListEntries: "projects.listEntries",
+@@ -422,6 +429,8 @@ export const WS_METHODS = {
+   projectsSearchEntries: "projects.searchEntries",
+   projectsWriteFile: "projects.writeFile",
+   projectsMutate: "projects.mutate",
++  tscircuitBatchSnapshot: "tscircuitBatch.snapshot",
++  tscircuitBatchCommand: "tscircuitBatch.command",
+   projectsEnsureScratch: "projects.ensureScratch",
+   projectsCreateNew: "projects.createNew",
+   projectsCreateFromThread: "projects.createFromThread",
+@@ -1394,6 +1403,18 @@ const WsProjectsMutateRpc = Rpc.make(WS_METHODS.projectsMutate, {
+   error: Schema.Union([ProjectMutationError, EnvironmentAuthorizationError]),
+ });
+ 
++const WsTscircuitBatchSnapshotRpc = Rpc.make(WS_METHODS.tscircuitBatchSnapshot, {
++  payload: BatchSnapshotInput,
++  success: BatchSnapshotResult,
++  error: Schema.Union([BatchError, EnvironmentAuthorizationError]),
++});
++
++const WsTscircuitBatchCommandRpc = Rpc.make(WS_METHODS.tscircuitBatchCommand, {
++  payload: BatchCommandInput,
++  success: BatchCommandResult,
++  error: Schema.Union([BatchError, EnvironmentAuthorizationError]),
++});
++
+ const WsProjectsEnsureScratchRpc = Rpc.make(WS_METHODS.projectsEnsureScratch, {
+   payload: Schema.Struct({}),
+   success: ProjectEnsureScratchResult,
+@@ -2220,6 +2241,8 @@ export const WsRpcGroup = RpcGroup.make(
+   WsProjectsCreateFromThreadRpc,
+   WsProjectsWriteFileRpc,
+   WsProjectsMutateRpc,
++  WsTscircuitBatchSnapshotRpc,
++  WsTscircuitBatchCommandRpc,
+   WsShellOpenInEditorRpc,
+   WsFilesystemBrowseRpc,
+   WsFilesystemGetMetadataRpc,

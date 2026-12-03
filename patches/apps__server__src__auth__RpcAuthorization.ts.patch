@@ -1,0 +1,16 @@
+Says who may make the two Devices requests of a batch project: listing its devices needs read access to the project's files, and changing them (builds, agents, rules, panels, making the project a batch project or an ordinary one again) needs the right to run work.
+
+diff --git a/apps/server/src/auth/RpcAuthorization.ts b/apps/server/src/auth/RpcAuthorization.ts
+index 180f053f111f4e7b2fec589f104895b21e124279..80da66a0c631631ea2f9e2ba69ec16741200da41 100644
+--- a/apps/server/src/auth/RpcAuthorization.ts
++++ b/apps/server/src/auth/RpcAuthorization.ts
+@@ -154,6 +154,9 @@ export const RPC_REQUIRED_SCOPES = {
+   [WS_METHODS.projectsSearchContents]: AuthFilesystemReadScope,
+   [WS_METHODS.projectsSearchEntries]: AuthFilesystemReadScope,
+   [WS_METHODS.projectsWriteFile]: AuthFilesystemWriteScope,
++  [WS_METHODS.tscircuitBatchSnapshot]: AuthFilesystemReadScope,
++  // Builds run commands in the project and write its files, as an agent's turn does.
++  [WS_METHODS.tscircuitBatchCommand]: AuthOrchestrationOperateScope,
+   [WS_METHODS.projectsEnsureScratch]: AuthOrchestrationOperateScope,
+   [WS_METHODS.projectsCreateNew]: AuthOrchestrationOperateScope,
+   [WS_METHODS.shellOpenInEditor]: AuthOrchestrationOperateScope,
