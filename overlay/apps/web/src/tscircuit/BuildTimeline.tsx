@@ -2,7 +2,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { useEffect, useState } from "react";
 import type { RefObject } from "react";
 
-import { BuildTimeRuler, buildPositions, elapsedTime } from "./BuildTimeRuler";
+import { BuildTimeRuler, elapsedTime } from "./BuildTimeRuler";
 import { sourceFilesystemHash } from "./builtCircuit";
 import type { CircuitScreen } from "./circuitViews";
 import { readBuiltCircuitJson } from "./projectFsMap";
@@ -167,7 +167,7 @@ export function BuildTimeline(props: {
   }, [scope, source, frameRef, targetOrigin]);
 
   if (!visible) return null;
-  const positions = buildPositions(steps);
+  const positions = steps.map((_, index) => index);
   const last = positions.at(-1) ?? 0;
   const start = positions[index] ?? last;
   const end = positions[index + 1] ?? last;

@@ -278,19 +278,30 @@ it("records completed preview builds under the opened circuit path and scrubs be
   await screen.rerender(panel(file, "edit"));
   await vi.waitFor(() => expect(posted.mock.calls.some(([m]) => m.runframe_props?.fsMap?.[file] === fixture.source)).toBe(true));
   await finishBuild(7);
+  fixture.source += " // revised again";
+  await screen.rerender(panel(file, "second-edit"));
+  await vi.waitFor(() => expect(posted.mock.calls.some(([m]) => m.runframe_props?.fsMap?.[file] === fixture.source)).toBe(true));
+  await finishBuild(9);
+  const scope = JSON.stringify([props.environmentId, props.cwd, file]);
+  const timestamps = [1_000, 35_000, 130_000];
+  await act(() => useTimelineStore.setState(({ builds }) => ({
+    builds: builds.map((build) => build.scope === scope ? { ...build, at: timestamps.shift()! } : build),
+  })));
   await expect.element(toolbarButton).toBeEnabled();
   await toolbarButton.click();
   await expect.element(toolbarButton).toHaveAttribute("aria-expanded", "true");
   expect(frame.getBoundingClientRect().height).toBe(liveHeight);
   const slider = screen.getByRole("slider", { name: "Scrub builds" });
-  await expect.element(slider).toHaveAttribute("max", "1");
+  await expect.element(slider).toHaveAttribute("max", "2");
   const input = slider.element() as HTMLInputElement;
   expect(getComputedStyle(input).cursor).toBe("default");
   const ruler = input.parentElement!.querySelector("svg")!;
   const labels = Array.from(ruler.querySelectorAll("text"), (label) => label.textContent);
-  expect(labels.some((label) => /^\d{2}:\d{2}:\d{2}$/.test(label ?? ""))).toBe(true);
-  expect(labels[0]).toBe("00:00:00");
-  expect(labels).not.toContain("Live");
+  expect(labels).toEqual(["00:00:00", "00:00:34", "00:02:09"]);
+  const markers = Array.from(ruler.querySelectorAll<SVGPathElement>('path[d$="l5 5-5 5-5-5z"]'));
+  expect(markers).toHaveLength(3);
+  const [first, middle, last] = markers.map((marker) => marker.getBBox().x);
+  expect(middle).toBeCloseTo((first! + last!) / 2);
   expect(input.valueAsNumber).toBe(Number(input.max));
   const scrub = (value: string) => act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
@@ -329,7 +340,7 @@ it("records completed preview builds under the opened circuit path and scrubs be
   await act(() => rendered(document.querySelector("iframe")!));
   await screen.getByRole("button", { name: "PCB", exact: true }).click();
   await screen.getByRole("button", { name: "Timeline", exact: true }).click();
-  await expect.element(screen.getByRole("slider", { name: "Scrub builds" })).toHaveAttribute("max", "1");
+  await expect.element(screen.getByRole("slider", { name: "Scrub builds" })).toHaveAttribute("max", "2");
 });
 
 it("returns from Placement and Order without rebuilding until file contents change", async () => {
