@@ -654,6 +654,20 @@ function CircuitPane(props: CircuitPaneProps) {
     view.counts?.pcb_board === 1 &&
     !view.counts.pcb_panel;
 
+  const timelineHint = !cwd ? "Open a project folder to use the timeline." :
+    notice !== null ? "Wait for the circuit to load." :
+    props.reporting ? "Close the report to use the timeline." :
+    steps.length < 2 ? "Available after this view has two different completed builds." :
+    timelineOpen ? "Hide build timeline" : "Show build timeline";
+  const placementHint = !cwd ? "Open a project folder to edit placement." :
+    notice !== null ? "Wait for the circuit to load." :
+    viewerFailed ? "Reload the circuit viewer before editing placement." :
+    openingPlacement ? "Opening the placement editor…" :
+    view.counts?.pcb_panel ? "Placement editing is available for individual boards." :
+    view.counts?.pcb_board !== 1 ? "Placement editing needs exactly one PCB board." :
+    placementSource === null ? "Wait for the circuit build to finish." :
+    "Opens in a Placement tab";
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the iframe request when its board or viewer changes
   useEffect(() => {
     if (!supportsPlacement || !cwd || entryFile === null || placementSource === null) return;
@@ -764,37 +778,36 @@ function CircuitPane(props: CircuitPaneProps) {
         <div
           role={showPlacementAction || showTimeline ? "group" : undefined}
           aria-label={showPlacementAction || showTimeline ? "Circuit tools" : undefined}
-          className="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-border/60 border-b px-2"
+          className="flex h-9 shrink-0 items-center gap-2 overflow-x-auto border-border/60 border-b px-2"
         >
           {showPlacementAction ? (
             <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="ghost"
-                    disabled={!supportsPlacement || placementSource === null || openingPlacement}
-                    onClick={() => void openPlacement()}
-                  >
-                    <PencilIcon aria-hidden="true" className="size-3.5" />
-                    {openingPlacement ? "Opening Placement…" : "Edit Placement"}
-                  </Button>
-                }
-              />
-              <TooltipPopup side="bottom">Opens in a Placement tab</TooltipPopup>
+              <TooltipTrigger render={<span className={timelineStyles.toolbarToggle} />}
+                tabIndex={supportsPlacement && placementSource !== null && !openingPlacement ? undefined : 0}>
+                <Button type="button" size="xs" variant="ghost"
+                  disabled={!supportsPlacement || placementSource === null || openingPlacement}
+                  onClick={() => void openPlacement()}>
+                  <PencilIcon aria-hidden="true" className="size-3" />
+                  {openingPlacement ? "Opening Placement…" : "Edit Placement"}
+                </Button>
+              </TooltipTrigger>
+              <TooltipPopup side="bottom">{placementHint}</TooltipPopup>
             </Tooltip>
           ) : null}
           {showTimeline ? (
-            <span className={timelineStyles.toolbarToggle}>
-              <Button type="button" size="xs" variant={timelineOpen ? "secondary" : "ghost-muted"} disabled={!canOpenTimeline}
-                title={steps.length < 2 ? "Available after this view changes" : undefined}
-                aria-expanded={timelineOpen} aria-controls={timelineId}
-                onClick={() => setTimelineOpen((open) => !open)}>
-                <HistoryIcon aria-hidden="true" className="size-3.5" />
-                Timeline
-              </Button>
-            </span>
+            <Tooltip>
+              <TooltipTrigger render={<span className={timelineStyles.toolbarToggle} />}
+                tabIndex={canOpenTimeline ? undefined : 0}>
+                <Button type="button" size="xs" variant={timelineOpen ? "secondary" : "ghost-muted"}
+                  disabled={!canOpenTimeline}
+                  aria-expanded={timelineOpen} aria-controls={timelineId}
+                  onClick={() => setTimelineOpen((open) => !open)}>
+                  <HistoryIcon aria-hidden="true" className="size-3" />
+                  Timeline
+                </Button>
+              </TooltipTrigger>
+              <TooltipPopup side="bottom">{timelineHint}</TooltipPopup>
+            </Tooltip>
           ) : null}
         </div>
       ) : null}
