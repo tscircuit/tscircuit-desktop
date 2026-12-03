@@ -88,6 +88,7 @@ import {
 import { viewerFrame } from "./viewerFrame";
 import { secondCircuitView } from "./circuitSplit";
 import { BuildTimeline, useTimelineSteps } from "./BuildTimeline";
+import timelineStyles from "./buildTimeline.module.css";
 import { loadPlacementCircuit, placementSurfaceId } from "./placementSurface";
 
 /**
@@ -775,13 +776,15 @@ function CircuitPane(props: CircuitPaneProps) {
             </Tooltip>
           ) : null}
           {showTimeline ? (
-            <Button type="button" size="xs" variant={timelineOpen ? "secondary" : "ghost-muted"} disabled={!canOpenTimeline}
-              title={steps.length < 2 ? "Available after two completed builds" : undefined}
-              aria-expanded={timelineOpen} aria-controls={timelineId}
-              onClick={() => setTimelineOpen((open) => !open)}>
-              <HistoryIcon aria-hidden="true" className="size-3.5" />
-              Timeline
-            </Button>
+            <span className={timelineStyles.toolbarToggle}>
+              <Button type="button" size="xs" variant={timelineOpen ? "secondary" : "ghost-muted"} disabled={!canOpenTimeline}
+                title={steps.length < 2 ? "Available after two completed builds" : undefined}
+                aria-expanded={timelineOpen} aria-controls={timelineId}
+                onClick={() => setTimelineOpen((open) => !open)}>
+                <HistoryIcon aria-hidden="true" className="size-3.5" />
+                Timeline
+              </Button>
+            </span>
           ) : null}
         </div>
       ) : null}
