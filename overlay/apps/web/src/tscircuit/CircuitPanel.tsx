@@ -87,7 +87,7 @@ import {
 } from "./runframeMessages";
 import { viewerFrame } from "./viewerFrame";
 import { secondCircuitView } from "./circuitSplit";
-import { BuildTimeline, useTimelineSteps } from "./BuildTimeline";
+import { BuildTimeline, useRecordTimelineBuild, useTimelineSteps } from "./BuildTimeline";
 import timelineStyles from "./buildTimeline.module.css";
 import { loadPlacementCircuit, placementSurfaceId } from "./placementSurface";
 
@@ -627,16 +627,23 @@ function CircuitPane(props: CircuitPaneProps) {
   const placementSource = circuitJsonText ?? liveCircuit;
   const timelineId = useId();
   const [timelineOpen, setTimelineOpen] = useState(false);
-  const showTimeline = view.screen === "pcb";
+  const timelineView = view.screen === "pcb" || view.screen === "schematic" ? view.screen : null;
+  const showTimeline = timelineView !== null;
   const timelineVisible = showTimeline && notice === null && !props.reporting && !!cwd && !!entryFile;
   const timelineScope = JSON.stringify([props.environmentId, cwd, entryFile]);
   const steps = useTimelineSteps({
     environmentId: props.environmentId, cwd, scope: timelineScope,
-    outputPath: props.timelineOutput, visible: timelineVisible,
+    outputPath: props.timelineOutput, view: timelineView, visible: timelineVisible,
+  });
+  useRecordTimelineBuild({
+    scope: timelineScope,
+    source: entryFile && cwd && props.reportOwner ? placementSource : null,
+    frameRef,
+    targetOrigin: VIEWER_FRAME.targetOrigin,
   });
   const canOpenTimeline = timelineVisible && steps.length >= 2;
   if (!canOpenTimeline && timelineOpen) setTimelineOpen(false);
-  const showPlacementAction = entryFile !== null && (showTimeline || view.screen === "cad");
+  const showPlacementAction = entryFile !== null && (view.screen === "pcb" || view.screen === "cad");
   const supportsPlacement =
     showPlacementAction &&
     notice === null &&
@@ -752,8 +759,8 @@ function CircuitPane(props: CircuitPaneProps) {
       />
       {entryFile !== null ? (
         <div
-          role={showPlacementAction ? "group" : undefined}
-          aria-label={showPlacementAction ? "Circuit tools" : undefined}
+          role={showPlacementAction || showTimeline ? "group" : undefined}
+          aria-label={showPlacementAction || showTimeline ? "Circuit tools" : undefined}
           className="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-border/60 border-b px-2"
         >
           {showPlacementAction ? (
@@ -778,7 +785,7 @@ function CircuitPane(props: CircuitPaneProps) {
           {showTimeline ? (
             <span className={timelineStyles.toolbarToggle}>
               <Button type="button" size="xs" variant={timelineOpen ? "secondary" : "ghost-muted"} disabled={!canOpenTimeline}
-                title={steps.length < 2 ? "Available after two completed builds" : undefined}
+                title={steps.length < 2 ? "Available after this view changes" : undefined}
                 aria-expanded={timelineOpen} aria-controls={timelineId}
                 onClick={() => setTimelineOpen((open) => !open)}>
                 <HistoryIcon aria-hidden="true" className="size-3.5" />
@@ -827,20 +834,15 @@ function CircuitPane(props: CircuitPaneProps) {
             />
           </Cover>
         ) : null}
-        {entryFile && cwd && (
+        {timelineVisible && timelineView && cwd && (
           <BuildTimeline
-            key={timelineScope}
-            scope={timelineScope}
+            key={JSON.stringify([timelineScope, timelineView])}
             id={timelineId}
             open={timelineOpen}
             environmentId={props.environmentId}
             cwd={cwd}
             steps={steps}
-            screen={view.screen}
-            source={props.reportOwner ? placementSource : null}
-            frameRef={frameRef}
-            targetOrigin={VIEWER_FRAME.targetOrigin}
-            visible={timelineVisible}
+            screen={timelineView}
           />
         )}
       </div>

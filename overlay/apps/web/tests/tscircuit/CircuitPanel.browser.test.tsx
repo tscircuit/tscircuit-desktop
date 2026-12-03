@@ -254,7 +254,7 @@ it("records completed preview builds under the opened circuit path and scrubs be
   const frame = document.querySelector("iframe")!;
   using posted = vi.spyOn(frame.contentWindow!, "postMessage");
   await act(() => ready(frame));
-  async function finishBuild(width: number) {
+  async function finishBuild(width: number, schematicX = 0) {
     await act(() => {
       rendered(frame);
       send(frame, { runframe_type: "runframe_event", runframe_event: { type: "run_completed" } });
@@ -262,7 +262,10 @@ it("records completed preview builds under the opened circuit path and scrubs be
     await vi.waitFor(() => expect(posted.mock.calls.some(([m]) => m.tscircuit_desktop_type === "get_circuit_json")).toBe(true));
     const request = posted.mock.calls.findLast(([m]) => m.tscircuit_desktop_type === "get_circuit_json")![0];
     await act(() => send(frame, { tscircuit_desktop_type: "circuit_json", request_id: request.request_id,
-      ok: true, circuit_json: [{ type: "pcb_board", pcb_board_id: "board", center: { x: 0, y: 0 }, width, height: 4 }] }));
+      ok: true, circuit_json: [
+        { type: "pcb_board", pcb_board_id: "board", center: { x: 0, y: 0 }, width, height: 4 },
+        { type: "schematic_component", schematic_component_id: "resistor", center: { x: schematicX, y: 0 } },
+      ] }));
     posted.mockClear();
   }
   await vi.waitFor(() => expect(posted.mock.calls.some(([m]) => m.runframe_props?.mainComponentPath === file)).toBe(true));
@@ -282,13 +285,27 @@ it("records completed preview builds under the opened circuit path and scrubs be
   await screen.rerender(panel(file, "second-edit"));
   await vi.waitFor(() => expect(posted.mock.calls.some(([m]) => m.runframe_props?.fsMap?.[file] === fixture.source)).toBe(true));
   await finishBuild(9);
+  await screen.getByRole("button", { name: "Schematic", exact: true }).click();
+  await expect.element(toolbarButton).toBeDisabled();
+  await expect.element(screen.getByRole("button", { name: "Edit Placement" })).not.toBeInTheDocument();
+  fixture.source += " // schematic only";
+  await screen.rerender(panel(file, "schematic-edit"));
+  await vi.waitFor(() => expect(posted.mock.calls.some(([m]) => m.runframe_props?.fsMap?.[file] === fixture.source)).toBe(true));
+  await finishBuild(9, 2);
   const scope = JSON.stringify([props.environmentId, props.cwd, file]);
-  const timestamps = [1_000, 35_000, 130_000];
+  const timestamps = [1_000, 35_000, 130_000, 201_000];
   await act(() => useTimelineStore.setState(({ builds }) => ({
     builds: builds.map((build) => build.scope === scope ? { ...build, at: timestamps.shift()! } : build),
   })));
   await expect.element(toolbarButton).toBeEnabled();
   await toolbarButton.click();
+  await expect.element(toolbarButton).toHaveAttribute("aria-expanded", "true");
+  const schematicSlider = screen.getByRole("slider", { name: "Scrub builds" });
+  await expect.element(schematicSlider).toHaveAttribute("max", "1");
+  const schematicRuler = schematicSlider.element().parentElement!.querySelector("svg")!;
+  expect(Array.from(schematicRuler.querySelectorAll("text"), (label) => label.textContent))
+    .toEqual(["00:00:00", "00:03:20"]);
+  await screen.getByRole("button", { name: "PCB", exact: true }).click();
   await expect.element(toolbarButton).toHaveAttribute("aria-expanded", "true");
   expect(frame.getBoundingClientRect().height).toBe(liveHeight);
   const slider = screen.getByRole("slider", { name: "Scrub builds" });

@@ -8,7 +8,7 @@ import type { CircuitScreen } from "./circuitViews";
 import { readBuiltCircuitJson } from "./projectFsMap";
 import { readViewerCircuit } from "./readViewerCircuit";
 import type { CompletedViewerRun } from "./runframeMessages";
-import { listArchivedBuilds, rememberBuild, useTimelineStore, type TimelineBuild } from "./timelineBuilds";
+import { buildsForView, listArchivedBuilds, rememberBuild, useTimelineStore, type TimelineBuild, type TimelineView, type ViewFingerprints } from "./timelineBuilds";
 import { type RunFrameAction, useRunFrameController } from "./useRunFrameController";
 import styles from "./buildTimeline.module.css";
 
@@ -69,22 +69,24 @@ export function useTimelineSteps(input: {
   cwd: string | undefined;
   scope: string;
   outputPath: string | null;
+  view: TimelineView | null;
   visible: boolean;
 }) {
-  const { environmentId, cwd, scope, outputPath, visible } = input;
+  const { environmentId, cwd, scope, outputPath, view, visible } = input;
   const key = JSON.stringify([scope, outputPath]);
   const [archives, setArchives] = useState<{ key: string; list: readonly TimelineBuild[] } | null>(null);
   const session = useTimelineStore((state) => state.builds);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- query retained CLI build directories while its PCB toolbar is visible
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- query retained CLI build directories while the viewer timeline is available
   useEffect(() => {
     if (!visible || !cwd || !outputPath) return;
     const abort = new AbortController();
+    const cached = new Map<string, ViewFingerprints>();
     let pending = false;
     const refresh = async () => {
       if (pending) return;
       pending = true;
       try {
-        const list = await listArchivedBuilds({ environmentId, cwd, outputPath, signal: abort.signal });
+        const list = await listArchivedBuilds({ environmentId, cwd, outputPath, signal: abort.signal, cached });
         if (!abort.signal.aborted) setArchives((old) =>
           old?.key === key && old.list.length === list.length && old.list.every((b, i) => b.id === list[i]?.id)
             ? old : { key, list });
@@ -98,7 +100,33 @@ export function useTimelineSteps(input: {
 
 
   const retained = archives?.key === key ? archives.list : [];
-  return [...retained, ...session.filter((build) => build.scope === scope)].sort((a, b) => a.at - b.at);
+  if (view === null) return [];
+  const builds = [...retained, ...session.filter((build) => build.scope === scope)].sort((a, b) => a.at - b.at);
+  return buildsForView(builds, view);
+}
+
+export function useRecordTimelineBuild(input: {
+  scope: string;
+  source: string | CompletedViewerRun | null;
+  frameRef: RefObject<HTMLIFrameElement | null>;
+  targetOrigin: string;
+}) {
+  const { scope, source, frameRef, targetOrigin } = input;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records successful results from the live iframe, cancelling reads on a revision change
+  useEffect(() => {
+    if (!source) return;
+    if (typeof source === "string") {
+      rememberBuild(scope, source);
+      return;
+    }
+    const viewer = frameRef.current?.contentWindow;
+    if (!viewer) return;
+    const abort = new AbortController();
+    void readViewerCircuit(viewer, targetOrigin, abort.signal).then((data) => {
+      if (!abort.signal.aborted && Array.isArray(data)) rememberBuild(scope, JSON.stringify(data), sourceFilesystemHash(source.fsMap));
+    }).catch(() => {});
+    return () => abort.abort();
+  }, [scope, source, frameRef, targetOrigin]);
 }
 
 function snapToBuild(positions: readonly number[], value: number, width: number) {
@@ -115,17 +143,12 @@ function snapToBuild(positions: readonly number[], value: number, width: number)
 export function BuildTimeline(props: {
   id: string;
   open: boolean;
-  scope: string;
   cwd: string;
   environmentId: EnvironmentId;
   steps: readonly TimelineBuild[];
-  screen: CircuitScreen;
-  source: string | CompletedViewerRun | null;
-  frameRef: RefObject<HTMLIFrameElement | null>;
-  targetOrigin: string;
-  visible: boolean;
+  screen: TimelineView;
 }) {
-  const { scope, cwd, environmentId, steps, screen, source, frameRef, targetOrigin, visible } = props;
+  const { cwd, environmentId, steps, screen } = props;
   const { open } = props;
   const [cursor, setCursor] = useState<{ id: string; fraction: number } | null>(null);
   if (!open && cursor !== null) setCursor(null);
@@ -150,23 +173,7 @@ export function BuildTimeline(props: {
   const nextShown = !selected || !open ? null : selectedStatus === "ready" ? selected.id : shown;
   if (nextShown !== shown) setShown(nextShown);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records successful results from the live iframe, cancelling reads on a revision change
-  useEffect(() => {
-    if (!source) return;
-    if (typeof source === "string") {
-      rememberBuild(scope, source);
-      return;
-    }
-    const viewer = frameRef.current?.contentWindow;
-    if (!viewer) return;
-    const abort = new AbortController();
-    void readViewerCircuit(viewer, targetOrigin, abort.signal).then((data) => {
-      if (!abort.signal.aborted && Array.isArray(data)) rememberBuild(scope, JSON.stringify(data), sourceFilesystemHash(source.fsMap));
-    }).catch(() => {});
-    return () => abort.abort();
-  }, [scope, source, frameRef, targetOrigin]);
 
-  if (!visible) return null;
   const positions = steps.map((_, index) => index);
   const last = positions.at(-1) ?? 0;
   const start = positions[index] ?? last;
