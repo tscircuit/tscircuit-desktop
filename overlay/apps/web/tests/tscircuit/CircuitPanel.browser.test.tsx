@@ -124,11 +124,10 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
   const pcbBounds = frame.getBoundingClientRect().toJSON();
   await expect.element(timeline).toHaveAttribute("aria-expanded", "false");
   await expect.element(timeline).toBeDisabled();
-  const timelineTrigger = timeline.element().parentElement!;
-  await act(() => timelineTrigger.focus());
+  await page.getByTestId("timeline-tooltip-trigger").hover();
   await expect.element(page.getByRole("tooltip"))
     .toHaveTextContent("Available after this view has two different completed builds.");
-  await act(() => timelineTrigger.blur());
+  await page.getByRole("button", { name: "PCB", exact: true }).hover();
   await expect.element(screen.getByRole("button", { name: "Build timeline" })).not.toBeInTheDocument();
   await expect
     .element(screen.getByRole("button", { name: "Placement", exact: true }))

@@ -796,7 +796,7 @@ function CircuitPane(props: CircuitPaneProps) {
           ) : null}
           {showTimeline ? (
             <Tooltip>
-              <TooltipTrigger render={<span className={timelineStyles.toolbarToggle} />}
+              <TooltipTrigger data-testid="timeline-tooltip-trigger" render={<span className={timelineStyles.toolbarToggle} />}
                 tabIndex={canOpenTimeline ? undefined : 0}>
                 <Button type="button" size="xs" variant={timelineOpen ? "secondary" : "ghost-muted"}
                   disabled={!canOpenTimeline}
