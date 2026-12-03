@@ -29,6 +29,7 @@ function HistoricalPreview({
   const path = "timeline.circuit.json";
   const [fsMap, setFsMap] = useState<Record<string, string> | null>(null);
   const paintFrame = useRef<number | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel outstanding browser paint callbacks when the preview unmounts
   useEffect(() => () => {
     if (paintFrame.current !== null) cancelAnimationFrame(paintFrame.current);
   }, []);
