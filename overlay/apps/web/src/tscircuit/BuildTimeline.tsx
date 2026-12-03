@@ -1,5 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import { toastManager } from "~/components/ui/toast";
@@ -27,6 +27,8 @@ function HistoricalPreview({
   report: (id: string, status: PreviewStatus) => void;
 }) {
   const path = "timeline.circuit.json";
+  const { id: buildId, text: buildText } = build;
+  const reportLoad = useEffectEvent(report);
   const [fsMap, setFsMap] = useState<Record<string, string> | null>(null);
   const paintFrame = useRef<number | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel outstanding browser paint callbacks when the preview unmounts
@@ -56,16 +58,16 @@ function HistoricalPreview({
     const abort = new AbortController();
     const load = async () => {
       try {
-        const text = build.text ?? await readBuiltCircuitJson(environmentId, cwd, build.id, abort.signal);
+        const text = buildText ?? await readBuiltCircuitJson(environmentId, cwd, buildId, abort.signal);
         if (!text || !Array.isArray(JSON.parse(text))) throw new Error("Unreadable build");
         if (!abort.signal.aborted) setFsMap({ [path]: text });
       } catch {
-        if (!abort.signal.aborted) report(build.id, "failed");
+        if (!abort.signal.aborted) reportLoad(buildId, "failed");
       }
     };
     void load();
     return () => abort.abort();
-  }, [build, cwd, environmentId, report]);
+  }, [buildId, buildText, cwd, environmentId]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- forward the frame's handshake timeout to the timeline
   useEffect(() => {

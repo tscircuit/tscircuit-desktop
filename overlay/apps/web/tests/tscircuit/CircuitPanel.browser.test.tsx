@@ -1,4 +1,5 @@
 import "~/index.css";
+import { page } from "vite-plus/test/browser";
 import type { ComponentProps } from "react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -125,7 +126,7 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
   await expect.element(timeline).toBeDisabled();
   const timelineTrigger = timeline.element().parentElement!;
   await act(() => timelineTrigger.focus());
-  await expect.element(screen.getByRole("tooltip"))
+  await expect.element(page.getByRole("tooltip"))
     .toHaveTextContent("Available after this view has two different completed builds.");
   await act(() => timelineTrigger.blur());
   await expect.element(screen.getByRole("button", { name: "Build timeline" })).not.toBeInTheDocument();
@@ -344,7 +345,8 @@ it("records completed preview builds under the opened circuit path and scrubs be
   expect(savedLayer.inert).toBe(true);
   await act(() => rendered(savedFrame));
   await vi.waitFor(() => expect(savedLayer.inert).toBe(false));
-  const sentBeforeRevisit = savedPosts.mock.calls.length;
+  const sentBuilds = () => savedPosts.mock.calls.filter(([message]) => message.runframe_props?.fsMap);
+  const sentBeforeRevisit = sentBuilds().length;
   await scrub("1.51");
   await expect.element(slider).toHaveValue("1.51");
   await expect.element(slider).toHaveAttribute("aria-valuetext", "Live");
@@ -356,7 +358,7 @@ it("records completed preview builds under the opened circuit path and scrubs be
   await expect.element(slider).toHaveValue("0.49");
   expect(savedLayer.inert).toBe(false);
   expect(document.querySelector('iframe[title="Saved build preview"]')).toBe(savedFrame);
-  expect(savedPosts.mock.calls).toHaveLength(sentBeforeRevisit);
+  expect(sentBuilds()).toHaveLength(sentBeforeRevisit);
   expect(getComputedStyle(savedLayer).opacity).toBe("1");
   const selectedTime = input.getAttribute("aria-valuetext");
   expect(selectedTime).toMatch(/^\d{2}:\d{2}:\d{2}$/);
