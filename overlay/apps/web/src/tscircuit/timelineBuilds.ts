@@ -1,6 +1,6 @@
 import { md5 } from "@noble/hashes/legacy";
 import { bytesToHex } from "@noble/hashes/utils";
-import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
+import { executeAtomQuery, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { create } from "zustand";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -60,8 +60,9 @@ export const useTimelineStore = create<{ builds: TimelineBuild[] }>(() => ({ bui
 let sequence = 0;
 const MAX_CHARS = 16 * 1024 * 1024;
 
-export function rememberBuild(scope: string, text: string, sourceHash?: string) {
-  if (text.length > MAX_CHARS) return;
+export function rememberBuild(scope: string, text: string, sourceHash?: string): TimelineBuild | null {
+  if (text.length > MAX_CHARS) return null;
+  let recorded: TimelineBuild | null = null;
   useTimelineStore.setState((state) => {
     const latest = state.builds.findLast((build) => build.scope === scope);
     if (sourceHash !== undefined && latest?.sourceHash === sourceHash) return state;
@@ -71,7 +72,8 @@ export function rememberBuild(scope: string, text: string, sourceHash?: string) 
     }
     const fingerprints = fingerprintsFor(text);
     if (fingerprints === null) return state;
-    const builds = [...state.builds, { scope, text, fingerprints, ...(sourceHash === undefined ? {} : { sourceHash }), at: Date.now(), id: "preview:" + ++sequence }];
+    recorded = { scope, text, fingerprints, ...(sourceHash === undefined ? {} : { sourceHash }), at: Date.now(), id: "preview:" + ++sequence };
+    const builds = [...state.builds, recorded];
     let size = 0;
     for (let i = builds.length - 1; i >= 0; i--) {
       size += builds[i]?.text?.length ?? 0;
@@ -79,34 +81,103 @@ export function rememberBuild(scope: string, text: string, sourceHash?: string) 
     }
     return { builds };
   });
+  return recorded;
 }
 
-export async function listArchivedBuilds(input: {
-  environmentId: EnvironmentId; cwd: string; outputPath: string; signal: AbortSignal; cached: Map<string, ViewFingerprints>;
-}): Promise<TimelineBuild[]> {
-  const { environmentId, cwd, outputPath, signal, cached } = input;
+interface DesktopHistory {
+  environmentId: EnvironmentId;
+  cwd: string;
+  entryFile: string;
+}
+
+const HISTORY_DIR = ".tscircuit-build-history";
+const HISTORY_OPTIONS = { refresh: true, reportDefect: false, reportFailure: false } as const;
+const TIMESTAMP = /^(\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.\d{3}Z)$/;
+
+function readTimestamp(value: string) {
+  return TIMESTAMP.test(value) ? Date.parse(value.replace(/T(\d\d)-(\d\d)-(\d\d)/, "T$1:$2:$3")) : NaN;
+}
+
+function desktopHistoryPath(entryFile: string) {
+  return `${HISTORY_DIR}/desktop/${entryFile}`;
+}
+
+async function listDesktopBuilds({ environmentId, cwd, entryFile }: DesktopHistory, signal?: AbortSignal) {
+  const directoryPath = desktopHistoryPath(entryFile);
+  const listing = await executeAtomQuery(appAtomRegistry,
+    projectEnvironment.listEntries({ environmentId, input: { cwd, directoryPath } }),
+    { ...HISTORY_OPTIONS, ...(signal ? { signal } : {}) });
+  if (listing._tag !== "Success") return [];
+  return listing.value.entries.flatMap((entry) => {
+    if (entry.kind !== "file" || !entry.path.endsWith(".circuit.json")) return [];
+    const at = readTimestamp(entry.path.slice(directoryPath.length + 1, -".circuit.json".length));
+    return Number.isFinite(at) ? [{ id: entry.path, at }] : [];
+  });
+}
+
+const pendingSaves = new Map<string, Promise<void>>();
+
+export function saveTimelineBuild(input: DesktopHistory & { build: TimelineBuild }): Promise<void> {
+  const { environmentId, cwd, entryFile, build } = input;
+  const key = JSON.stringify([environmentId, cwd, entryFile]);
+  const save = (pendingSaves.get(key) ?? Promise.resolve()).catch(() => {}).then(async () => {
+    if (build.text === undefined) return;
+    const latest = (await listDesktopBuilds(input)).sort((a, b) => b.at - a.at)[0];
+    if (latest) {
+      const text = await readBuiltCircuitJson(environmentId, cwd, latest.id, new AbortController().signal);
+      const fingerprints = text === null ? null : fingerprintsFor(text);
+      if (fingerprints && fingerprints.pcb === build.fingerprints.pcb &&
+          fingerprints.schematic === build.fingerprints.schematic) return;
+    }
+    const at = Math.max(build.at, latest ? latest.at + 1 : build.at);
+    const timestamp = new Date(at).toISOString().replaceAll(":", "-");
+    const relativePath = `${desktopHistoryPath(entryFile)}/${timestamp}.circuit.json`;
+    const result = await runAtomCommand(appAtomRegistry, projectEnvironment.writeFile, {
+      environmentId, input: { cwd, relativePath, contents: build.text },
+    }, { reportFailure: false });
+    if (result._tag !== "Success") throw new Error("Could not save the build to project history.");
+  }).finally(() => {
+    if (pendingSaves.get(key) === save) pendingSaves.delete(key);
+  });
+  pendingSaves.set(key, save);
+  return save;
+}
+
+async function listCliBuilds(input: {
+  environmentId: EnvironmentId; cwd: string; outputPath: string | null; signal: AbortSignal;
+}) {
+  const { environmentId, cwd, outputPath, signal } = input;
+  if (!outputPath) return [];
   const segments = outputPath.split("/");
   const dist = segments.indexOf("dist");
   if (dist < 0) return [];
-  const directoryPath = [...segments.slice(0, dist), ".tscircuit-build-history"].join("/");
-  const opts = { signal, refresh: true, reportDefect: false, reportFailure: false } as const;
+  const directoryPath = [...segments.slice(0, dist), HISTORY_DIR].join("/");
+  const opts = { ...HISTORY_OPTIONS, signal };
   const listing = await executeAtomQuery(appAtomRegistry,
     projectEnvironment.listEntries({ environmentId, input: { cwd, directoryPath } }), opts);
   if (listing._tag !== "Success") return [];
   const builds = listing.value.entries.flatMap((entry) => {
-    const timestamp = entry.path.slice(directoryPath.length + 1);
-    if (entry.kind !== "directory" || !/^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.\d{3}Z$/.test(timestamp)) return [];
-    const at = Date.parse(timestamp.replace(/T(\d\d)-(\d\d)-(\d\d)/, "T$1:$2:$3"));
+    if (entry.kind !== "directory") return [];
+    const at = readTimestamp(entry.path.slice(directoryPath.length + 1));
     return Number.isFinite(at) ? [{ id: entry.path + "/" + segments.slice(dist).join("/"), at }] : [];
   });
   const present: typeof builds = [];
-  for (let i = 0; i < builds.length; i += 64) {
+  for (let i = 0; i < builds.length && !signal.aborted; i += 64) {
     const batch = builds.slice(i, i + 64);
-    const paths = batch.map((b) => cwd.replace(/[\\/]+$/, "") + "/" + b.id);
+    const paths = batch.map((build) => cwd.replace(/[\\/]+$/, "") + "/" + build.id);
     const meta = await executeAtomQuery(appAtomRegistry,
       filesystemEnvironment.getMetadata({ environmentId, input: { paths } }), opts);
     if (meta._tag === "Success") present.push(...batch.filter((_, j) => meta.value.entries[j]?.kind === "file"));
   }
+  return present;
+}
+
+export async function listArchivedBuilds(input: DesktopHistory & {
+  outputPath: string | null; signal: AbortSignal; cached: Map<string, ViewFingerprints>;
+}): Promise<TimelineBuild[]> {
+  const { environmentId, cwd, signal, cached } = input;
+  const [desktop, cli] = await Promise.all([listDesktopBuilds(input, signal), listCliBuilds(input)]);
+  const present = [...desktop, ...cli];
   const result: TimelineBuild[] = [];
   for (let i = 0; i < present.length && !signal.aborted; i += 8) {
     const batch = await Promise.all(present.slice(i, i + 8).map(async (build) => {

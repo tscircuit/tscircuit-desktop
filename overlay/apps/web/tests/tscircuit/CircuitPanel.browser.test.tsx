@@ -324,8 +324,8 @@ it("records completed preview builds under the opened circuit path and scrubs be
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await scrub("0.64");
-  await expect.element(slider).toHaveValue("0.64");
+  await scrub("0.49");
+  await expect.element(slider).toHaveValue("0");
   const savedFrame = document.querySelector<HTMLIFrameElement>('iframe[title="Saved build preview"]')!;
   const savedLayer = savedFrame.parentElement!;
   expect(savedLayer.inert).toBe(true);
@@ -336,9 +336,13 @@ it("records completed preview builds under the opened circuit path and scrubs be
   expect(savedLayer.inert).toBe(true);
   await act(() => rendered(savedFrame));
   await vi.waitFor(() => expect(savedLayer.inert).toBe(false));
-  await screen.getByRole("button", { name: "Back to live" }).click();
+  await scrub("1.51");
+  await expect.element(slider).toHaveValue("2");
+  await expect.element(slider).toHaveAttribute("aria-valuetext", "Live");
   expect(savedLayer.inert).toBe(true);
-  await scrub("0.000001");
+  await scrub("1.49");
+  await expect.element(slider).toHaveValue("1");
+  await scrub("0.49");
   await expect.element(slider).toHaveValue("0");
   expect(savedLayer.inert).toBe(false);
   expect(document.querySelector('iframe[title="Saved build preview"]')).toBe(savedFrame);

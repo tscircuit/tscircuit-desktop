@@ -633,10 +633,13 @@ function CircuitPane(props: CircuitPaneProps) {
   const timelineScope = JSON.stringify([props.environmentId, cwd, entryFile]);
   const steps = useTimelineSteps({
     environmentId: props.environmentId, cwd, scope: timelineScope,
-    outputPath: props.timelineOutput, view: timelineView, visible: timelineVisible,
+    outputPath: props.timelineOutput, entryFile, view: timelineView, visible: timelineVisible,
   });
   useRecordTimelineBuild({
     scope: timelineScope,
+    environmentId: props.environmentId,
+    cwd,
+    entryFile,
     source: entryFile && cwd && props.reportOwner ? placementSource : null,
     frameRef,
     targetOrigin: VIEWER_FRAME.targetOrigin,

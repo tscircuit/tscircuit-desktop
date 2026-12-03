@@ -1,6 +1,8 @@
 import type { EnvironmentId } from "@t3tools/contracts";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
+
+import { toastManager } from "~/components/ui/toast";
 
 import { BuildTimeRuler, elapsedTime } from "./BuildTimeRuler";
 import { sourceFilesystemHash } from "./builtCircuit";
@@ -8,7 +10,7 @@ import type { CircuitScreen } from "./circuitViews";
 import { readBuiltCircuitJson } from "./projectFsMap";
 import { readViewerCircuit } from "./readViewerCircuit";
 import type { CompletedViewerRun } from "./runframeMessages";
-import { buildsForView, listArchivedBuilds, rememberBuild, useTimelineStore, type TimelineBuild, type TimelineView, type ViewFingerprints } from "./timelineBuilds";
+import { buildsForView, listArchivedBuilds, rememberBuild, saveTimelineBuild, useTimelineStore, type TimelineBuild, type TimelineView, type ViewFingerprints } from "./timelineBuilds";
 import { type RunFrameAction, useRunFrameController } from "./useRunFrameController";
 import styles from "./buildTimeline.module.css";
 
@@ -26,8 +28,20 @@ function HistoricalPreview({
 }) {
   const path = "timeline.circuit.json";
   const [fsMap, setFsMap] = useState<Record<string, string> | null>(null);
+  const paintFrame = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (paintFrame.current !== null) cancelAnimationFrame(paintFrame.current);
+  }, []);
   const dispatch = (action: RunFrameAction) => {
-    if (action.type === "circuit_rendered" && action.renderFinished) report(build.id, "ready");
+    if (action.type === "circuit_rendered" && action.renderFinished && paintFrame.current === null) {
+      // Give the iframe a paint before uncovering it.
+      paintFrame.current = requestAnimationFrame(() => {
+        paintFrame.current = requestAnimationFrame(() => {
+          paintFrame.current = null;
+          report(build.id, "ready");
+        });
+      });
+    }
     if (action.type === "run_failed" || (action.type === "run_completed" && action.failed)) {
       report(build.id, "failed");
     }
@@ -69,16 +83,17 @@ export function useTimelineSteps(input: {
   cwd: string | undefined;
   scope: string;
   outputPath: string | null;
+  entryFile: string | null;
   view: TimelineView | null;
   visible: boolean;
 }) {
-  const { environmentId, cwd, scope, outputPath, view, visible } = input;
+  const { environmentId, cwd, scope, outputPath, entryFile, view, visible } = input;
   const key = JSON.stringify([scope, outputPath]);
   const [archives, setArchives] = useState<{ key: string; list: readonly TimelineBuild[] } | null>(null);
   const session = useTimelineStore((state) => state.builds);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- query retained CLI build directories while the viewer timeline is available
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- query saved build history while the viewer timeline is available
   useEffect(() => {
-    if (!visible || !cwd || !outputPath) return;
+    if (!visible || !cwd || !entryFile) return;
     const abort = new AbortController();
     const cached = new Map<string, ViewFingerprints>();
     let pending = false;
@@ -86,7 +101,7 @@ export function useTimelineSteps(input: {
       if (pending) return;
       pending = true;
       try {
-        const list = await listArchivedBuilds({ environmentId, cwd, outputPath, signal: abort.signal, cached });
+        const list = await listArchivedBuilds({ environmentId, cwd, outputPath, entryFile, signal: abort.signal, cached });
         if (!abort.signal.aborted) setArchives((old) =>
           old?.key === key && old.list.length === list.length && old.list.every((b, i) => b.id === list[i]?.id)
             ? old : { key, list });
@@ -96,48 +111,55 @@ export function useTimelineSteps(input: {
     void refresh();
     const timer = window.setInterval(() => void refresh(), 5000);
     return () => { abort.abort(); window.clearInterval(timer); };
-  }, [visible, environmentId, cwd, outputPath, key]);
-
+  }, [visible, environmentId, cwd, outputPath, entryFile, key]);
 
   const retained = archives?.key === key ? archives.list : [];
   if (view === null) return [];
-  const builds = [...retained, ...session.filter((build) => build.scope === scope)].sort((a, b) => a.at - b.at);
+  const liveBuilds = session.filter((build) => build.scope === scope);
+  const snapshot = ({ at, fingerprints }: TimelineBuild) => JSON.stringify([at, fingerprints.pcb, fingerprints.schematic]);
+  const liveSnapshots = new Set(liveBuilds.map(snapshot));
+  // A newly saved copy must not replace the in-memory keyframe or its rendered iframe.
+  const builds = [...retained.filter((build) => !liveSnapshots.has(snapshot(build))), ...liveBuilds]
+    .sort((a, b) => a.at - b.at);
   return buildsForView(builds, view);
 }
 
 export function useRecordTimelineBuild(input: {
   scope: string;
+  environmentId: EnvironmentId;
+  cwd: string | undefined;
+  entryFile: string | null;
   source: string | CompletedViewerRun | null;
   frameRef: RefObject<HTMLIFrameElement | null>;
   targetOrigin: string;
 }) {
-  const { scope, source, frameRef, targetOrigin } = input;
+  const { scope, environmentId, cwd, entryFile, source, frameRef, targetOrigin } = input;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records successful results from the live iframe, cancelling reads on a revision change
   useEffect(() => {
-    if (!source) return;
+    if (!source || !cwd || !entryFile) return;
+    const record = (text: string, sourceHash?: string) => {
+      const build = rememberBuild(scope, text, sourceHash);
+      if (!build) return;
+      void saveTimelineBuild({ environmentId, cwd, entryFile, build }).catch(() => {
+        toastManager.add({
+          type: "error",
+          title: "Could not save build history",
+          description: "This keyframe is available in the current session.",
+        });
+      });
+    };
     if (typeof source === "string") {
-      rememberBuild(scope, source);
+      record(source);
       return;
     }
     const viewer = frameRef.current?.contentWindow;
     if (!viewer) return;
     const abort = new AbortController();
     void readViewerCircuit(viewer, targetOrigin, abort.signal).then((data) => {
-      if (!abort.signal.aborted && Array.isArray(data)) rememberBuild(scope, JSON.stringify(data), sourceFilesystemHash(source.fsMap));
+      if (!abort.signal.aborted && Array.isArray(data)) record(JSON.stringify(data), sourceFilesystemHash(source.fsMap));
     }).catch(() => {});
     return () => abort.abort();
-  }, [scope, source, frameRef, targetOrigin]);
-}
-
-function snapToBuild(positions: readonly number[], value: number, width: number) {
-  // Match the ruler's 9px inset and keep a free interval even between dense markers.
-  const radius = (8 / width) * (positions.at(-1) ?? 0);
-  const marker = positions.find((point, index) => {
-    const previous = positions[index - 1] ?? -Infinity;
-    const next = positions[index + 1] ?? Infinity;
-    return Math.abs(value - point) <= Math.min(radius, (point - previous) / 3, (next - point) / 3);
-  });
-  return marker ?? value;
+  }, [scope, environmentId, cwd, entryFile, source, frameRef, targetOrigin]);
 }
 
 export function BuildTimeline(props: {
@@ -150,9 +172,9 @@ export function BuildTimeline(props: {
 }) {
   const { cwd, environmentId, steps, screen } = props;
   const { open } = props;
-  const [cursor, setCursor] = useState<{ id: string; fraction: number } | null>(null);
-  if (!open && cursor !== null) setCursor(null);
-  const index = cursor ? steps.findIndex((b) => b.id === cursor.id) : -1;
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  if (!open && selectedId !== null) setSelectedId(null);
+  const index = selectedId === null ? -1 : steps.findIndex((build) => build.id === selectedId);
   const selected = steps[index];
   const selectedTime = selected ? elapsedTime(selected.at - steps[0]!.at) : "Live";
   const [previews, setPreviews] = useState<readonly { build: TimelineBuild; status: PreviewStatus }[]>([]);
@@ -175,17 +197,8 @@ export function BuildTimeline(props: {
 
 
   const positions = steps.map((_, index) => index);
-  const last = positions.at(-1) ?? 0;
-  const start = positions[index] ?? last;
-  const end = positions[index + 1] ?? last;
-  const position = selected && cursor ? start + (end - start) * cursor.fraction : last;
-  const seek = (value: number) => {
-    const i = positions.findLastIndex((point) => point <= value);
-    const build = steps[i];
-    const from = positions[i] ?? 0;
-    const to = positions[i + 1] ?? last;
-    setCursor(build && value < last ? { id: build.id, fraction: (value - from) / (to - from) } : null);
-  };
+  const last = Math.max(0, steps.length - 1);
+  const position = index < 0 ? last : index;
   return <>
     {previews.toSorted((a, b) => a.build.id.localeCompare(b.build.id)).map(({ build, status }) => (
       <HistoricalPreview key={build.id} build={build} cwd={cwd} environmentId={environmentId}
@@ -198,24 +211,18 @@ export function BuildTimeline(props: {
           {selected && selectedStatus !== "ready" && (
             <span role="status">{selectedStatus === "failed" ? "Build unavailable" : "Loading build…"}</span>
           )}
-          <button type="button" disabled={!selected} onClick={() => setCursor(null)}>Back to live</button>
+          <button type="button" disabled={!selected} onClick={() => setSelectedId(null)}>Back to live</button>
         </div>
         {steps.length ? <>
           <div className={styles.ruler}>
             <BuildTimeRuler times={steps.map((build) => build.at)} positions={positions}
               position={position} selectedIndex={index} />
             <input className={styles.slider} type="range" aria-label="Scrub builds"
-              min={0} max={last} step="any" value={position}
+              min={0} max={last} step={1} value={position}
               aria-valuetext={selectedTime}
               onChange={(event) => {
-                const { valueAsNumber, clientWidth } = event.currentTarget;
-                seek(snapToBuild(positions, valueAsNumber, Math.max(1, clientWidth - 18)));
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-                event.preventDefault();
-                const next = (index < 0 ? steps.length - 1 : index) + (event.key === "ArrowRight" ? 1 : -1);
-                seek(positions[Math.max(0, next)] ?? last);
+                const next = event.currentTarget.valueAsNumber;
+                setSelectedId(next < last ? steps[next]?.id ?? null : null);
               }} />
 
           </div>
