@@ -86,6 +86,33 @@ jobs:
         if: github.event_name == 'pull_request'
         run: node scripts/run.ts --dir apps/web vp test run --project browser tests/tscircuit/CircuithubQuotePanel.browser.test.tsx
 
+      - name: Manufacturing estimate browser tests
+        if: github.event_name == 'pull_request'
+        run: node scripts/run.ts --dir apps/web vp test run --project browser tests/tscircuit/OrderPanel.browser.test.tsx
+
+      - name: Capture manufacturing estimates before and after
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --depth=1 origin ae404c2e1022173cf13ac04aadccde36a59e7d0b
+          git show ae404c2e1022173cf13ac04aadccde36a59e7d0b:overlay/apps/web/src/tscircuit/OrderPanel.tsx > .t3code/apps/web/src/tscircuit/OrderPanelBefore.tsx
+          git show ae404c2e1022173cf13ac04aadccde36a59e7d0b:overlay/apps/web/src/tscircuit/jlcpcbEstimate.ts > .t3code/apps/web/src/tscircuit/jlcpcbEstimateBefore.ts
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('.t3code/apps/web/src/tscircuit/OrderPanelBefore.tsx')
+          path.write_text(path.read_text().replace('"./jlcpcbEstimate"', '"./jlcpcbEstimateBefore"'))
+          PY
+          cp scripts/fixtures/order-estimates-ui/preview.browser.test.tsx .t3code/apps/web/tests/tscircuit/order-estimates-evidence.browser.test.tsx
+          trap 'rm -f .t3code/apps/web/src/tscircuit/OrderPanelBefore.tsx .t3code/apps/web/src/tscircuit/jlcpcbEstimateBefore.ts .t3code/apps/web/tests/tscircuit/order-estimates-evidence.browser.test.tsx' EXIT
+          node scripts/run.ts --dir apps/web vp test run --project browser tests/tscircuit/order-estimates-evidence.browser.test.tsx
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: manufacturing-estimates-ui
+          path: .t3code/apps/web/tests/tscircuit/__screenshots__/order-estimates-ui/*.png
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Capture CircuitHub before and after
         if: github.event_name == 'pull_request'
         run: |

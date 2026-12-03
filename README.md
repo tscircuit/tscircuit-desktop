@@ -148,6 +148,10 @@ To change the icon, edit `branding/app-icon.svg` and run `sh branding/make-icons
 
 ### CircuitHub quotes
 
+The Order tab estimates five assembled boards at JLCPCB and CircuitHub. Expand a manufacturer for the cost breakdown. JLCPCB labels missing parts as a partial estimate; those parts are excluded from its price. CircuitHub uses the CLI's offline estimator, including fabrication/service options and Grid Proto eligibility, without signing in or uploading the design. Its estimates exclude shipping and tax. **Get live CircuitHub quote** opens the existing account-backed quote flow to confirm pricing and availability.
+
+The bundled CircuitHub estimator is generated from a pinned, integrity-checked CLI revision with `node scripts/sync-circuithub-estimate.ts`. Its source revision and MIT license are included in the generated browser asset.
+
 Uploading/importing a design saves its CircuitHub project and revision before pricing begins. Each quantity is then requested separately, with its own six-minute quote budget. Completed prices and the missing-quantity list are saved after every response. If a quantity fails or is cancelled, use **Refresh prices** to retry the remaining quantities on that saved revision without uploading the design again. Shared-service callers that submit a batch also receive completed prices and the uploaded revision in a failed response.
 
 The quote comparison includes fabrication country, assembly line and the complete dispatch-date range. Expand each quantity's details for quote/revision identifiers, validity, price locks, manufacturing line items, discounts, exclusions, promotions, design feedback and ordering blockers. Missing legacy breakdowns stay marked unavailable; totals are CircuitHub's returned amounts, excluding shipping and tax.
