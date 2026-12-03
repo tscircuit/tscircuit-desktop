@@ -287,7 +287,7 @@ it("records completed preview builds under the opened circuit path and scrubs be
   await finishBuild(9);
   await screen.getByRole("button", { name: "Schematic", exact: true }).click();
   await expect.element(toolbarButton).toBeDisabled();
-  await expect.element(screen.getByRole("button", { name: "Edit Placement" })).not.toBeInTheDocument();
+  expect(screen.getByRole("group", { name: "Circuit tools" }).element().textContent).toBe("Timeline");
   fixture.source += " // schematic only";
   await screen.rerender(panel(file, "schematic-edit"));
   await vi.waitFor(() => expect(posted.mock.calls.some(([m]) => m.runframe_props?.fsMap?.[file] === fixture.source)).toBe(true));
