@@ -1,0 +1,32 @@
+Adds whether the calling thread is in a batch project to what a tool's listing rule can read. The batch tools are hidden outside batch projects, and the ones that run a batch are also hidden from the device agents a batch starts.
+
+diff --git a/apps/server/src/mcp/McpInvocationContext.ts b/apps/server/src/mcp/McpInvocationContext.ts
+index 5ca2a08660a1803894fb2408f140082f8ac223ce..690c676f4f8051932d0d31e44c9abef75373d988 100644
+--- a/apps/server/src/mcp/McpInvocationContext.ts
++++ b/apps/server/src/mcp/McpInvocationContext.ts
+@@ -141,6 +141,8 @@ export interface McpInvocationScope {
+   readonly client: McpClientCaller | undefined;
+   /** False while the Linked environments beta is off here; `/mcp` reads it per request. */
+   readonly linkedEnvironments?: boolean;
++  /** tscircuit desktop: the calling thread's project is a batch project; `/mcp` reads it per request. */
++  readonly batchProject?: boolean;
+ }
+ 
+ /**
+@@ -175,6 +177,16 @@ export const hiddenFromSubagents = (): boolean => {
+   return scope?.thread?.subagent !== true;
+ };
+ 
++/** `McpSchema.EnabledWhen` for the batch tools: listed in a batch project's threads only. */
++export const hiddenOutsideBatchProjects = (): boolean => {
++  const fiber = Fiber.getCurrent();
++  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
++  return scope?.batchProject === true;
++};
++
++/** `McpSchema.EnabledWhen` for the batch tools only the chat that runs the batch may use. */
++export const batchLeadOnly = (): boolean => hiddenOutsideBatchProjects() && hiddenFromSubagents();
++
+ /** `McpSchema.EnabledWhen` for tools that only serve links, hidden while the beta is off. */
+ export const hiddenWhileLinksOff = (): boolean => {
+   const fiber = Fiber.getCurrent();

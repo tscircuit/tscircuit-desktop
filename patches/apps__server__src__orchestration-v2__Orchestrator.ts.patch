@@ -1,0 +1,44 @@
+Lets the server make a thread as a child of another (`childOfThreadId` on thread.create). In a batch project a device's agent works in such a thread, so thread lists show the one chat and not its hundreds of devices. It is not a delegated task: nothing waits on the thread or is woken by it, so the chat's own model is not billed for every device that finishes.
+
+diff --git a/apps/server/src/orchestration-v2/Orchestrator.ts b/apps/server/src/orchestration-v2/Orchestrator.ts
+index bd63b59424979b86f17c7852fdc7637f91f2a6ba..07ca9039b613e15d54e7d0b9b1d8fa0e648e6c9d 100644
+--- a/apps/server/src/orchestration-v2/Orchestrator.ts
++++ b/apps/server/src/orchestration-v2/Orchestrator.ts
+@@ -3537,6 +3537,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+       });
+     }
+ 
++    const parent =
++      command.childOfThreadId === undefined
++        ? null
++        : yield* projectionStore
++            .getThread(command.childOfThreadId)
++            .pipe(
++              Effect.mapError(
++                (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
++              ),
++            );
++
+     const now = yield* DateTime.now;
+     const emitEvent = emit(events, command);
+     const thread: OrchestrationV2AppThread = {
+@@ -3558,11 +3569,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+       ...(command.linkOrigin === undefined || command.delegatedFrom === undefined
+         ? {}
+         : { delegatedFrom: command.delegatedFrom }),
+-      lineage: {
+-        parentThreadId: null,
+-        relationshipToParent: null,
+-        rootThreadId: command.threadId,
+-      },
++      lineage:
++        parent === null
++          ? { parentThreadId: null, relationshipToParent: null, rootThreadId: command.threadId }
++          : {
++              parentThreadId: parent.id,
++              relationshipToParent: "subagent",
++              rootThreadId: parent.lineage.rootThreadId,
++            },
+       forkedFrom: null,
+       createdAt: now,
+       updatedAt: now,
