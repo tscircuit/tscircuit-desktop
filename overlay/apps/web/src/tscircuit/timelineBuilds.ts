@@ -35,7 +35,9 @@ function fingerprintsFor(text: string): ViewFingerprints | null {
         element.type.startsWith("schematic_") ? "schematic" : null;
       if (view === null) continue;
       byView[view].push(JSON.stringify(element, (_key, value: unknown) =>
-        isRecord(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))) : value));
+        isRecord(value) ? Object.fromEntries(Object.entries(value)
+          .filter(([key]) => !key.endsWith("_id") && !key.endsWith("_ids"))
+          .sort(([a], [b]) => a.localeCompare(b))) : value));
     }
     const hash = (elements: string[]) => elements.length === 0 ? null :
       bytesToHex(md5(new TextEncoder().encode(JSON.stringify(elements.sort()))));

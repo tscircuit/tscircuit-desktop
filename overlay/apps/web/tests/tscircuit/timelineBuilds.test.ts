@@ -92,3 +92,18 @@ it("reports write failure and permits retrying the same completed build", async 
   await saveTimelineBuild({ ...project, build });
   expect(workspace.files.size).toBe(1);
 });
+
+it("ignores generated identifiers and element ordering when filtering visual keyframes", () => {
+  const drawing = (id: string, x: number) => JSON.stringify([
+    { type: "schematic_component", schematic_component_id: id, source_component_id: "source-" + id,
+      center: { x, y: 0 }, symbol_name: "resistor" },
+    { type: "schematic_trace", schematic_trace_id: "trace-" + id,
+      edges: [{ from: { x: 0, y: 0 }, to: { x: 2, y: 0 } }] },
+  ]);
+  const first = rememberBuild(scope, drawing("first", 0))!;
+  const identifiersOnly = rememberBuild(scope, drawing("regenerated", 0))!;
+  const moved = rememberBuild(scope, drawing("moved", 2))!;
+  const reverted = rememberBuild(scope, drawing("reverted", 0))!;
+  expect(buildsForView([first, identifiersOnly, moved, reverted], "schematic"))
+    .toEqual([first, moved, reverted]);
+});
