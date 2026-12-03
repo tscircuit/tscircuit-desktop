@@ -17,64 +17,73 @@ import styles from "./buildTimeline.module.css";
 type PreviewStatus = "loading" | "ready" | "failed";
 
 function HistoricalPreview({
-  build, cwd, environmentId, screen, shown, report,
+  slot, build, cwd, environmentId, screen, shown, previewStatus, cache, report,
 }: {
+  slot: number;
   build: TimelineBuild;
+  previewStatus: PreviewStatus;
+  cache: Map<string, string>;
   cwd: string;
   environmentId: EnvironmentId;
   screen: CircuitScreen;
   shown: boolean;
-  report: (id: string, status: PreviewStatus) => void;
+  report: (slot: number, id: string, status: PreviewStatus) => void;
 }) {
-  const path = "timeline.circuit.json";
+  const path = `timeline-${encodeURIComponent(build.id)}.circuit.json`;
   const { id: buildId, text: buildText } = build;
   const reportLoad = useEffectEvent(report);
-  const [fsMap, setFsMap] = useState<Record<string, string> | null>(null);
+  const [files, setFiles] = useState<{ id: string; fsMap: Record<string, string> } | null>(null);
+  const fsMap = files?.id === buildId ? files.fsMap : null;
   const paintFrame = useRef<number | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel outstanding browser paint callbacks when the preview unmounts
   useEffect(() => () => {
     if (paintFrame.current !== null) cancelAnimationFrame(paintFrame.current);
-  }, []);
+    paintFrame.current = null;
+  }, [build.id]);
   const dispatch = (action: RunFrameAction) => {
+    if (action.file !== path) return;
     if (action.type === "circuit_rendered" && action.renderFinished && paintFrame.current === null) {
       // Give the iframe a paint before uncovering it.
       paintFrame.current = requestAnimationFrame(() => {
         paintFrame.current = requestAnimationFrame(() => {
           paintFrame.current = null;
-          report(build.id, "ready");
+          report(slot, build.id, "ready");
         });
       });
     }
     if (action.type === "run_failed" || (action.type === "run_completed" && action.failed)) {
-      report(build.id, "failed");
+      report(slot, build.id, "failed");
     }
   };
   const { frameRef, frame, status } = useRunFrameController({
     fsMap, mainComponentPath: path, screen, dispatch,
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- load this archived build into its own frame once
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- load the target snapshot into the hidden reusable viewer
   useEffect(() => {
     const abort = new AbortController();
     const load = async () => {
       try {
-        const text = buildText ?? await readBuiltCircuitJson(environmentId, cwd, buildId, abort.signal);
+        const text = buildText ?? cache.get(buildId) ?? await readBuiltCircuitJson(environmentId, cwd, buildId, abort.signal);
         if (!text || !Array.isArray(JSON.parse(text))) throw new Error("Unreadable build");
-        if (!abort.signal.aborted) setFsMap({ [path]: text });
+        if (!abort.signal.aborted) {
+          cache.set(buildId, text);
+          setFiles({ id: buildId, fsMap: { [path]: text } });
+        }
       } catch {
-        if (!abort.signal.aborted) reportLoad(buildId, "failed");
+        if (!abort.signal.aborted) reportLoad(slot, buildId, "failed");
       }
     };
     void load();
     return () => abort.abort();
-  }, [buildId, buildText, cwd, environmentId]);
+  }, [buildId, buildText, cwd, environmentId, path, slot, cache]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- forward the frame's handshake timeout to the timeline
   useEffect(() => {
-    if (status === "failed") report(build.id, "failed");
-  }, [status, build.id, report]);
+    if (status === "failed") report(slot, build.id, "failed");
+  }, [status, build.id, slot, report]);
 
-  return <div data-build-id={build.id} className={`absolute inset-0 bg-background ${shown ? "" : "opacity-0 pointer-events-none"}`}
+  return <div data-build-id={build.id} data-preview-status={previewStatus} className={`absolute inset-0 bg-background ${shown ? "" : "opacity-0 pointer-events-none"}`}
     inert={!shown}>
     <iframe ref={frameRef} src={frame.src} sandbox={frame.sandbox} title="Saved build preview"
       className="size-full border-0" />
@@ -183,28 +192,40 @@ export function BuildTimeline(props: {
   const index = nearest < last ? nearest : -1;
   const selected = steps[index];
   const selectedTime = selected ? elapsedTime(selected.at - steps[0]!.at) : "Live";
-  const [previews, setPreviews] = useState<readonly { build: TimelineBuild; status: PreviewStatus }[]>([]);
-  const [shown, setShown] = useState<string | null>(null);
-  const report = (id: string, status: PreviewStatus) => {
-    setPreviews((current) => current.map((preview) => preview.build.id === id && preview.status !== "failed"
-      ? { ...preview, status } : preview));
+  const [previews, setPreviews] = useState<readonly {
+    slot: number; build: TimelineBuild; status: PreviewStatus;
+  }[]>([]);
+  const [cache] = useState(() => new Map<string, string>());
+  const [shown, setShown] = useState<number | null>(null);
+  const report = (slot: number, id: string, status: PreviewStatus) => {
+    setPreviews((current) => current.map((preview) =>
+      preview.slot === slot && preview.build.id === id && preview.status !== "failed" && preview.status !== status
+        ? { ...preview, status } : preview));
   };
-  const nearby = open ? steps.slice(Math.max(0, nearest - 1), Math.min(last, nearest + 2)) : [];
-  const missing = nearby.filter((build) => !previews.some((preview) => preview.build.id === build.id));
-  if (missing.length > 0) {
-    // Visited frames stay mounted for this file and view, so returning to them is immediate.
-    setPreviews([...previews, ...missing.map((build) => ({ build, status: "loading" as const }))]);
-  }
-  const selectedStatus = previews.find(({ build }) => build.id === selected?.id)?.status;
-  const nextShown = !selected || !open ? null : selectedStatus === "ready" ? selected.id : shown;
+  const selectedPreview = previews.find((preview) => preview.build.id === selected?.id);
+  const selectedStatus = selectedPreview?.status;
+  const nextShown = !selected || !open ? null :
+    selectedPreview?.status === "ready" ? selectedPreview.slot : shown;
   if (nextShown !== shown) setShown(nextShown);
 
+  // Fill the hidden buffer, never replacing the board currently on screen.
+  // A running render finishes before this buffer accepts the newest scrub target.
+  const adjacentIndex = index < 0 ? last - 1 : index === 0 ? 1 : index - 1;
+  const targets = [selected, steps[adjacentIndex]].filter((build): build is TimelineBuild => build !== undefined && build !== steps[last]);
+  const target = targets.find((build) => !previews.some((preview) => preview.build.id === build.id));
+  if (open && target && !previews.some((preview) => preview.status === "loading")) {
+    const reusable = previews.find((preview) => preview.slot !== nextShown);
+    const slot = reusable?.slot ?? previews.length;
+    setPreviews([...previews.filter((preview) => preview.slot !== slot),
+      { slot, build: target, status: "loading" }]);
+  }
 
   const positions = steps.map((_, index) => index);
   return <>
-    {previews.toSorted((a, b) => a.build.id.localeCompare(b.build.id)).map(({ build, status }) => (
-      <HistoricalPreview key={build.id} build={build} cwd={cwd} environmentId={environmentId}
-        screen={screen} shown={open && nextShown === build.id && status === "ready"} report={report} />
+    {previews.toSorted((a, b) => a.slot - b.slot).map(({ slot, build, status }) => (
+      <HistoricalPreview key={slot} slot={slot} build={build} cwd={cwd} environmentId={environmentId}
+        screen={screen} shown={open && nextShown === slot && status === "ready"}
+        previewStatus={status} cache={cache} report={report} />
     ))}
     <div id={props.id} className={`${styles.timeline} select-none text-xs`} data-open={open}>
       <div className={styles.body} inert={!open} aria-hidden={!open}>

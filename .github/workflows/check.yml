@@ -80,7 +80,7 @@ jobs:
 
       - name: Circuit viewer toolbar and timeline browser tests
         if: github.event_name == 'pull_request'
-        run: node scripts/run.ts --dir apps/web vp test run --project browser tests/tscircuit/CircuitPanel.browser.test.tsx
+        run: node scripts/run.ts --dir apps/web vp test run --project browser tests/tscircuit/CircuitPanel.browser.test.tsx tests/tscircuit/TimelinePlayback.browser.test.tsx
 
       - name: CircuitHub account-linking browser tests
         if: github.event_name == 'pull_request'

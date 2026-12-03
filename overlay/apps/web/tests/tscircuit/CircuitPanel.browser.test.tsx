@@ -326,6 +326,12 @@ it("records completed preview builds under the opened circuit path and scrubs be
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  const warmFrame = document.querySelector<HTMLIFrameElement>('iframe[title="Saved build preview"]')!;
+  using savedPosts = vi.spyOn(warmFrame.contentWindow!, "postMessage");
+  await act(() => ready(warmFrame));
+  await act(() => rendered(warmFrame));
+  await vi.waitFor(() => expect(warmFrame.parentElement!.dataset.previewStatus).toBe("ready"));
+  savedPosts.mockClear();
   await scrub("0.49");
   await expect.element(slider).toHaveValue("0.49");
   const savedFrame = document.querySelector<HTMLIFrameElement>('iframe[title="Saved build preview"]')!;
@@ -333,10 +339,8 @@ it("records completed preview builds under the opened circuit path and scrubs be
   expect(savedLayer.inert).toBe(true);
   expect(getComputedStyle(savedLayer).visibility).toBe("visible");
   expect(getComputedStyle(savedLayer).opacity).toBe("0");
-  using savedPosts = vi.spyOn(savedFrame.contentWindow!, "postMessage");
-  await act(() => ready(savedFrame));
   await vi.waitFor(() => expect(savedPosts.mock.calls.some(([m]) =>
-    m.runframe_props?.mainComponentPath === "timeline.circuit.json")).toBe(true));
+    m.runframe_props?.mainComponentPath?.endsWith(".circuit.json"))).toBe(true));
   expect(savedLayer.inert).toBe(true);
   await act(() => rendered(savedFrame));
   await vi.waitFor(() => expect(savedLayer.inert).toBe(false));
@@ -435,8 +439,8 @@ it("returns from Placement and Order without rebuilding until file contents chan
   await vi.waitFor(() => expect(builds()).toHaveLength(2));
 });
 
-it("keeps more than three visited previews mounted and preloads the build beside Live", async () => {
-  const steps = Array.from({ length: 6 }, (_, i) => ({
+it("reuses two viewer frames for a long history and keeps the visible build during loading", async () => {
+  const steps = Array.from({ length: 24 }, (_, i) => ({
     id: "cached:" + i, at: i * 1000,
     text: JSON.stringify([{ type: "pcb_board", width: i + 1 }]),
     fingerprints: { pcb: String(i), schematic: null },
@@ -445,28 +449,50 @@ it("keeps more than three visited previews mounted and preloads the build beside
     <BuildTimeline id="history" open cwd="/test" environmentId={"test" as EnvironmentId}
       steps={steps} screen="pcb" />, { router: false },
   );
-  const slider = screen.getByRole("slider", { name: "Scrub builds" });
-  const input = slider.element() as HTMLInputElement;
-  const layer = (i: number) => document.querySelector<HTMLElement>(`[data-build-id="cached:${i}"]`)!;
-  expect(layer(4)).not.toBeNull();
-  const frames = new Map<number, HTMLIFrameElement>();
-  const scrub = (i: number) => act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, String(i));
+  const input = screen.getByRole("slider", { name: "Scrub builds" }).element() as HTMLInputElement;
+  const known = new Map<HTMLIFrameElement, { mock: { calls: unknown[][] } }>();
+  const frames = () => Array.from(document.querySelectorAll<HTMLIFrameElement>('iframe[title="Saved build preview"]'));
+  const shown = () => document.querySelector<HTMLElement>('[data-build-id]:not([inert])');
+  const scrub = (position: number) => act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, String(position));
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  for (const i of [4, 3, 2, 1, 0]) {
-    await scrub(i);
-    const frame = layer(i).querySelector("iframe")!;
-    frames.set(i, frame);
-    await act(() => ready(frame));
-    await act(() => rendered(frame));
-    await vi.waitFor(() => expect(layer(i).inert).toBe(false));
-  }
-  for (const i of [1, 2, 3, 4, 5, 0, 4, 0]) {
-    await scrub(i);
-    for (const [build, frame] of frames) {
-      expect(layer(build).querySelector("iframe")).toBe(frame);
+  const finishPending = async () => {
+    const pending = document.querySelector<HTMLElement>('[data-preview-status="loading"]');
+    if (!pending) return;
+    const id = pending.dataset.buildId!;
+    const frame = pending.querySelector("iframe")!;
+    let posted = known.get(frame);
+    if (!posted) {
+      posted = vi.spyOn(frame.contentWindow!, "postMessage");
+      known.set(frame, posted);
+      await act(() => ready(frame));
     }
-    if (i < 5) expect(layer(i).inert).toBe(false);
+    const path = `timeline-${encodeURIComponent(id)}.circuit.json`;
+    await vi.waitFor(() => expect(posted!.mock.calls.some(([value]) => {
+      const message = value as { runframe_props?: { mainComponentPath?: string; fsMap?: Record<string, string> } };
+      return message.runframe_props?.mainComponentPath === path &&
+        message.runframe_props.fsMap?.[path] === steps.find((build) => build.id === id)!.text;
+    })).toBe(true));
+    await act(() => rendered(frame));
+    await act(async () => {
+      await new Promise<void>((resolve) => requestAnimationFrame(() =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    });
+  };
+  expect(document.querySelector('[data-build-id="cached:22"]')).not.toBeNull();
+  for (const target of [22, 21, 8, 0, 18, 3, 23, 11, 20, 1, 22, 0]) {
+    const previous = shown();
+    await scrub(target);
+    if (target < 23 && previous && shown()?.dataset.buildId !== "cached:" + target) expect(previous.inert).toBe(false);
+    // Finish any in-flight preload, then the current scrub target.
+    for (let attempt = 0; attempt < 3 && target < 23 && shown()?.dataset.buildId !== "cached:" + target; attempt++) {
+      await finishPending();
+    }
+    if (target < 23) expect(shown()?.dataset.buildId).toBe("cached:" + target);
+    else expect(shown()).toBeNull();
+    expect(frames().length).toBeLessThanOrEqual(2);
   }
+  expect(known.size).toBe(2);
+  expect(frames()).toEqual([...known.keys()]);
 });
