@@ -89,6 +89,7 @@ import { viewerFrame } from "./viewerFrame";
 import { secondCircuitView } from "./circuitSplit";
 import { BuildTimeline, useRecordTimelineBuild, useTimelineSteps } from "./BuildTimeline";
 import timelineStyles from "./buildTimeline.module.css";
+import { useTimelineStore } from "./timelineBuilds";
 import { loadPlacementCircuit, placementSurfaceId } from "./placementSurface";
 
 /**
@@ -624,13 +625,22 @@ function CircuitPane(props: CircuitPaneProps) {
     completedRun.rebuilds === rebuilds
       ? completedRun
       : null;
-  const placementSource = circuitJsonText ?? liveCircuit;
+  const currentSource = circuitJsonText ?? liveCircuit;
   const timelineId = useId();
   const [timelineOpen, setTimelineOpen] = useState(false);
   const timelineView = view.screen === "pcb" || view.screen === "schematic" ? view.screen : null;
   const showTimeline = timelineView !== null;
   const timelineVisible = showTimeline && notice === null && !props.reporting && !!cwd && !!entryFile;
   const timelineScope = JSON.stringify([props.environmentId, cwd, entryFile]);
+  const savedBoard = useTimelineStore((state) => state.builds.findLast((build) =>
+    build.scope === timelineScope)?.text);
+  const placementSource = circuitJsonText ?? savedBoard ?? liveCircuit;
+  const placementElements: readonly ({ type?: string } | null)[] | null =
+    circuitJsonText === undefined && savedBoard ? JSON.parse(savedBoard) : null;
+  const placementCounts = placementElements === null ? view.counts : {
+    pcb_board: placementElements.filter((element) => element?.type === "pcb_board").length,
+    pcb_panel: placementElements.filter((element) => element?.type === "pcb_panel").length,
+  };
   const steps = useTimelineSteps({
     environmentId: props.environmentId, cwd, scope: timelineScope,
     outputPath: props.timelineOutput, entryFile, view: timelineView, visible: timelineVisible,
@@ -640,7 +650,7 @@ function CircuitPane(props: CircuitPaneProps) {
     environmentId: props.environmentId,
     cwd,
     entryFile,
-    source: entryFile && cwd && props.reportOwner ? placementSource : null,
+    source: entryFile && cwd && props.reportOwner ? currentSource : null,
     frameRef,
     targetOrigin: VIEWER_FRAME.targetOrigin,
   });
@@ -651,8 +661,8 @@ function CircuitPane(props: CircuitPaneProps) {
     showPlacementAction &&
     notice === null &&
     !viewerFailed &&
-    view.counts?.pcb_board === 1 &&
-    !view.counts.pcb_panel;
+    placementCounts?.pcb_board === 1 &&
+    !placementCounts.pcb_panel;
 
   const timelineHint = !cwd ? "Open a project folder to use the timeline." :
     notice !== null ? "Wait for the circuit to load." :
@@ -663,8 +673,8 @@ function CircuitPane(props: CircuitPaneProps) {
     notice !== null ? "Wait for the circuit to load." :
     viewerFailed ? "Reload the circuit viewer before editing placement." :
     openingPlacement ? "Opening the placement editor…" :
-    view.counts?.pcb_panel ? "Placement editing is available for individual boards." :
-    view.counts?.pcb_board !== 1 ? "Placement editing needs exactly one PCB board." :
+    placementCounts?.pcb_panel ? "Placement editing is available for individual boards." :
+    placementCounts?.pcb_board !== 1 ? "Placement editing needs exactly one PCB board." :
     placementSource === null ? "Wait for the circuit build to finish." :
     "Opens in a Placement tab";
 

@@ -429,6 +429,12 @@ it("returns from Placement and Order without rebuilding until file contents chan
   fixture.source += " // changed while ordering";
   await screen.rerender(panel(circuit, "after-edit"));
   await vi.waitFor(() => expect(runs()).toHaveLength(2));
+  await screen.getByRole("button", { name: "PCB", exact: true }).click();
+  await expect.element(screen.getByRole("button", { name: "Edit Placement", exact: true })).toBeEnabled();
+  const buildCount = builds().length;
+  await screen.getByRole("button", { name: "Edit Placement", exact: true }).click();
+  expect(loadPlacementCircuit.mock.calls.at(-1)?.[0]).toBe(builds().at(-1)?.text);
+  expect(builds()).toHaveLength(buildCount);
   await complete(8);
   await vi.waitFor(() => expect(builds()).toHaveLength(2));
 });
