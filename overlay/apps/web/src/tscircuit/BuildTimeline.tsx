@@ -74,7 +74,7 @@ function HistoricalPreview({
     if (status === "failed") report(build.id, "failed");
   }, [status, build.id, report]);
 
-  return <div className={`absolute inset-0 bg-background ${shown ? "" : "opacity-0 pointer-events-none"}`}
+  return <div data-build-id={build.id} className={`absolute inset-0 bg-background ${shown ? "" : "opacity-0 pointer-events-none"}`}
     inert={!shown}>
     <iframe ref={frameRef} src={frame.src} sandbox={frame.sandbox} title="Saved build preview"
       className="size-full border-0" />
@@ -189,13 +189,11 @@ export function BuildTimeline(props: {
     setPreviews((current) => current.map((preview) => preview.build.id === id && preview.status !== "failed"
       ? { ...preview, status } : preview));
   };
-  if (selected && previews.at(-1)?.build.id !== selected.id) {
-    const next = previews.find(({ build }) => build.id === selected.id) ??
-      { build: selected, status: "loading" as const };
-    const recent = previews.filter(({ build }) => build.id !== selected.id);
-    // Keep the current image and the most recent other frame while the target loads.
-    const keep = new Set([shown, recent.findLast(({ build }) => build.id !== shown)?.build.id]);
-    setPreviews([...recent.filter(({ build }) => keep.has(build.id)), next]);
+  const nearby = open ? steps.slice(Math.max(0, nearest - 1), Math.min(last, nearest + 2)) : [];
+  const missing = nearby.filter((build) => !previews.some((preview) => preview.build.id === build.id));
+  if (missing.length > 0) {
+    // Visited frames stay mounted for this file and view, so returning to them is immediate.
+    setPreviews([...previews, ...missing.map((build) => ({ build, status: "loading" as const }))]);
   }
   const selectedStatus = previews.find(({ build }) => build.id === selected?.id)?.status;
   const nextShown = !selected || !open ? null : selectedStatus === "ready" ? selected.id : shown;

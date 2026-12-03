@@ -48,6 +48,7 @@ import { PersistentQuoteSurface } from "../../src/tscircuit/PersistentQuoteSurfa
 import { useTimelineStore } from "../../src/tscircuit/timelineBuilds";
 import type { RightPanelSurface } from "~/rightPanelStore";
 import CircuitPanel from "../../src/tscircuit/CircuitPanel";
+import { BuildTimeline } from "../../src/tscircuit/BuildTimeline";
 
 function Harness(props: ComponentProps<typeof CircuitPanel>) {
   const split = useRightPanelStore(
@@ -437,4 +438,40 @@ it("returns from Placement and Order without rebuilding until file contents chan
   expect(builds()).toHaveLength(buildCount);
   await complete(8);
   await vi.waitFor(() => expect(builds()).toHaveLength(2));
+});
+
+it("keeps more than three visited previews mounted and preloads the build beside Live", async () => {
+  const steps = Array.from({ length: 6 }, (_, i) => ({
+    id: "cached:" + i, at: i * 1000,
+    text: JSON.stringify([{ type: "pcb_board", width: i + 1 }]),
+    fingerprints: { pcb: String(i), schematic: null },
+  }));
+  await using screen = await render(
+    <BuildTimeline id="history" open cwd="/test" environmentId={"test" as EnvironmentId}
+      steps={steps} screen="pcb" />, { router: false },
+  );
+  const slider = screen.getByRole("slider", { name: "Scrub builds" });
+  const input = slider.element() as HTMLInputElement;
+  const layer = (i: number) => document.querySelector<HTMLElement>(`[data-build-id="cached:${i}"]`)!;
+  expect(layer(4)).not.toBeNull();
+  const frames = new Map<number, HTMLIFrameElement>();
+  const scrub = (i: number) => act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, String(i));
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  for (const i of [4, 3, 2, 1, 0]) {
+    await scrub(i);
+    const frame = layer(i).querySelector("iframe")!;
+    frames.set(i, frame);
+    await act(() => ready(frame));
+    await act(() => rendered(frame));
+    await vi.waitFor(() => expect(layer(i).inert).toBe(false));
+  }
+  for (const i of [1, 2, 3, 4, 5, 0, 4, 0]) {
+    await scrub(i);
+    for (const [build, frame] of frames) {
+      expect(layer(build).querySelector("iframe")).toBe(frame);
+    }
+    if (i < 5) expect(layer(i).inert).toBe(false);
+  }
 });
