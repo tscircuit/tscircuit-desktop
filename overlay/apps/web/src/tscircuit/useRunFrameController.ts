@@ -73,8 +73,12 @@ export function useRunFrameController(input: {
       if (file === undefined) return;
       const { kind, ...detail } = message;
       dispatch({
-        type: kind, file, ...detail,
-        ...(kind === "circuit_rendered" && { renderFinished: event.data.runframe_event?.type === "render_finished" }),
+        type: kind,
+        file,
+        ...detail,
+        ...(kind === "circuit_rendered" && {
+          renderFinished: event.data.runframe_event?.type === "render_finished",
+        }),
       } as RunFrameAction);
     };
     window.addEventListener("message", onMessage);

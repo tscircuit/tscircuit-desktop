@@ -300,7 +300,7 @@
       "why": "The short form of the product name in running text, such as \"T3 threads\" or \"T3's browser\". It leaves alone T3 Connect, T3 Chat and T3 Tools, which are T3's own services and company, and bare \"T3\" used as data."
     },
     {
-      "pattern": "(?<![A-Za-z0-9_.-])\\.t3(?![A-Za-z0-9_.-]|\\\\\\.)",
+      "pattern": "(?<![A-Za-z0-9_.?-])\\.t3(?![A-Za-z0-9_.-]|\\\\\\.)",
       "to": ".tscircuit-desktop",
       "why": "The data folder in the home directory (~/.t3). Sharing it with an installed T3 Code would mix two apps' databases, which may be on different versions."
     }

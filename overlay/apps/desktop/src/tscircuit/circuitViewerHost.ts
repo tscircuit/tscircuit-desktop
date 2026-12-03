@@ -27,7 +27,10 @@ export function routeViewerRequest(input: {
   if (!VIEWER_FILES.has(url.pathname) || (input.method !== "GET" && input.method !== "HEAD")) {
     return { kind: "not_found" };
   }
-  return { kind: "viewer", appUrl: `${url.protocol}//${input.appHost}${VIEWER_FOLDER}${url.pathname}` };
+  return {
+    kind: "viewer",
+    appUrl: `${url.protocol}//${input.appHost}${VIEWER_FOLDER}${url.pathname}`,
+  };
 }
 
 /**

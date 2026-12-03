@@ -130,8 +130,10 @@ export default function OrderPanel(props: {
   // A completed preview of these exact inputs can also supply exports and estimates.
   const scope = JSON.stringify([environmentId, cwd, entryFile]);
   const inputHash = project && entryFile ? sourceFilesystemHash(project.fsMap) : null;
-  const previewText = useTimelineStore((state) =>
-    state.builds.findLast((build) => build.scope === scope && build.sourceHash === inputHash)?.text ?? null,
+  const previewText = useTimelineStore(
+    (state) =>
+      state.builds.findLast((build) => build.scope === scope && build.sourceHash === inputHash)
+        ?.text ?? null,
   );
   const built = useBuiltCircuit({
     environmentId,

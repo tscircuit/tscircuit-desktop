@@ -1,10 +1,10 @@
 Discovers Desktop tests and prebundles the native preview workers’ dependencies for browser tests.
 
 diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts
-index 08071f7eeaf64e93217e7a267a6ceb6c59223157..e4aa99a3ca45c4d85a4a64b5b57396685071bb24 100644
+index f1dd1a00dbf4be68ed6ee34e1bca89c6b646da13..7beabbdb10a4944bd2c917b963ba918e282178e5 100644
 --- a/apps/web/vite.config.ts
 +++ b/apps/web/vite.config.ts
-@@ -44,7 +44,9 @@ const configuredRelayTracingDataset = repoEnv.VITE_RELAY_OTLP_TRACES_DATASET?.tr
+@@ -42,7 +42,9 @@ const configuredRelayTracingDataset = repoEnv.VITE_RELAY_OTLP_TRACES_DATASET?.tr
  const configuredRelayTracingToken = repoEnv.VITE_RELAY_OTLP_TRACES_TOKEN?.trim() || "";
  const configuredHostedAppChannel = process.env.VITE_HOSTED_APP_CHANNEL?.trim() || "";
  const configuredReleaseChannel =
@@ -12,10 +12,10 @@ index 08071f7eeaf64e93217e7a267a6ceb6c59223157..e4aa99a3ca45c4d85a4a64b5b5739668
 +  process.env.TSCIRCUIT_DESKTOP_BUILT_DEV === "1"
 +    ? "dev"
 +    : process.env.VITE_RELEASE_CHANNEL?.trim() || "";
- const configuredAppVersion = process.env.APP_VERSION?.trim() || pkg.version;
  const configuredDesktopUpdateRepository =
    process.env.TSCIRCUIT_DESKTOP_DESKTOP_UPDATE_REPOSITORY?.trim() ||
-@@ -89,8 +91,8 @@ const unitTestProject = {
+   process.env.GITHUB_REPOSITORY?.trim() ||
+@@ -85,8 +87,8 @@ const unitTestProject = {
    extends: true,
    test: {
      name: "unit",
@@ -26,7 +26,7 @@ index 08071f7eeaf64e93217e7a267a6ceb6c59223157..e4aa99a3ca45c4d85a4a64b5b5739668
      hookTimeout: 15_000,
      testTimeout: 15_000,
      setupFiles: [
-@@ -109,6 +111,9 @@ const browserTestProject = {
+@@ -113,6 +115,9 @@ const browserTestProject = {
    optimizeDeps: {
      include: [
        "vite-plus/test/browser",
@@ -34,9 +34,9 @@ index 08071f7eeaf64e93217e7a267a6ceb6c59223157..e4aa99a3ca45c4d85a4a64b5b5739668
 +      "altiumts",
 +      "kicad-to-circuit-json",
        "@base-ui/react/autocomplete",
-       "saxes",
-       "@betteroffice/docx/editor",
-@@ -131,7 +136,7 @@ const browserTestProject = {
+       "@effect/vitest",
+       "@pierre/diffs/ssr",
+@@ -145,7 +150,7 @@ const browserTestProject = {
    },
    test: {
      name: "browser",

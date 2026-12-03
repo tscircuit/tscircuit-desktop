@@ -1,10 +1,10 @@
 Names the installed app plain "tscircuit desktop". Upstream appends a release label such as (Beta) or (Nightly); here only the development run keeps one, (Dev).
 
 diff --git a/apps/desktop/src/app/DesktopEnvironment.ts b/apps/desktop/src/app/DesktopEnvironment.ts
-index 16e9c15328683d12dcc0dea6c8b869aef903023f..24d4130dcece4bf967b08b2ef4f4a14d076fcec6 100644
+index 8aaef144e80eaf72396659a6d2f8ea7bdd0db687..0ef05ea6789fe967200e7a70fe8f9b5778327999 100644
 --- a/apps/desktop/src/app/DesktopEnvironment.ts
 +++ b/apps/desktop/src/app/DesktopEnvironment.ts
-@@ -106,7 +106,8 @@ export function resolveDesktopAppBranding(input: {
+@@ -107,7 +107,8 @@ export function resolveDesktopAppBranding(input: {
    return {
      baseName: APP_BASE_NAME,
      stageLabel,

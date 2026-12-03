@@ -1,12 +1,34 @@
 Adds Open KiCad File and Open Altium File to the File menu.
 
 diff --git a/apps/desktop/src/window/DesktopApplicationMenu.ts b/apps/desktop/src/window/DesktopApplicationMenu.ts
-index fa96d85320ae73bb85d7b46238dd3f1202b053f1..545f53e554fda8090be34f5b616e69558ebe9bd9 100644
+index f3178d6d0d6bc8996f3d0e2c1c95793ff60ba210..60fb73575c8e87ec7c2008a8da805a6b02e34e8d 100644
 --- a/apps/desktop/src/window/DesktopApplicationMenu.ts
 +++ b/apps/desktop/src/window/DesktopApplicationMenu.ts
-@@ -190,6 +190,14 @@ export const make = Effect.gen(function* () {
+@@ -110,7 +110,9 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
+       message:
+         updateState.availableVersion === null
+           ? m(msg("A new version of tscircuit desktop is already downloading."))
+-          : m(msg`tscircuit desktop ${{ version: updateState.availableVersion }} is already downloading.`),
++          : m(
++              msg`tscircuit desktop ${{ version: updateState.availableVersion }} is already downloading.`,
++            ),
+       buttons: [m(msg("OK"))],
+     });
+   } else if (updateState.status === "downloaded") {
+@@ -122,7 +124,9 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
+         version === null
+           ? m(msg("A new version of tscircuit desktop is ready to install."))
+           : m(msg`tscircuit desktop ${{ version }} is ready to install.`),
+-      detail: m(msg("tscircuit desktop will restart to install it. Any running tasks will be interrupted.")),
++      detail: m(
++        msg("tscircuit desktop will restart to install it. Any running tasks will be interrupted."),
++      ),
+       buttons: [m(msg({ context: "button, restarts the app" })`Restart`), m(msg("Later"))],
+       defaultId: 0,
+       cancelId: 1,
+@@ -259,6 +263,14 @@ export const make = Effect.gen(function* () {
        {
-         label: "File",
+         label: m(msg({ context: "menu bar title" })`File`),
          submenu: [
 +          {
 +            label: "Open Altium File…",

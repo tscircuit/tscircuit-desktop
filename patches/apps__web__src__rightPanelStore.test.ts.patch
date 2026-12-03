@@ -1,10 +1,10 @@
 Checks that Placement snapshots stay in memory and the Circuit tab is restored after reload.
 
 diff --git a/apps/web/src/rightPanelStore.test.ts b/apps/web/src/rightPanelStore.test.ts
-index 3a6bd304863b0bc7f92278551c3f33b1ff889e8c..56af936fdf763130bbeae40feb6e3833532f5836 100644
+index 586b023e91ffb72fc3fe8cbdd7f4191f8b5b2eaf..748f7f8738e20363494b073bc8b20febfa9e3ad6 100644
 --- a/apps/web/src/rightPanelStore.test.ts
 +++ b/apps/web/src/rightPanelStore.test.ts
-@@ -40,6 +40,39 @@ async function reloadRightPanelStore() {
+@@ -41,6 +41,39 @@ async function reloadRightPanelStore() {
  }
  
  describe("rightPanelStore", () => {

@@ -1,7 +1,11 @@
 import { isRecord } from "./orderRequest";
 import { requestViewerFrame } from "./viewerRequest";
 
-export async function readViewerCircuit(viewer: Window, targetOrigin: string, signal: AbortSignal): Promise<unknown> {
+export async function readViewerCircuit(
+  viewer: Window,
+  targetOrigin: string,
+  signal: AbortSignal,
+): Promise<unknown> {
   const response = await requestViewerFrame({
     viewer,
     targetOrigin,

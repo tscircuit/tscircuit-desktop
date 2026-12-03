@@ -1,10 +1,10 @@
 Lets the Circuit tab read a `tsci build` output (`dist/<file>/circuit.json`) whole, so a built board is drawn from it instead of being run again. File reads otherwise stop at 1 MB, which a real board's Circuit JSON passes. The limit for those files is in overlay/apps/server/src/tscircuit/builtCircuitJson.ts; this file only asks it.
 
 diff --git a/apps/server/src/workspace/WorkspaceFileSystem.ts b/apps/server/src/workspace/WorkspaceFileSystem.ts
-index 05409c6616ff0ee3c83fe65fa3bc42ae157d593c..c99df4098bed7d157c21b63e41b6257c09af81da 100644
+index bff7956efb391a2dbbd310ffc66ac1283e7e4c4c..d7a8996bf1df9d1151d00fa74bc758cd2e56d738 100644
 --- a/apps/server/src/workspace/WorkspaceFileSystem.ts
 +++ b/apps/server/src/workspace/WorkspaceFileSystem.ts
-@@ -22,6 +22,7 @@ import * as Path from "effect/Path";
+@@ -23,6 +23,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
  import * as Schema from "effect/Schema";
  
  import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
@@ -12,7 +12,7 @@ index 05409c6616ff0ee3c83fe65fa3bc42ae157d593c..c99df4098bed7d157c21b63e41b6257c
  import * as KnownWorkspaces from "./KnownWorkspaces.ts";
  import * as WorkspaceEntries from "./WorkspaceEntries.ts";
  import * as WorkspacePaths from "./WorkspacePaths.ts";
-@@ -404,7 +405,9 @@ export const make = Effect.gen(function* () {
+@@ -460,7 +461,9 @@ export const make = Effect.gen(function* () {
              });
            }
  
@@ -23,12 +23,12 @@ index 05409c6616ff0ee3c83fe65fa3bc42ae157d593c..c99df4098bed7d157c21b63e41b6257c
            const buffer = Buffer.alloc(bytesToRead);
            let offset = 0;
            while (offset < bytesToRead) {
-@@ -432,7 +435,7 @@ export const make = Effect.gen(function* () {
-             });
+@@ -480,7 +483,7 @@ export const make = Effect.gen(function* () {
+             offset += bytesRead;
            }
- 
+           const fileBytes = buffer.subarray(0, offset);
 -          const truncated = stat.size > PROJECT_READ_FILE_MAX_BYTES;
 +          const truncated = stat.size > maxBytes;
-           return {
-             relativePath: target.relativePath,
-             // Streaming decode drops a character the byte limit split, instead of ending in U+FFFD.
+           const binaryFileError = () =>
+             new WorkspaceBinaryFileError({
+               workspaceRoot: input.cwd,

@@ -218,10 +218,7 @@ export const initialCircuitPanelState = (preferred: CircuitViewId): CircuitPanel
   preferred,
 });
 
-export const viewStateForFile = (
-  state: CircuitPanelState,
-  file: string | null,
-): CircuitViewState =>
+export const viewStateForFile = (state: CircuitPanelState, file: string | null): CircuitViewState =>
   state.file === file ? state.view : initialCircuitViewState(state.preferred);
 
 export function circuitPanelReducer(

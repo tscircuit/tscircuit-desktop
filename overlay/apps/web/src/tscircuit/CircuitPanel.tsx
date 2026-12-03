@@ -395,10 +395,17 @@ function ProjectCircuitPanel(props: CircuitPanelProps) {
   }, [environmentId, cwd, workspaceMutationId, visible, pollForEdits]);
 
   const requested = relativePath?.replaceAll("\\", "/");
-  const entryFile = project === null ? null : requested === undefined ? pickEntryFile(project.fsMap)
-    : isCircuitJsonPath(requested) || Object.hasOwn(project.fsMap, requested) ? requested : null;
+  const entryFile =
+    project === null
+      ? null
+      : requested === undefined
+        ? pickEntryFile(project.fsMap)
+        : isCircuitJsonPath(requested) || Object.hasOwn(project.fsMap, requested)
+          ? requested
+          : null;
 
-  const output = entryFile && project?.hashedFiles ? expectedBuild(entryFile, project.hashedFiles) : null;
+  const output =
+    entryFile && project?.hashedFiles ? expectedBuild(entryFile, project.hashedFiles) : null;
   const built = useBuiltCircuit({
     environmentId,
     cwd,
@@ -628,11 +635,15 @@ function CircuitPane(props: CircuitPaneProps) {
   const timelineId = useId();
   const [timelineOpen, setTimelineOpen] = useState(false);
   const showTimeline = view.screen === "pcb";
-  const timelineVisible = showTimeline && notice === null && !props.reporting && !!cwd && !!entryFile;
+  const timelineVisible =
+    showTimeline && notice === null && !props.reporting && !!cwd && !!entryFile;
   const timelineScope = JSON.stringify([props.environmentId, cwd, entryFile]);
   const steps = useTimelineSteps({
-    environmentId: props.environmentId, cwd, scope: timelineScope,
-    outputPath: props.timelineOutput, visible: timelineVisible,
+    environmentId: props.environmentId,
+    cwd,
+    scope: timelineScope,
+    outputPath: props.timelineOutput,
+    visible: timelineVisible,
   });
   const canOpenTimeline = timelineVisible && steps.length >= 2;
   if (!canOpenTimeline && timelineOpen) setTimelineOpen(false);
@@ -670,34 +681,36 @@ function CircuitPane(props: CircuitPaneProps) {
     const request = new AbortController();
     placementRequest.current = request;
     setOpeningPlacement(true);
-    try {
-      const circuitJson = await loadPlacementCircuit(
-        placementSource,
-        frameRef.current?.contentWindow,
-        VIEWER_FRAME.targetOrigin,
-        request.signal,
-      );
-      if (request.signal.aborted || panels.getUserActionRevision(panelRef) !== revision) return;
-      panels.openPlacement(panelRef, {
-        id,
-        kind: "placement",
-        workspaceRoot: cwd,
-        relativePath: entryFile,
-        circuitJson,
-        canUsePrompt: props.nativeError === undefined,
-      });
-    } catch (error) {
-      if (!request.signal.aborted) {
-        toastManager.add({
-          type: "error",
-          title: "Couldn’t open Placement",
-          description: error instanceof Error ? error.message : "The board could not be loaded.",
+    await loadPlacementCircuit(
+      placementSource,
+      frameRef.current?.contentWindow,
+      VIEWER_FRAME.targetOrigin,
+      request.signal,
+    )
+      .then((circuitJson) => {
+        if (request.signal.aborted || panels.getUserActionRevision(panelRef) !== revision) return;
+        panels.openPlacement(panelRef, {
+          id,
+          kind: "placement",
+          workspaceRoot: cwd,
+          relativePath: entryFile,
+          circuitJson,
+          canUsePrompt: props.nativeError === undefined,
         });
-      }
-    } finally {
-      placementRequest.current = null;
-      setOpeningPlacement(false);
-    }
+      })
+      .catch((error: unknown) => {
+        if (!request.signal.aborted) {
+          toastManager.add({
+            type: "error",
+            title: "Couldn’t open Placement",
+            description: error instanceof Error ? error.message : "The board could not be loaded.",
+          });
+        }
+      })
+      .finally(() => {
+        placementRequest.current = null;
+        setOpeningPlacement(false);
+      });
   }
 
   function retryViewer() {
@@ -777,10 +790,16 @@ function CircuitPane(props: CircuitPaneProps) {
           ) : null}
           {showTimeline ? (
             <span className={timelineStyles.toolbarToggle}>
-              <Button type="button" size="xs" variant={timelineOpen ? "secondary" : "ghost-muted"} disabled={!canOpenTimeline}
+              <Button
+                type="button"
+                size="xs"
+                variant={timelineOpen ? "secondary" : "ghost-muted"}
+                disabled={!canOpenTimeline}
                 title={steps.length < 2 ? "Available after two completed builds" : undefined}
-                aria-expanded={timelineOpen} aria-controls={timelineId}
-                onClick={() => setTimelineOpen((open) => !open)}>
+                aria-expanded={timelineOpen}
+                aria-controls={timelineId}
+                onClick={() => setTimelineOpen((open) => !open)}
+              >
                 <HistoryIcon aria-hidden="true" className="size-3.5" />
                 Timeline
               </Button>

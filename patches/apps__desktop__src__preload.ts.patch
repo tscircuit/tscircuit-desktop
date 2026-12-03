@@ -1,23 +1,23 @@
 Expose both the native KiCad picker and typed CircuitHub requests through the trusted desktop bridge.
 
 diff --git a/apps/desktop/src/preload.ts b/apps/desktop/src/preload.ts
-index a538b821ff77c2502c22439b40bfa7b67d94743b..ac54440e6945af621075b0f14774126c471750bf 100644
+index 7f21dfbce094485540d1d3985669b3a20b5ac838..607e55b02ce10b1b964935792353cdc7dfbfeaff 100644
 --- a/apps/desktop/src/preload.ts
 +++ b/apps/desktop/src/preload.ts
-@@ -104,6 +104,7 @@ function unwrapEnsureSshEnvironmentResult(result: unknown) {
- }
- 
+@@ -106,6 +106,7 @@ function unwrapEnsureSshEnvironmentResult(result: unknown) {
  contextBridge.exposeInMainWorld("desktopBridge", {
+   getDatabaseMigrationProgress: () =>
+     ipcRenderer.invoke(IpcChannels.GET_DATABASE_MIGRATION_PROGRESS_CHANNEL),
 +  circuithub: (request) => ipcRenderer.invoke(IpcChannels.CIRCUITHUB_CHANNEL, request),
    getAppBranding: () => {
      const result = ipcRenderer.sendSync(IpcChannels.GET_APP_BRANDING_CHANNEL);
      if (typeof result !== "object" || result === null) {
-@@ -237,6 +238,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
+@@ -247,6 +248,8 @@ contextBridge.exposeInMainWorld("desktopBridge", {
      ipcRenderer.invoke(IpcChannels.SET_WSL_BACKEND_ENABLED_CHANNEL, enabled),
    setWslDistro: (distro) => ipcRenderer.invoke(IpcChannels.SET_WSL_DISTRO_CHANNEL, distro),
    setWslOnly: (enabled) => ipcRenderer.invoke(IpcChannels.SET_WSL_ONLY_CHANNEL, enabled),
 +  pickAltiumFile: () => ipcRenderer.invoke(IpcChannels.PICK_ALTIUM_FILE_CHANNEL, undefined),
 +  pickKiCadFile: () => ipcRenderer.invoke(IpcChannels.PICK_KICAD_FILE_CHANNEL, undefined),
    pickFolder: (options) => ipcRenderer.invoke(IpcChannels.PICK_FOLDER_CHANNEL, options),
-   pickProjectFavicon: (initialPath) =>
-     ipcRenderer.invoke(IpcChannels.PICK_PROJECT_FAVICON_CHANNEL, initialPath),
+   toLocalBackendPath: (backendId, path) =>
+     ipcRenderer.invoke(IpcChannels.TO_LOCAL_BACKEND_PATH_CHANNEL, { backendId, path }),
