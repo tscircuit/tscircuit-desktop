@@ -39,7 +39,7 @@ function HistoricalPreview({
   useEffect(() => () => {
     if (paintFrame.current !== null) cancelAnimationFrame(paintFrame.current);
     paintFrame.current = null;
-  }, [build.id]);
+  }, []);
   const dispatch = (action: RunFrameAction) => {
     if (action.file !== path) return;
     if (action.type === "circuit_rendered" && action.renderFinished && paintFrame.current === null) {
@@ -52,6 +52,8 @@ function HistoricalPreview({
       });
     }
     if (action.type === "run_failed" || (action.type === "run_completed" && action.failed)) {
+      if (paintFrame.current !== null) cancelAnimationFrame(paintFrame.current);
+      paintFrame.current = null;
       report(slot, build.id, "failed");
     }
   };

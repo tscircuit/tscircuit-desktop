@@ -486,7 +486,8 @@ it("reuses two viewer frames for a long history and keeps the visible build duri
     await scrub(target);
     if (target < 23 && previous && shown()?.dataset.buildId !== "cached:" + target) expect(previous.inert).toBe(false);
     // Finish any in-flight preload, then the current scrub target.
-    for (let attempt = 0; attempt < 3 && target < 23 && shown()?.dataset.buildId !== "cached:" + target; attempt++) {
+    for (let attempt = 0; attempt < 3 && shown()?.dataset.buildId !== "cached:" + target; attempt++) {
+      if (target === 23) break;
       await finishPending();
     }
     if (target < 23) expect(shown()?.dataset.buildId).toBe("cached:" + target);

@@ -49,4 +49,4 @@ it.each(["pcb", "schematic"] as const)("plays a long %s history with the bundled
     for (const frame of frames) seenFrames.add(frame);
   }
   expect(seenFrames.size).toBe(2);
-}, 120_000);
+});
