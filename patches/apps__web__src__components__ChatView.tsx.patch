@@ -1,7 +1,7 @@
 Connects the Circuit and Order panels, including the circuit split control, and sends Add chip requests in the main chat. Passes the open surfaces to the panel content so CircuitHub work can continue while another panel tab is selected.
 
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index 19a310ab031dc8446b1e1f02568506bf2ee858aa..f9e812a856d4f717428dd9876c02ec02c58040a4 100644
+index 19a310ab031dc8446b1e1f02568506bf2ee858aa..6f8e7cd8df0b32003d3162d7725e58c190cc66a2 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
 @@ -1,6 +1,9 @@
@@ -53,7 +53,7 @@ index 19a310ab031dc8446b1e1f02568506bf2ee858aa..f9e812a856d4f717428dd9876c02ec02
    const onComposerSendStable = useStableCallback(onSend);
 +  const submitAddChip = useStableCallback(async (request: AddChipRequest) => {
 +    if (!addChipAvailable || addChipThreadKey !== routeThreadKey) {
-+      return "The project thread is no longer available.";
++      return gt`The project thread is no longer available.`;
 +    }
 +    const files: ComposerFileAttachment[] = request.datasheet
 +      ? [
@@ -71,7 +71,7 @@ index 19a310ab031dc8446b1e1f02568506bf2ee858aa..f9e812a856d4f717428dd9876c02ec02
 +      prompt: buildAddChipPrompt(request),
 +      files,
 +    }).finally(() => releaseDraftAttachments(files));
-+    if (!sent) return "Could not send the chip request. Try again.";
++    if (!sent) return gt`Could not send the chip request. Try again.`;
 +    if (currentRouteThreadKeyRef.current === routeThreadKey) setAddChipThreadKey(null);
 +    return null;
 +  });

@@ -1,0 +1,45 @@
+Keeps server configuration available when a restricted runtime denies network-interface discovery, without inventing remote routes.
+
+diff --git a/apps/server/src/environment/DirectEndpoints.ts b/apps/server/src/environment/DirectEndpoints.ts
+index 8112cded968aa863fc63b8c87d913943be5858aa..03bb6a8e0324294cf1e4fa2f7c432b6cfd121ac2 100644
+--- a/apps/server/src/environment/DirectEndpoints.ts
++++ b/apps/server/src/environment/DirectEndpoints.ts
+@@ -11,6 +11,7 @@ import * as FileSystem from "effect/FileSystem";
+ import * as Layer from "effect/Layer";
+ import * as Option from "effect/Option";
+ import * as Ref from "effect/Ref";
++import * as Schema from "effect/Schema";
+ import { HttpClient } from "effect/http";
+ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+ import * as NodeNet from "node:net";
+@@ -34,6 +35,11 @@ import {
+ 
+ type NetworkInterfacesMap = ReturnType<typeof NodeOS.networkInterfaces>;
+ 
++class NetworkInterfaceDiscoveryError extends Schema.TaggedError<NetworkInterfaceDiscoveryError>()(
++  "NetworkInterfaceDiscoveryError",
++  { cause: Schema.Defect() },
++) {}
++
+ // Stay below the config discovery timeout so slow Tailscale drops only the tailnet name.
+ const TAILSCALE_ENDPOINT_TIMEOUT = Duration.seconds(3);
+ 
+@@ -186,7 +192,17 @@ export const make = Effect.gen(function* () {
+ 
+   const servedEndpoint = yield* Ref.make<Option.Option<string>>(Option.none());
+   const resolveAvailable = Effect.fn("DirectEndpoints.resolveAvailable")(function* () {
+-    const interfaces = NodeOS.networkInterfaces();
++    const interfaces = yield* Effect.try({
++      try: () => NodeOS.networkInterfaces(),
++      catch: (cause) => new NetworkInterfaceDiscoveryError({ cause }),
++    }).pipe(
++      Effect.catch((error) =>
++        Effect.logWarning(
++          "Network interface discovery is unavailable; omitting discovered routes.",
++          error,
++        ).pipe(Effect.as<NetworkInterfacesMap>({})),
++      ),
++    );
+     const isolatedBridges =
+       platform === "linux" && isWildcardHost(config.host)
+         ? yield* readIsolatedLinuxBridges(Object.keys(interfaces)).pipe(

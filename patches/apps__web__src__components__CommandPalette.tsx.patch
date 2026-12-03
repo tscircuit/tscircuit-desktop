@@ -1,7 +1,7 @@
 Lists the Desktop commands for opening native designs, ordering a board, requesting a chip, and reporting an autorouter bug.
 
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index 64b3c91863d5acb1a7c65a624f8e3953dc9fbdfc..d366f1722d7b7da3cc04cbe3d55d14ac4f04e4c9 100644
+index 64b3c91863d5acb1a7c65a624f8e3953dc9fbdfc..3577e7436e095f458064c4616c5b14d41d1fb003 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
 @@ -266,6 +266,9 @@ import {
@@ -42,7 +42,7 @@ index 64b3c91863d5acb1a7c65a624f8e3953dc9fbdfc..d366f1722d7b7da3cc04cbe3d55d14ac
 +    actionItems.push({
 +      kind: "action",
 +      value: "action:open-altium-file",
-+      title: "Open Altium File",
++      title: gt`Open Altium File`,
 +      searchTerms: ["Altium Designer", "PcbDoc", "SchDoc", "PrjPcb", "PCB", "schematic"],
 +      icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
 +      run: async () => dispatchMenuAction("open-altium-file"),
@@ -52,7 +52,7 @@ index 64b3c91863d5acb1a7c65a624f8e3953dc9fbdfc..d366f1722d7b7da3cc04cbe3d55d14ac
 +    actionItems.push({
 +      kind: "action",
 +      value: "action:open-kicad-file",
-+      title: "Open KiCad File",
++      title: gt`Open KiCad File`,
 +      searchTerms: ["KiCad", "PCB", "schematic", "footprint", "symbol library"],
 +      icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
 +      run: async () => dispatchMenuAction("open-kicad-file"),
