@@ -1,6 +1,8 @@
+import "../../src/index.css";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ProjectEntry, ScopedThreadRef } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
 import { act, render } from "../../test/render";
 import type { ComposerThreadTarget } from "~/composerDraftStore";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -8,10 +10,11 @@ import CircuitPanel from "../../src/tscircuit/CircuitPanel";
 import { circuitTabFile } from "../../src/tscircuit/circuitSurface";
 import { withFocusedNativeDesignFile } from "../../src/tscircuit/nativeDesignPrompt";
 
-const { entries, read, readAltium, refresh } = vi.hoisted(() => ({
+const { entries, read, readAltium, list, refresh } = vi.hoisted(() => ({
   entries: [] as ProjectEntry[],
   read: vi.fn(),
   readAltium: vi.fn(),
+  list: vi.fn(),
   refresh: vi.fn(),
 }));
 vi.mock(import("../../src/components/files/projectFilesQueryState"), async (original) => ({
@@ -26,6 +29,7 @@ vi.mock(import("../../src/components/files/projectFilesQueryState"), async (orig
 vi.mock(import("../../src/tscircuit/projectFsMap"), async (original) => ({
   ...(await original()),
   readWorkspacePreviewFile: read,
+  readWorkspacePreviewDirectory: list,
 }));
 vi.mock(import("../../src/tscircuit/readAltiumFile"), () => ({ readAltiumFile: readAltium }));
 vi.mock(import("../../src/tscircuit/viewerFrame"), () => ({
@@ -122,6 +126,7 @@ it("opens the companion native document, retargets chat and source, and hides mi
 });
 
 it("opens a project sheet, retargets the prompt and refreshes native Altium changes in a worker", async () => {
+  list.mockResolvedValue(null);
   const project = "Amp.PrjPcb";
   const sheet = "Sheets/Driver.ScHdOc";
   const board = "Layout/Rev A.PcbDoc";
@@ -174,4 +179,59 @@ it("opens a project sheet, retargets the prompt and refreshes native Altium chan
   await screen.getByRole("button", { name: "PCB", exact: true }).click();
   await screen.getByRole("button", { name: "Schematic", exact: true }).click();
   await expect.element(screen.getByRole("button", { name: "Power.SchDoc" })).toBeVisible();
+});
+
+it("resolves case-mismatched Altium project references before opening documents", async () => {
+  const project = "Amplifier.PrjPcb";
+  const sheet = "Sheets/Driver.SchDoc";
+  const board = "Layout/Rev A.PcbDoc";
+  const files: Record<string, string> = {
+    [project]:
+      "[Design]\nVersion=1.0\n[Document1]\nDocumentPath=sheets\\driver.SCHDOC\n[Document2]\nDocumentPath=layout\\rev a.PCBDOC",
+    [sheet]:
+      "|HEADER=Protel for Windows - Schematic Capture Ascii File Version 5.0\r\n|RECORD=4|LOCATION.X=40|LOCATION.Y=90|TEXT=Supply input\r\n",
+    [board]: "|RECORD=Board|KIND=Protel_Advanced_PCB|VERSION=5.00\r\n",
+  };
+  entries.splice(
+    0,
+    entries.length,
+    { path: "Sheets", kind: "directory" },
+    { path: "Layout", kind: "directory" },
+    ...Object.keys(files).map((path) => ({ path, kind: "file" as const })),
+  );
+  list.mockImplementation(async (_env, _cwd, directory: string) => ({
+    entries: entries.filter(
+      ({ path }) => path.slice(0, Math.max(0, path.lastIndexOf("/"))) === directory,
+    ),
+    truncated: false,
+  }));
+  readAltium.mockImplementation(async (_env, _cwd, path: string) => {
+    const contents = files[path];
+    if (contents === undefined) throw new Error("Workspace asset was not found.");
+    return new TextEncoder().encode(contents).buffer;
+  });
+  useRightPanelStore.getState().openFile(thread, project);
+  await page.viewport(960, 600);
+  await using screen = await render(
+    <main className="flex h-[560px] w-[920px] flex-col bg-background text-foreground">
+      <h1 className="border-b px-4 py-3 text-sm font-medium">Amplifier · Altium project</h1>
+      <Workspace revision="casing" />
+    </main>,
+    { router: false },
+  );
+  await screen.getByRole("button", { name: "sheets\\driver.SCHDOC", exact: true }).click();
+  await screen.getByRole("button", { name: "Source", exact: true }).click();
+  await expect
+    .element(screen.getByText(/Supply input|Workspace asset was not found/).first())
+    .toBeVisible();
+  await page.screenshot({
+    element: screen.container,
+    path: "__screenshots__/altium-reference-case/result.png",
+  });
+  expect(withFocusedNativeDesignFile("inspect", thread)).toContain(JSON.stringify(sheet));
+  await expect.element(screen.getByText(/Supply input/).first()).toBeVisible();
+  await screen.getByRole("button", { name: "PCB", exact: true }).click();
+  expect(withFocusedNativeDesignFile("inspect", thread)).toContain(JSON.stringify(board));
+  await screen.getByRole("button", { name: "Schematic", exact: true }).click();
+  expect(withFocusedNativeDesignFile("inspect", thread)).toContain(JSON.stringify(sheet));
 });
