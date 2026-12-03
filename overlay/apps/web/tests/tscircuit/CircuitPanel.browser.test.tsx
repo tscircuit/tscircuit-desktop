@@ -335,6 +335,8 @@ it("records completed preview builds under the opened circuit path and scrubs be
   const savedFrame = document.querySelector<HTMLIFrameElement>('iframe[title="Saved build preview"]')!;
   const savedLayer = savedFrame.parentElement!;
   expect(savedLayer.inert).toBe(true);
+  expect(getComputedStyle(savedLayer).visibility).toBe("visible");
+  expect(getComputedStyle(savedLayer).opacity).toBe("0");
   using savedPosts = vi.spyOn(savedFrame.contentWindow!, "postMessage");
   await act(() => ready(savedFrame));
   await vi.waitFor(() => expect(savedPosts.mock.calls.some(([m]) =>
@@ -342,6 +344,7 @@ it("records completed preview builds under the opened circuit path and scrubs be
   expect(savedLayer.inert).toBe(true);
   await act(() => rendered(savedFrame));
   await vi.waitFor(() => expect(savedLayer.inert).toBe(false));
+  const sentBeforeRevisit = savedPosts.mock.calls.length;
   await scrub("1.51");
   await expect.element(slider).toHaveValue("1.51");
   await expect.element(slider).toHaveAttribute("aria-valuetext", "Live");
@@ -353,6 +356,8 @@ it("records completed preview builds under the opened circuit path and scrubs be
   await expect.element(slider).toHaveValue("0.49");
   expect(savedLayer.inert).toBe(false);
   expect(document.querySelector('iframe[title="Saved build preview"]')).toBe(savedFrame);
+  expect(savedPosts.mock.calls).toHaveLength(sentBeforeRevisit);
+  expect(getComputedStyle(savedLayer).opacity).toBe("1");
   const selectedTime = input.getAttribute("aria-valuetext");
   expect(selectedTime).toMatch(/^\d{2}:\d{2}:\d{2}$/);
   expect(selectedTime).toBe(labels[0]);

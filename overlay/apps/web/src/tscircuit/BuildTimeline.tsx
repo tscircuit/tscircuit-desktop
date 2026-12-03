@@ -72,7 +72,7 @@ function HistoricalPreview({
     if (status === "failed") report(build.id, "failed");
   }, [status, build.id, report]);
 
-  return <div className={`absolute inset-0 bg-background ${shown ? "" : "invisible pointer-events-none"}`}
+  return <div className={`absolute inset-0 bg-background ${shown ? "" : "opacity-0 pointer-events-none"}`}
     inert={!shown}>
     <iframe ref={frameRef} src={frame.src} sandbox={frame.sandbox} title="Saved build preview"
       className="size-full border-0" />
