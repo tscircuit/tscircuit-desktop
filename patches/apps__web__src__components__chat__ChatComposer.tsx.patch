@@ -1,19 +1,20 @@
 Handles /order and /chip and adds an Add chip button and first-message hint to the composer.
 
 diff --git a/apps/web/src/components/chat/ChatComposer.tsx b/apps/web/src/components/chat/ChatComposer.tsx
-index 0e78efe422992491286c6da5c7e8672b75e4094a..45af5770618b2800e7a5945911643abb3e3b9861 100644
+index 0e78efe422992491286c6da5c7e8672b75e4094a..987095757e83f371ac7cfe4cb969033e0f207e1e 100644
 --- a/apps/web/src/components/chat/ChatComposer.tsx
 +++ b/apps/web/src/components/chat/ChatComposer.tsx
-@@ -263,7 +263,7 @@ import { observeResize } from "~/lib/observeResize";
+@@ -262,8 +262,7 @@ import { observeResize } from "~/lib/observeResize";
+ 
  const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
  import { toastManager } from "../ui/toast";
- import { m as resolveMessage } from "../../i18n/messages";
+-import { m as resolveMessage } from "../../i18n/messages";
 -import { BuildingIcon, PlayIcon, ReplyIcon } from "lucide-react";
 +import { BuildingIcon, CpuIcon, PlayIcon, ReplyIcon } from "lucide-react";
  import { useNavigate } from "@tanstack/react-router";
  import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
  import { assistantCitationNavigation } from "../../lib/assistantCitationNavigation";
-@@ -302,6 +302,7 @@ import {
+@@ -302,6 +301,7 @@ import {
    usePreparedConnection,
  } from "../../state/session";
  import type { ReviewCommentContext } from "../../reviewCommentContext";
@@ -21,7 +22,7 @@ index 0e78efe422992491286c6da5c7e8672b75e4094a..45af5770618b2800e7a5945911643abb
  import { useComposerRestingTransition } from "./useComposerRestingTransition";
  import {
    ComposerCommandMenuLayer,
-@@ -447,6 +448,8 @@ export interface ChatComposerProps {
+@@ -447,6 +447,8 @@ export interface ChatComposerProps {
    keepFullHistory: boolean;
    onToggleKeepFullHistory: () => void;
    onUsageLimitsCommand?: (() => void) | undefined;
@@ -30,6 +31,14 @@ index 0e78efe422992491286c6da5c7e8672b75e4094a..45af5770618b2800e7a5945911643abb
    sideChatAvailable?: boolean;
    sideChatDisabledReason?: string | null;
    /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
+@@ -567,6 +569,7 @@ const NO_PROVIDER_SKILLS: ServerProvider["skills"] = [];
+ const NO_PROVIDER_SLASH_COMMANDS: ServerProvider["slashCommands"] = [];
+ 
+ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps) {
++  const resolveMessage = useMessages();
+   const gt = useGT();
+   const m = useMessages();
+   const {
 @@ -1281,6 +1284,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      composerPreviewAnnotations.length === 0 &&
      composerReviewComments.length === 0;
@@ -111,8 +120,8 @@ index 0e78efe422992491286c6da5c7e8672b75e4094a..45af5770618b2800e7a5945911643abb
 +      if (addChipAction) return invokeAddChip(0, text.length, text);
 +      toastManager.add({
 +        type: "warning",
-+        title: "Could not open Add chip",
-+        description: "Open a project thread with an available agent.",
++        title: resolveMessage(msg("Could not open Add chip")),
++        description: resolveMessage(msg("Open a project thread with an available agent.")),
 +      });
 +      return false;
 +    }
@@ -153,7 +162,7 @@ index 0e78efe422992491286c6da5c7e8672b75e4094a..45af5770618b2800e7a5945911643abb
 +                        type="button"
 +                        variant="ghost"
 +                        size="icon-sm"
-+                        aria-label="Add chip"
++                        aria-label={resolveMessage(msg("Add chip"))}
 +                        onPointerDown={(event) => event.preventDefault()}
 +                        onClick={addChipAction}
 +                      >

@@ -1,9 +1,15 @@
 Adds /order and, when a chip side chat can be opened, /chip to composer suggestions.
 
 diff --git a/apps/web/src/components/chat/useComposerMenuItems.ts b/apps/web/src/components/chat/useComposerMenuItems.ts
-index f9ee36cd812c3f11ef501098bbf4e6191497a66d..8948137f78d8c96ecbb508e115f4599c218baf02 100644
+index f9ee36cd812c3f11ef501098bbf4e6191497a66d..6c1e9c136fe9437d2777333ad3dae4294a2a7624 100644
 --- a/apps/web/src/components/chat/useComposerMenuItems.ts
 +++ b/apps/web/src/components/chat/useComposerMenuItems.ts
+@@ -1,4 +1,4 @@
+-import { useGT, useMessages } from "gt-react";
++import { msg, useGT, useMessages } from "gt-react";
+ import {
+   legacyThreadPullRequestKey,
+   threadPullRequestKeyOf,
 @@ -57,6 +57,7 @@ import {
    searchSlashCommandItems,
    slashCommandItemsForPromptPosition,
@@ -28,7 +34,15 @@ index f9ee36cd812c3f11ef501098bbf4e6191497a66d..8948137f78d8c96ecbb508e115f4599c
    readonly sideChatAvailable: boolean;
    readonly sideChatDisabledReason: string | null;
    readonly freshSessionAvailable: boolean;
-@@ -273,6 +276,18 @@ export function useComposerMenuItems({
+@@ -108,6 +111,7 @@ export function useComposerMenuItems({
+     readonly modelOptionsByInstance: ReadonlyMap<ProviderInstanceId, ReadonlyArray<ModelEsque>>;
+   };
+ }) {
++  const resolveMessage = useMessages();
+   const gt = useGT();
+   const messages = useMessages();
+   // Thread mentions rank by recency as of when the composer mounted.
+@@ -273,6 +277,18 @@ export function useComposerMenuItems({
            label: "/model",
            description: gt`Switch response model for this thread`,
          },
@@ -40,14 +54,14 @@ index f9ee36cd812c3f11ef501098bbf4e6191497a66d..8948137f78d8c96ecbb508e115f4599c
 +                type: "slash-command",
 +                command: "chip",
 +                label: "/chip",
-+                description: "Generate a chip",
++                description: resolveMessage(msg("Generate a chip")),
 +              },
 +            ] as const)
 +          : []),
          ...(sideChatAvailable
            ? ([
                {
-@@ -334,7 +349,8 @@ export function useComposerMenuItems({
+@@ -334,7 +350,8 @@ export function useComposerMenuItems({
        const visibleProviderSlashCommandItems = providerSlashCommandItems.filter(
          (item) =>
            (item.command.name !== "compact" || compactSlashCommandAvailable) &&

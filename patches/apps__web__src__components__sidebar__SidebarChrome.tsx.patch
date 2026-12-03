@@ -1,7 +1,7 @@
 Shows "tscircuit desktop" at the top of the sidebar in place of the T3 logo and "Code".
 
 diff --git a/apps/web/src/components/sidebar/SidebarChrome.tsx b/apps/web/src/components/sidebar/SidebarChrome.tsx
-index 9468bd4f54da76b9ade3bff2304ea30dac45e0a1..a5be6919f291d173e1ed4a3365a2c51afc53dfe5 100644
+index 9468bd4f54da76b9ade3bff2304ea30dac45e0a1..a2b6cf8670efa5d5507642f9ddbcda8d0e83325e 100644
 --- a/apps/web/src/components/sidebar/SidebarChrome.tsx
 +++ b/apps/web/src/components/sidebar/SidebarChrome.tsx
 @@ -15,7 +15,6 @@ import {
@@ -12,7 +12,7 @@ index 9468bd4f54da76b9ade3bff2304ea30dac45e0a1..a5be6919f291d173e1ed4a3365a2c51a
  import {
    resolveEnvironmentIdentificationPillLabel,
    resolveSidebarStageBackdropVariant,
-@@ -188,7 +187,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
+@@ -188,15 +187,14 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
  function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
    return (
      <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
@@ -21,10 +21,10 @@ index 9468bd4f54da76b9ade3bff2304ea30dac45e0a1..a5be6919f291d173e1ed4a3365a2c51a
        <span
          className={cn(
            "truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1",
-@@ -196,7 +195,7 @@ function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
+           onBackdrop ? "text-white/70" : "text-muted-foreground",
          )}
        >
-         {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
+-        {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
 -        {"Code"}
 +        desktop
        </span>

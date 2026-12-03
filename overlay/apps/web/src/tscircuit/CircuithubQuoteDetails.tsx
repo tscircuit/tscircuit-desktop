@@ -1,3 +1,5 @@
+import { m, type MessageResolver } from "~/i18n/messages";
+import { msg, T, useMessages } from "gt-react";
 import { Fragment } from "react";
 import type { CircuithubQuoteResult } from "@t3tools/contracts";
 import { quotePrice, safeCircuithubLink, effectiveQuoteState } from "./circuithubQuote";
@@ -5,16 +7,19 @@ import { quotePrice, safeCircuithubLink, effectiveQuoteState } from "./circuithu
 type Quote = CircuithubQuoteResult["quotes"][number];
 type Offer = Quote["offers"][number];
 
-export function quoteShipDates(offer: Offer): string {
+export function quoteShipDates(offer: Offer, resolve: MessageResolver = m): string {
   const earliest = offer.shipDate?.earliest;
   const latest = offer.shipDate?.latest;
   if (earliest && latest && earliest !== latest) return `${earliest} – ${latest}`;
-  return earliest ?? latest ?? offer.ships ?? "Not available";
+  return earliest ?? latest ?? offer.ships ?? resolve(msg("Not available"));
 }
 
-export function quoteOrigin(country: string | null | undefined): string {
-  if (country === undefined) return "Origin not provided";
-  if (country === null) return "Origin not guaranteed";
+export function quoteOrigin(
+  country: string | null | undefined,
+  resolve: MessageResolver = m,
+): string {
+  if (country === undefined) return resolve(msg("Origin not provided"));
+  if (country === null) return resolve(msg("Origin not guaranteed"));
   try {
     return new Intl.DisplayNames(["en"], { type: "region" }).of(country) ?? country;
   } catch {
@@ -30,37 +35,71 @@ export function CircuithubQuoteDetails({
   readonly quote: Quote;
   readonly now?: number;
 }) {
+  const resolveMessage = useMessages();
   const state = effectiveQuoteState(quote, now);
   const price = (amount: string) => quotePrice(amount, quote.currency);
   return (
     <details className="border-t px-5 py-4 text-xs">
       <summary className="cursor-pointer font-medium">
-        {quote.quantity} boards · Quote #{quote.id} · {state ?? "State unavailable"} · View details
+        {quote.quantity}
+        <T> boards · Quote #</T>
+        {quote.id} · {state ?? resolveMessage(msg("State unavailable"))}
+        <T> · View details</T>
       </summary>
       <div className="mt-4 space-y-5">
         <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
-          <dt>Quote status</dt>
-          <dd>{quote.status || "Unknown"}</dd>
-          <dt>Manufacturing type</dt>
-          <dd>{quote.type ?? "Not available"}</dd>
-          <dt>Revision number</dt>
-          <dd>{quote.revisionNumber ?? "Not available"}</dd>
-          <dt>Created</dt>
-          <dd>{quote.createdAt ?? "Not available"}</dd>
-          <dt>Expires</dt>
-          <dd>{quote.expiresAt ?? "Not available"}</dd>
-          <dt>Price locked</dt>
-          <dd>{quote.locked == null ? "Not available" : quote.locked ? "Yes" : "No"}</dd>
-          <dt>Orderable</dt>
-          <dd>{quote.orderable && (state == null || state === "current") ? "Yes" : "No"}</dd>
-          <dt>Currency</dt>
+          <dt>
+            <T>Quote status</T>
+          </dt>
+          <dd>{quote.status || resolveMessage(msg("Unknown"))}</dd>
+          <dt>
+            <T>Manufacturing type</T>
+          </dt>
+          <dd>{quote.type ?? resolveMessage(msg("Not available"))}</dd>
+          <dt>
+            <T>Revision number</T>
+          </dt>
+          <dd>{quote.revisionNumber ?? resolveMessage(msg("Not available"))}</dd>
+          <dt>
+            <T>Created</T>
+          </dt>
+          <dd>{quote.createdAt ?? resolveMessage(msg("Not available"))}</dd>
+          <dt>
+            <T>Expires</T>
+          </dt>
+          <dd>{quote.expiresAt ?? resolveMessage(msg("Not available"))}</dd>
+          <dt>
+            <T>Price locked</T>
+          </dt>
+          <dd>
+            {quote.locked == null
+              ? resolveMessage(msg("Not available"))
+              : quote.locked
+                ? resolveMessage(msg("Yes"))
+                : resolveMessage(msg("No"))}
+          </dd>
+          <dt>
+            <T>Orderable</T>
+          </dt>
+          <dd>
+            {quote.orderable && (state == null || state === "current")
+              ? resolveMessage(msg("Yes"))
+              : resolveMessage(msg("No"))}
+          </dd>
+          <dt>
+            <T>Currency</T>
+          </dt>
           <dd>{quote.currency}</dd>
           {quote.superseded ? (
             <>
-              <dt>Replaced because</dt>
+              <dt>
+                <T>Replaced because</T>
+              </dt>
               <dd>{quote.superseded.reason}</dd>
-              <dt>Replacement quote</dt>
-              <dd>{quote.superseded.replacedBy ?? "None requested"}</dd>
+              <dt>
+                <T>Replacement quote</T>
+              </dt>
+              <dd>{quote.superseded.replacedBy ?? resolveMessage(msg("None requested"))}</dd>
             </>
           ) : null}
         </dl>
@@ -71,19 +110,31 @@ export function CircuithubQuoteDetails({
             className="rounded-lg border p-4"
           >
             <h4 className="font-medium">
-              {offer.service} · Offer #{offer.id}
+              {offer.service}
+              <T> · Offer #</T>
+              {offer.id}
             </h4>
             <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-[1fr_auto]">
-              <dt>PCB fabrication country</dt>
-              <dd>{quoteOrigin(offer.fabricationCountry)}</dd>
-              <dt>Assembly line</dt>
-              <dd>{offer.assemblyLine ?? "Not provided"}</dd>
-              <dt>Dispatch from CircuitHub</dt>
-              <dd>{quoteShipDates(offer)}</dd>
+              <dt>
+                <T>PCB fabrication country</T>
+              </dt>
+              <dd>{quoteOrigin(offer.fabricationCountry, resolveMessage)}</dd>
+              <dt>
+                <T>Assembly line</T>
+              </dt>
+              <dd>{offer.assemblyLine ?? resolveMessage(msg("Not provided"))}</dd>
+              <dt>
+                <T>Dispatch from CircuitHub</T>
+              </dt>
+              <dd>{quoteShipDates(offer, resolveMessage)}</dd>
               {offer.breakdown?.lineItems == null ? (
                 <>
-                  <dt>Cost breakdown</dt>
-                  <dd>Not recorded</dd>
+                  <dt>
+                    <T>Cost breakdown</T>
+                  </dt>
+                  <dd>
+                    <T>Not recorded</T>
+                  </dd>
                 </>
               ) : (
                 offer.breakdown.lineItems.map((line) => (
@@ -95,19 +146,29 @@ export function CircuithubQuoteDetails({
               )}
               {offer.breakdown?.manufacturingSubtotal != null ? (
                 <>
-                  <dt>Manufacturing subtotal</dt>
+                  <dt>
+                    <T>Manufacturing subtotal</T>
+                  </dt>
                   <dd>{price(offer.breakdown.manufacturingSubtotal)}</dd>
                 </>
               ) : null}
               {offer.breakdown?.discounts == null ? (
                 <>
-                  <dt>Discounts</dt>
-                  <dd>Not recorded</dd>
+                  <dt>
+                    <T>Discounts</T>
+                  </dt>
+                  <dd>
+                    <T>Not recorded</T>
+                  </dd>
                 </>
               ) : offer.breakdown.discounts.length === 0 ? (
                 <>
-                  <dt>Discounts</dt>
-                  <dd>None applied</dd>
+                  <dt>
+                    <T>Discounts</T>
+                  </dt>
+                  <dd>
+                    <T>None applied</T>
+                  </dd>
                 </>
               ) : (
                 offer.breakdown.discounts.map((discount) => (
@@ -120,13 +181,24 @@ export function CircuithubQuoteDetails({
                   </Fragment>
                 ))
               )}
-              <dt className="border-t pt-2 font-semibold">Manufacturing total</dt>
+              <dt className="border-t pt-2 font-semibold">
+                <T>Manufacturing total</T>
+              </dt>
               <dd className="border-t pt-2 font-semibold">{price(offer.total)}</dd>
-              <dt>Per board (rounded)</dt>
-              <dd>{offer.unitPrice == null ? "Not available" : price(offer.unitPrice)}</dd>
-              <dt>Excludes</dt>
+              <dt>
+                <T>Per board (rounded)</T>
+              </dt>
               <dd>
-                {(offer.breakdown?.excludes ?? ["shipping", "tax"]).join(", ") || "Not specified"}
+                {offer.unitPrice == null
+                  ? resolveMessage(msg("Not available"))
+                  : price(offer.unitPrice)}
+              </dd>
+              <dt>
+                <T>Excludes</T>
+              </dt>
+              <dd>
+                {(offer.breakdown?.excludes ?? ["shipping", "tax"]).join(", ") ||
+                  resolveMessage(msg("Not specified"))}
               </dd>
             </dl>
           </section>
@@ -137,33 +209,42 @@ export function CircuithubQuoteDetails({
             className="space-y-2 rounded-lg border p-4"
           >
             <h4 className="font-medium">
-              Promotion · {promotion.type} · {promotion.status}
+              <T>Promotion · </T>
+              {promotion.type} · {promotion.status}
             </h4>
             <p>{promotion.summary}</p>
             <p>
-              Quantity: {promotion.quantity}
-              {promotion.offerId ? ` · Offer #${promotion.offerId}` : ""}
-              {promotion.designFeedbackId ? ` · Feedback: ${promotion.designFeedbackId}` : ""}
+              <T>Quantity: </T>
+              {promotion.quantity}
+              {promotion.offerId
+                ? resolveMessage(msg` · Offer #${{ value0: String(promotion.offerId) }}`)
+                : ""}
+              {promotion.designFeedbackId
+                ? resolveMessage(
+                    msg` · Feedback: ${{ value0: String(promotion.designFeedbackId) }}`,
+                  )
+                : ""}
             </p>
             {promotion.estimate ? (
               <>
                 <p>
-                  Estimate for {promotion.estimate.quantity} boards:{" "}
-                  {price(promotion.estimate.totalPrice)} · {price(promotion.estimate.unitPrice)} per
-                  board
+                  <T>Estimate for </T>
+                  {promotion.estimate.quantity} boards: {price(promotion.estimate.totalPrice)} ·{" "}
+                  {price(promotion.estimate.unitPrice)}
+                  <T> per board</T>
                 </p>
                 <p>
-                  Priority comparison:{" "}
+                  <T>Priority comparison:</T>{" "}
                   {promotion.estimate.priorityTotalPrice == null
-                    ? "Not priced"
+                    ? resolveMessage(msg("Not priced"))
                     : price(promotion.estimate.priorityTotalPrice)}{" "}
-                  · Potential savings:{" "}
+                  <T>· Potential savings:</T>{" "}
                   {promotion.estimate.savings == null
-                    ? "Not priced"
+                    ? resolveMessage(msg("Not priced"))
                     : price(promotion.estimate.savings)}
                 </p>
                 <p className="text-muted-foreground">
-                  Estimate only; this is not an orderable offer.
+                  <T>Estimate only; this is not an orderable offer.</T>
                 </p>
               </>
             ) : null}
@@ -175,7 +256,8 @@ export function CircuithubQuoteDetails({
             className="space-y-2 rounded-lg border p-4"
           >
             <h4 className="font-medium">
-              Design feedback · {feedback.type}
+              <T>Design feedback · </T>
+              {feedback.type}
               {feedback.id ? ` · ${feedback.id}` : ""}
             </h4>
             <p>{feedback.summary}</p>
@@ -187,16 +269,19 @@ export function CircuithubQuoteDetails({
             {feedback.potential ? (
               <>
                 <p>
-                  Potential for {feedback.potential.quantity} boards after changes:{" "}
-                  {price(feedback.potential.totalPrice)} · Ships {feedback.potential.shipDate} ·{" "}
-                  {feedback.potential.leadTimeBusinessDays} business days
+                  <T>Potential for </T>
+                  {feedback.potential.quantity}
+                  <T> boards after changes:</T> {price(feedback.potential.totalPrice)}
+                  <T> · Ships </T>
+                  {feedback.potential.shipDate} · {feedback.potential.leadTimeBusinessDays}
+                  <T> business days</T>
                 </p>
                 <p>
-                  Potential savings:{" "}
+                  <T>Potential savings:</T>{" "}
                   {feedback.potential.savings == null
-                    ? "Not priced"
+                    ? resolveMessage(msg("Not priced"))
                     : price(feedback.potential.savings)}
-                  . Create a new quote after making changes.
+                  <T>. Create a new quote after making changes.</T>
                 </p>
               </>
             ) : null}
@@ -207,15 +292,20 @@ export function CircuithubQuoteDetails({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                CircuitHub design guidance
+                <T>CircuitHub design guidance</T>
               </a>
             ) : null}
           </section>
         ))}
         {(quote.blockerDetails ?? []).map((blocker) => (
           <p key={`${blocker.code}:${blocker.bomLineIds.join(",")}`}>
-            Cannot order: {blocker.code}
-            {blocker.bomLineIds.length ? ` · BOM lines: ${blocker.bomLineIds.join(", ")}` : ""}
+            <T>Cannot order: </T>
+            {blocker.code}
+            {blocker.bomLineIds.length
+              ? resolveMessage(
+                  msg` · BOM lines: ${{ value0: String(blocker.bomLineIds.join(", ")) }}`,
+                )
+              : ""}
           </p>
         ))}
       </div>

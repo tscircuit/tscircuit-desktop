@@ -1,3 +1,5 @@
+import { m } from "~/i18n/messages";
+import { useMessages, msg, T } from "gt-react";
 import { altiumExtension } from "@t3tools/shared/altium";
 import { AltiumProjectFiles } from "./AltiumProjectFiles";
 import {
@@ -276,6 +278,7 @@ export default function CircuitPanel(props: CircuitPanelProps) {
 }
 
 function NativeDesignPanel(props: CircuitPanelProps & { relativePath: string }) {
+  const resolveMessage = useMessages();
   const preview = useNativeDesignPreview(props);
   const [openedProject, setOpenedProject] = useState<{
     cwd: string | undefined;
@@ -299,9 +302,12 @@ function NativeDesignPanel(props: CircuitPanelProps & { relativePath: string }) 
   }
   if (altiumExtension(props.relativePath) === "prjpcb") {
     return preview?.error ? (
-      <Notice title="Couldn’t open this Altium project" description={preview.error} />
+      <Notice
+        title={resolveMessage(msg("Couldn’t open this Altium project"))}
+        description={preview.error}
+      />
     ) : (
-      <Notice title="Reading Altium project" busy />
+      <Notice title={resolveMessage(msg("Reading Altium project"))} busy />
     );
   }
   const panes = {
@@ -447,6 +453,7 @@ interface CircuitPanesProps extends CircuitPanelProps {
 }
 
 function CircuitPanes(props: CircuitPanesProps) {
+  const resolveMessage = useMessages();
   const { project, entryFile, viewerFiles, cwd, visible } = props;
   const native = props.nativeError !== undefined;
   const reporting = useAutorouterReportRequest((request) => request.requested) && visible;
@@ -495,7 +502,7 @@ function CircuitPanes(props: CircuitPanesProps) {
         panelState={panelState}
         dispatch={dispatch}
         persistPreference
-        label="Primary circuit view"
+        label={resolveMessage(msg("Primary circuit view"))}
       />
       {!props.split ? null : (
         <SecondaryCircuitPane
@@ -516,7 +523,7 @@ function CircuitPanes(props: CircuitPanesProps) {
           threadRef={props.threadRef}
           initialView={secondCircuitView(viewStateForFile(panelState, entryFile))}
           persistPreference={false}
-          label="Secondary circuit view"
+          label={resolveMessage(msg("Secondary circuit view"))}
         />
       )}
     </div>
@@ -559,6 +566,7 @@ function SecondaryCircuitPane(
 }
 
 function CircuitPane(props: CircuitPaneProps) {
+  const resolveMessage = useMessages();
   const { project, entryFile, viewerFiles, cwd, panelState, dispatch } = props;
   const [filePhases, setFilePhases] = useState<FilePhases | null>(null);
   const [rebuilds, setRebuilds] = useState(0);
@@ -581,27 +589,36 @@ function CircuitPane(props: CircuitPaneProps) {
         }
       : fileView;
   const notice = !cwd ? (
-    <Notice title="No project folder" description="Open a project to see its circuit here." />
+    <Notice
+      title={resolveMessage(msg("No project folder"))}
+      description={resolveMessage(msg("Open a project to see its circuit here."))}
+    />
   ) : props.nativeError && (view.screen !== "source" || project === null) ? (
     <Notice
-      title={`Couldn’t preview this ${entryFile && altiumExtension(entryFile) ? "Altium" : "KiCad"} file`}
+      title={resolveMessage(
+        msg`Couldn’t preview this ${{ value0: String(entryFile && altiumExtension(entryFile) ? "Altium" : "KiCad") }} file`,
+      )}
       description={props.nativeError}
     />
   ) : props.failed ? (
     <Notice
-      title="Couldn't read the project"
-      description="The project's files could not be read from this environment."
+      title={resolveMessage(msg("Couldn't read the project"))}
+      description={resolveMessage(
+        msg("The project's files could not be read from this environment."),
+      )}
     />
   ) : project === null ? (
-    <Notice title="Reading project files" busy />
+    <Notice title={resolveMessage(msg("Reading project files"))} busy />
   ) : entryFile === null ? (
     <Notice
-      title="No circuit yet"
-      description="This project has no .tsx files. Ask the agent for a circuit and it shows up here."
+      title={resolveMessage(msg("No circuit yet"))}
+      description={resolveMessage(
+        msg("This project has no .tsx files. Ask the agent for a circuit and it shows up here."),
+      )}
     />
   ) : viewerFiles === null && panelState.file !== entryFile && view.screen !== "source" ? (
     // The viewer still shows the file opened before this one.
-    <Notice title="Reading project files" busy />
+    <Notice title={resolveMessage(msg("Reading project files"))} busy />
   ) : null;
 
   // Null until the viewer has started a run of this file's sources.
@@ -702,8 +719,11 @@ function CircuitPane(props: CircuitPaneProps) {
         if (!request.signal.aborted) {
           toastManager.add({
             type: "error",
-            title: "Couldn’t open Placement",
-            description: error instanceof Error ? error.message : "The board could not be loaded.",
+            title: resolveMessage(msg("Couldn’t open Placement")),
+            description:
+              error instanceof Error
+                ? error.message
+                : resolveMessage(msg("The board could not be loaded.")),
           });
         }
       })
@@ -739,7 +759,7 @@ function CircuitPane(props: CircuitPaneProps) {
     const existing = store.getComposerDraft(props.composerDraftTarget)?.prompt ?? "";
     store.setPrompt(props.composerDraftTarget, appendToPrompt(existing, prompt));
     setHelpFor(null);
-    toastManager.add({ type: "success", title: "Added to your prompt" });
+    toastManager.add({ type: "success", title: resolveMessage(msg("Added to your prompt")) });
   };
 
   return (
@@ -751,7 +771,7 @@ function CircuitPane(props: CircuitPaneProps) {
         tabs={
           entryFile === null
             ? []
-            : viewTabs(view).filter(
+            : viewTabs(view, resolveMessage).filter(
                 ({ id }) => props.nativeError === undefined || id === "source" || unmuted.has(id),
               )
         }
@@ -766,7 +786,7 @@ function CircuitPane(props: CircuitPaneProps) {
       {entryFile !== null ? (
         <div
           role={showPlacementAction ? "group" : undefined}
-          aria-label={showPlacementAction ? "Circuit tools" : undefined}
+          aria-label={showPlacementAction ? resolveMessage(msg("Circuit tools")) : undefined}
           className="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-border/60 border-b px-2"
         >
           {showPlacementAction ? (
@@ -781,11 +801,15 @@ function CircuitPane(props: CircuitPaneProps) {
                     onClick={() => void openPlacement()}
                   >
                     <PencilIcon aria-hidden="true" className="size-3.5" />
-                    {openingPlacement ? "Opening Placement…" : "Edit Placement"}
+                    {openingPlacement
+                      ? resolveMessage(msg("Opening Placement…"))
+                      : resolveMessage(msg("Edit Placement"))}
                   </Button>
                 }
               />
-              <TooltipPopup side="bottom">Opens in a Placement tab</TooltipPopup>
+              <TooltipPopup side="bottom">
+                <T>Opens in a Placement tab</T>
+              </TooltipPopup>
             </Tooltip>
           ) : null}
           {showTimeline ? (
@@ -795,13 +819,17 @@ function CircuitPane(props: CircuitPaneProps) {
                 size="xs"
                 variant={timelineOpen ? "secondary" : "ghost-muted"}
                 disabled={!canOpenTimeline}
-                title={steps.length < 2 ? "Available after two completed builds" : undefined}
+                title={
+                  steps.length < 2
+                    ? resolveMessage(msg("Available after two completed builds"))
+                    : undefined
+                }
                 aria-expanded={timelineOpen}
                 aria-controls={timelineId}
                 onClick={() => setTimelineOpen((open) => !open)}
               >
                 <HistoryIcon aria-hidden="true" className="size-3.5" />
-                Timeline
+                <T>Timeline</T>
               </Button>
             </span>
           ) : null}
@@ -841,8 +869,12 @@ function CircuitPane(props: CircuitPaneProps) {
           project !== null ? (
           <Cover>
             <Notice
-              title="Binary Altium document"
-              description="This document is view-only. Save an ASCII copy from Altium Designer to edit it by prompting."
+              title={resolveMessage(msg("Binary Altium document"))}
+              description={resolveMessage(
+                msg(
+                  "This document is view-only. Save an ASCII copy from Altium Designer to edit it by prompting.",
+                ),
+              )}
             />
           </Cover>
         ) : null}
@@ -865,7 +897,7 @@ function CircuitPane(props: CircuitPaneProps) {
       </div>
       {notice === null && project?.truncated ? (
         <p className="border-t px-3 py-1.5 text-muted-foreground text-xs">
-          This project is too large to preview whole, so some files were left out.
+          <T>This project is too large to preview whole, so some files were left out.</T>
         </p>
       ) : null}
       <CircuitViewHelpDialog
@@ -928,8 +960,8 @@ function helpForView(
 ): CircuitViewHelp {
   if (view.executionError !== null) {
     return {
-      title: "This file didn't run",
-      description: "No view can be drawn until this error is fixed.",
+      title: m(msg("This file didn't run")),
+      description: m(msg("No view can be drawn until this error is fixed.")),
       code: view.executionError,
       prompt: fixErrorPrompt(relativePath, view.executionError),
     };
@@ -949,6 +981,7 @@ function CircuitViewTabs(props: {
   readonly onPick: (screen: CircuitScreen) => void;
   readonly onOrder: (() => void) | undefined;
 }) {
+  const resolveMessage = useMessages();
   const availableRow = useRef<HTMLDivElement>(null);
   const measuringRow = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState<ReadonlySet<CircuitScreen>>(() => new Set());
@@ -1028,7 +1061,7 @@ function CircuitViewTabs(props: {
       <div ref={availableRow} className="relative flex min-w-0 flex-1 items-center gap-1">
         {visible.length > 0 ? (
           <ToggleGroup
-            aria-label="Circuit view"
+            aria-label={resolveMessage(msg("Circuit view"))}
             value={[props.screen]}
             onValueChange={(value) => {
               const next = value[0] as CircuitScreen | undefined;
@@ -1047,7 +1080,7 @@ function CircuitViewTabs(props: {
                 <Tooltip key={id}>
                   <TooltipTrigger render={toggle} />
                   <TooltipPopup side="bottom">
-                    Nothing to show yet. Click to see how to add it.
+                    <T>Nothing to show yet. Click to see how to add it.</T>
                   </TooltipPopup>
                 </Tooltip>
               ) : (
@@ -1062,7 +1095,11 @@ function CircuitViewTabs(props: {
           <Menu>
             <MenuTrigger
               render={
-                <Button variant="ghost-muted" size="icon-xs" aria-label="More circuit views" />
+                <Button
+                  variant="ghost-muted"
+                  size="icon-xs"
+                  aria-label={resolveMessage(msg("More circuit views"))}
+                />
               }
             >
               <EllipsisIcon aria-hidden />
@@ -1071,7 +1108,9 @@ function CircuitViewTabs(props: {
               {hidden.map(({ id, label }) => (
                 <MenuItem key={id} onClick={() => props.onPick(id)}>
                   <span className={cn(isMuted(id) && "text-muted-foreground")}>{label}</span>
-                  {id === props.screen ? <CheckIcon aria-label="Current view" /> : null}
+                  {id === props.screen ? (
+                    <CheckIcon aria-label={resolveMessage(msg("Current view"))} />
+                  ) : null}
                 </MenuItem>
               ))}
             </MenuPopup>
@@ -1102,12 +1141,19 @@ function CircuitViewTabs(props: {
           <Tooltip>
             <TooltipTrigger
               render={
-                <Button size="icon-xs" variant="outline" aria-label="Order" onClick={props.onOrder}>
+                <Button
+                  size="icon-xs"
+                  variant="outline"
+                  aria-label={resolveMessage(msg("Order"))}
+                  onClick={props.onOrder}
+                >
                   <ShoppingCart />
                 </Button>
               }
             />
-            <TooltipPopup side="bottom">Order this board</TooltipPopup>
+            <TooltipPopup side="bottom">
+              <T>Order this board</T>
+            </TooltipPopup>
           </Tooltip>
         ) : (
           <span aria-hidden className="size-7 shrink-0 sm:size-6" />
@@ -1140,6 +1186,7 @@ function CircuitViewer(props: {
   readonly onRetry: () => void;
   readonly frameRef: RefObject<HTMLIFrameElement | null>;
 }) {
+  const resolveMessage = useMessages();
   const { file, screen, covered, rebuilds, dispatch, onRetry } = props;
   const { onPhases, onStartFailed, onCompletedRun, frameRef } = props;
   const fsMap = props.files?.fsMap ?? null;
@@ -1219,7 +1266,7 @@ function CircuitViewer(props: {
       <iframe
         ref={frameRef}
         src={VIEWER_FRAME.src}
-        title="Circuit preview"
+        title={resolveMessage(msg("Circuit preview"))}
         // Never the app's origin, in either sandbox: see viewerFrame.
         sandbox={VIEWER_FRAME.sandbox}
         className={cn(
@@ -1230,14 +1277,18 @@ function CircuitViewer(props: {
       {covered || state === "ready" ? null : (
         <Cover>
           {state === "loading" ? (
-            <Notice title="Loading the circuit viewer" busy />
+            <Notice title={resolveMessage(msg("Loading the circuit viewer"))} busy />
           ) : (
             <Notice
-              title="The circuit viewer didn't start"
-              description="The viewer is part of the app, so this is a fault in the app and not in your project."
+              title={resolveMessage(msg("The circuit viewer didn't start"))}
+              description={resolveMessage(
+                msg(
+                  "The viewer is part of the app, so this is a fault in the app and not in your project.",
+                ),
+              )}
               action={
                 <Button size="sm" variant="outline" onClick={onRetry}>
-                  Try again
+                  <T>Try again</T>
                 </Button>
               }
             />

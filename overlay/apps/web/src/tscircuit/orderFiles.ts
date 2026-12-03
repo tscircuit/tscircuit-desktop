@@ -1,3 +1,4 @@
+import { msg } from "gt-react";
 /**
  * tscircuit desktop: the files a board is ordered with. The viewer frame makes
  * them (public/tscircuit-viewer/frame.html); the app names and saves them.
@@ -24,32 +25,34 @@ interface OrderFile {
 export const ORDER_FILES: ReadonlyArray<OrderFile> = [
   {
     kind: "gerbers",
-    label: "Gerbers",
-    description: "The board itself: copper, solder mask, silkscreen, outline and drill holes.",
+    label: msg("Gerbers"),
+    description: msg("The board itself: copper, solder mask, silkscreen, outline and drill holes."),
     needs: "board",
     suffix: "-gerbers.zip",
     zipped: true,
   },
   {
     kind: "bom",
-    label: "Bill of materials",
-    description: "The parts to buy, with JLCPCB part numbers where tscircuit found them.",
+    label: msg("Bill of materials"),
+    description: msg("The parts to buy, with JLCPCB part numbers where tscircuit found them."),
     needs: "parts",
     suffix: "-bom.csv",
     zipped: false,
   },
   {
     kind: "pick_and_place",
-    label: "Pick and place (CPL)",
-    description: "Where each part sits on the board and how it is turned, for the assembly line.",
+    label: msg("Pick and place (CPL)"),
+    description: msg(
+      "Where each part sits on the board and how it is turned, for the assembly line.",
+    ),
     needs: "parts",
     suffix: "-pick-and-place.csv",
     zipped: false,
   },
   {
     kind: "kicad_project",
-    label: "KiCad project",
-    description: "The whole design, for manufacturers that read design files and not Gerbers.",
+    label: msg("KiCad project"),
+    description: msg("The whole design, for manufacturers that read design files and not Gerbers."),
     needs: "board",
     suffix: "-kicad.zip",
     zipped: true,

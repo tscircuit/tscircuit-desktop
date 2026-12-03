@@ -1,3 +1,5 @@
+import { m } from "~/i18n/messages";
+import { useMessages, msg, T } from "gt-react";
 import { CircuithubQuotePanel } from "./CircuithubQuotePanel";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import {
@@ -97,6 +99,7 @@ export default function OrderPanel(props: {
   readonly visible: boolean;
   readonly workspaceMutationId: string | null;
 }) {
+  const resolveMessage = useMessages();
   const { environmentId, cwd, visible, workspaceMutationId } = props;
   const mode = props.mode ?? "order";
   const quoteHistory = cwd ? projectQuoteHistory(environmentId, cwd) : undefined;
@@ -151,18 +154,27 @@ export default function OrderPanel(props: {
       <div className="relative flex min-h-0 flex-1 flex-col bg-background" data-order-panel>
         <Cover>
           {!cwd ? (
-            <Notice title="No project folder" description="Open a project to order its board." />
+            <Notice
+              title={resolveMessage(msg("No project folder"))}
+              description={resolveMessage(msg("Open a project to order its board."))}
+            />
           ) : projectState.status === "failed" ? (
             <Notice
-              title="Couldn't read the project"
-              description="The project's files could not be read from this environment."
+              title={resolveMessage(msg("Couldn't read the project"))}
+              description={resolveMessage(
+                msg("The project's files could not be read from this environment."),
+              )}
             />
           ) : project === null ? (
-            <Notice title="Reading project files" busy />
+            <Notice title={resolveMessage(msg("Reading project files"))} busy />
           ) : (
             <Notice
-              title="No circuit yet"
-              description="This project has no .tsx files. Ask the agent for a circuit, then order it here."
+              title={resolveMessage(msg("No circuit yet"))}
+              description={resolveMessage(
+                msg(
+                  "This project has no .tsx files. Ask the agent for a circuit, then order it here.",
+                ),
+              )}
             />
           )}
         </Cover>
@@ -221,20 +233,23 @@ function OrderFileChooser(props: {
   readonly onPick: (relativePath: string) => void;
   readonly onCancel: (() => void) | null;
 }) {
+  const resolveMessage = useMessages();
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background" data-order-panel>
       <div className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-2xl flex-col gap-4 px-5 py-6">
           <header className="flex items-start gap-3">
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <h2 className="font-semibold text-lg">Which circuit do you want to order?</h2>
+              <h2 className="font-semibold text-lg">
+                <T>Which circuit do you want to order?</T>
+              </h2>
               <p className="text-muted-foreground text-sm">
-                Pick the file with the board to have made.
+                <T>Pick the file with the board to have made.</T>
               </p>
             </div>
             {props.onCancel === null ? null : (
               <Button size="sm" variant="outline" onClick={props.onCancel}>
-                Cancel
+                <T>Cancel</T>
               </Button>
             )}
           </header>
@@ -251,7 +266,10 @@ function OrderFileChooser(props: {
                     {directoryOf(path)}
                   </span>
                   {path === props.current ? (
-                    <CheckIcon aria-label="Being ordered now" className="size-3.5 self-center" />
+                    <CheckIcon
+                      aria-label={resolveMessage(msg("Being ordered now"))}
+                      className="size-3.5 self-center"
+                    />
                   ) : null}
                 </button>
               </li>
@@ -292,6 +310,7 @@ function OrderPage(props: {
   readonly onChangeFile: (() => void) | null;
   readonly onRetry: () => void;
 }) {
+  const resolveMessage = useMessages();
   const { fsMap, entryFile, projectName, buildText } = props;
   const buildCounts = buildText === null ? null : countBuildElements(buildText);
   // A build that cannot be read is not ordered: the sources are run, as with no build.
@@ -323,17 +342,28 @@ function OrderPage(props: {
     status === "failed"
       ? { status: "viewer_failed" }
       : status === "loading"
-        ? { status: "preparing", message: "Loading the circuit viewer" }
+        ? { status: "preparing", message: resolveMessage(msg("Loading the circuit viewer")) }
         : buildCounts !== null
           ? { status: "ready", counts: buildCounts }
           : props.lookingForBuild
-            ? { status: "preparing", message: `Looking for a build of ${entryFile}` }
+            ? {
+                status: "preparing",
+                message: resolveMessage(
+                  msg`Looking for a build of ${{ entryFile: String(entryFile) }}`,
+                ),
+              }
             : view.running
-              ? { status: "preparing", message: `Rendering ${entryFile}` }
+              ? {
+                  status: "preparing",
+                  message: resolveMessage(msg`Rendering ${{ entryFile: String(entryFile) }}`),
+                }
               : view.executionError !== null
                 ? { status: "run_failed", message: view.executionError }
                 : view.counts === null
-                  ? { status: "preparing", message: `Rendering ${entryFile}` }
+                  ? {
+                      status: "preparing",
+                      message: resolveMessage(msg`Rendering ${{ entryFile: String(entryFile) }}`),
+                    }
                   : { status: "ready", counts: view.counts };
   const needsMet = readiness.status === "ready" ? orderFileNeedsMet(readiness.counts) : null;
   const errorCount = readiness.status === "ready" ? countErrors(readiness.counts) : 0;
@@ -354,7 +384,7 @@ function OrderPage(props: {
           estimate === null
             ? {
                 status: "failed",
-                message: "The estimate came back in a form this app cannot read.",
+                message: m(msg("The estimate came back in a form this app cannot read.")),
               }
             : { status: "ready", estimate },
         );
@@ -362,7 +392,8 @@ function OrderPage(props: {
       (cause: unknown) =>
         settle({
           status: "failed",
-          message: cause instanceof Error ? cause.message : "The estimate could not be made.",
+          message:
+            cause instanceof Error ? cause.message : m(msg("The estimate could not be made.")),
         }),
     );
     return () => {
@@ -388,8 +419,10 @@ function OrderPage(props: {
     } catch (cause) {
       toastManager.add({
         type: "error",
-        title: `Couldn't make the ${file.label} file`,
-        description: cause instanceof Error ? cause.message : "Try again.",
+        title: resolveMessage(
+          msg`Couldn't make the ${{ value0: resolveMessage(file.label) }} file`,
+        ),
+        description: cause instanceof Error ? cause.message : resolveMessage(msg("Try again.")),
       });
     }
     setMaking(null);
@@ -401,7 +434,7 @@ function OrderPage(props: {
         ref={frameRef}
         src={frame.src}
         sandbox={frame.sandbox}
-        title="Circuit renderer"
+        title={resolveMessage(msg("Circuit renderer"))}
         aria-hidden
         tabIndex={-1}
         className="pointer-events-none invisible absolute inset-0 size-full border-0"
@@ -416,18 +449,20 @@ function OrderPage(props: {
           <header className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
               <h2 className="truncate font-semibold text-xl tracking-tight">
-                {props.mode === "circuithub" ? "CircuitHub" : `Order ${entryFile}`}
+                {props.mode === "circuithub"
+                  ? "CircuitHub"
+                  : resolveMessage(msg`Order ${{ entryFile: String(entryFile) }}`)}
               </h2>
               {props.mode === "circuithub" ? (
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Manufacturing quotes <span aria-hidden>·</span>{" "}
-                  <span className="font-mono text-xs">{entryFile}</span>
+                  <T>Manufacturing quotes </T>
+                  <span aria-hidden>·</span> <span className="font-mono text-xs">{entryFile}</span>
                 </p>
               ) : null}
             </div>
             {props.onChangeFile === null ? null : (
               <Button size="xs" variant="outline" onClick={props.onChangeFile}>
-                Change
+                <T>Change</T>
               </Button>
             )}
           </header>
@@ -439,20 +474,26 @@ function OrderPage(props: {
             </p>
           ) : readiness.status === "viewer_failed" ? (
             <Alert variant="error">
-              <AlertTitle>The circuit viewer didn't start</AlertTitle>
+              <AlertTitle>
+                <T>The circuit viewer didn't start</T>
+              </AlertTitle>
               <AlertDescription>
-                The files are made by the viewer, which is part of the app. This is a fault in the
-                app and not in your project.
+                <T>
+                  The files are made by the viewer, which is part of the app. This is a fault in the
+                  app and not in your project.
+                </T>
               </AlertDescription>
               <AlertAction>
                 <Button size="sm" variant="outline" onClick={props.onRetry}>
-                  Try again
+                  <T>Try again</T>
                 </Button>
               </AlertAction>
             </Alert>
           ) : readiness.status === "run_failed" ? (
             <Alert variant="error">
-              <AlertTitle>This file didn't run, so there is nothing to order yet</AlertTitle>
+              <AlertTitle>
+                <T>This file didn't run, so there is nothing to order yet</T>
+              </AlertTitle>
               <AlertDescription>
                 <span className="wrap-anywhere line-clamp-3 font-mono text-xs">
                   {readiness.message}
@@ -463,11 +504,15 @@ function OrderPage(props: {
             <Alert variant="warning">
               <AlertTitle>
                 {errorCount === 1
-                  ? "This design has 1 error"
-                  : `This design has ${errorCount} errors`}
+                  ? resolveMessage(msg("This design has 1 error"))
+                  : resolveMessage(
+                      msg`This design has ${{ errorCount: String(errorCount) }} errors`,
+                    )}
               </AlertTitle>
               <AlertDescription>
-                The files can still be made. Read the errors in the Circuit tab before you order.
+                <T>
+                  The files can still be made. Read the errors in the Circuit tab before you order.
+                </T>
               </AlertDescription>
             </Alert>
           ) : null}
@@ -497,7 +542,10 @@ function OrderPage(props: {
           ) : (
             <>
               <div className="flex flex-col gap-2">
-                <ul aria-label="Files" className="divide-y overflow-hidden rounded-xl border">
+                <ul
+                  aria-label={resolveMessage(msg("Files"))}
+                  className="divide-y overflow-hidden rounded-xl border"
+                >
                   {ORDER_FILES.map((file) => {
                     const unavailable = needsMet !== null && !needsMet.has(file.needs);
                     const blocked = needsMet === null || unavailable || making !== null;
@@ -515,7 +563,7 @@ function OrderPage(props: {
                             }
                           >
                             <span className="min-w-0 flex-1 truncate font-medium text-sm">
-                              {file.label}
+                              {resolveMessage(file.label)}
                             </span>
                             {making === file.kind ? (
                               <Spinner className="size-4" />
@@ -527,7 +575,9 @@ function OrderPage(props: {
                             <span className="block font-mono text-muted-foreground">
                               {orderFileName(file, projectName)}
                             </span>
-                            {unavailable ? WHY_UNAVAILABLE[file.needs] : file.description}
+                            {resolveMessage(
+                              unavailable ? WHY_UNAVAILABLE[file.needs] : file.description,
+                            )}
                           </TooltipPopup>
                         </Tooltip>
                       </li>
@@ -536,14 +586,16 @@ function OrderPage(props: {
                 </ul>
                 {props.truncated ? (
                   <p className="text-muted-foreground text-xs">
-                    This project is too large to read whole, so some files were left out. Check the
-                    design in the Circuit tab first.
+                    <T>
+                      This project is too large to read whole, so some files were left out. Check
+                      the design in the Circuit tab first.
+                    </T>
                   </p>
                 ) : null}
               </div>
 
               <ul
-                aria-label="Where to order"
+                aria-label={resolveMessage(msg("Where to order"))}
                 className="divide-y overflow-hidden rounded-xl border"
               >
                 {MANUFACTURERS.map((manufacturer) =>
@@ -555,7 +607,9 @@ function OrderPage(props: {
                         onClick={props.onOpenCircuithub}
                       >
                         <span className="flex-1 font-medium text-sm">CircuitHub</span>
-                        <span className="text-xs text-muted-foreground">Get assembly quotes</span>
+                        <span className="text-xs text-muted-foreground">
+                          <T>Get assembly quotes</T>
+                        </span>
                         <ArrowUpRightIcon aria-hidden className="size-4 text-muted-foreground" />
                       </button>
                     </li>
@@ -598,7 +652,9 @@ function OrderPage(props: {
                                 href={manufacturer.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                aria-label={`Open ${manufacturer.site}`}
+                                aria-label={resolveMessage(
+                                  msg`Open ${{ value0: String(manufacturer.site) }}`,
+                                )}
                                 className="flex items-center self-stretch pr-3.5 pl-2.5 text-muted-foreground outline-none hover:bg-accent/50 hover:text-foreground focus-visible:bg-accent/50 focus-visible:text-foreground"
                               />
                             }
@@ -662,12 +718,16 @@ function JlcpcbPrice(props: { readonly outcome: EstimateOutcome | null }) {
     return (
       <span className="flex items-center gap-1.5 text-muted-foreground text-xs" role="status">
         <Spinner className="size-3" />
-        Estimating
+        <T>Estimating</T>
       </span>
     );
   }
   if (outcome.status === "failed") {
-    return <span className="text-muted-foreground text-xs">no estimate</span>;
+    return (
+      <span className="text-muted-foreground text-xs">
+        <T>no estimate</T>
+      </span>
+    );
   }
   return (
     <span className="text-sm tabular-nums">
@@ -681,12 +741,17 @@ function JlcpcbPrice(props: { readonly outcome: EstimateOutcome | null }) {
 function JlcpcbPriceDetails(props: { readonly outcome: EstimateOutcome | null }) {
   const { outcome } = props;
   if (outcome === null) {
-    return <p className="text-muted-foreground">Still estimating.</p>;
+    return (
+      <p className="text-muted-foreground">
+        <T>Still estimating.</T>
+      </p>
+    );
   }
   if (outcome.status === "failed") {
     return (
       <p className="wrap-anywhere text-muted-foreground">
-        JLCPCB's price could not be estimated: {outcome.message}
+        <T>JLCPCB's price could not be estimated: </T>
+        {outcome.message}
       </p>
     );
   }
@@ -695,7 +760,8 @@ function JlcpcbPriceDetails(props: { readonly outcome: EstimateOutcome | null })
   return (
     <div className="flex flex-col gap-2">
       <p className="text-muted-foreground">
-        JLCPCB's smallest order: {describeEstimateOrder(estimate)}
+        <T>JLCPCB's smallest order: </T>
+        {describeEstimateOrder(estimate)}
       </p>
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
         {estimate.rows.map((row) => (
@@ -709,18 +775,24 @@ function JlcpcbPriceDetails(props: { readonly outcome: EstimateOutcome | null })
             <dd className="text-right tabular-nums">{formatUsd(row.total)}</dd>
           </Fragment>
         ))}
-        <dt className="border-t pt-1 font-medium">Total</dt>
+        <dt className="border-t pt-1 font-medium">
+          <T>Total</T>
+        </dt>
         <dd className="border-t pt-1 text-right font-medium tabular-nums">
           {formatUsd(estimate.total)}
         </dd>
       </dl>
       {estimate.lowTotal === estimate.highTotal ? null : (
         <p className="text-muted-foreground">
-          Likely between {formatUsd(estimate.lowTotal)} and {formatUsd(estimate.highTotal)}.
+          <T>Likely between </T>
+          {formatUsd(estimate.lowTotal)} and {formatUsd(estimate.highTotal)}.
         </p>
       )}
       {unpriced.length === 0 ? null : (
-        <p>Not in the price, because no JLCPCB part was found for them: {unpriced.join(", ")}.</p>
+        <p>
+          <T>Not in the price, because no JLCPCB part was found for them: </T>
+          {unpriced.join(", ")}.
+        </p>
       )}
       {estimate.destinationNote === null ? null : (
         <p className="text-muted-foreground">{estimate.destinationNote}</p>

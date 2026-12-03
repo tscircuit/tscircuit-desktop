@@ -1,3 +1,5 @@
+import { m } from "~/i18n/messages";
+import { msg } from "gt-react";
 import { type AutorouterPhase, readAutorouterPhases } from "./autorouterPhases";
 import { type CircuitScreen, type ElementCounts, isDesktopView } from "./circuitViews";
 import type { ProjectFsMap } from "./projectFsMap";
@@ -95,7 +97,8 @@ export function parseViewerMessage(data: unknown): ViewerMessage | null {
     case "error":
       return {
         kind: "run_failed",
-        message: typeof event.error_message === "string" ? event.error_message : "Unknown error",
+        message:
+          typeof event.error_message === "string" ? event.error_message : m(msg("Unknown error")),
       };
     case "active_tab_changed":
       return typeof event.tab === "string" ? { kind: "tab_requested", tab: event.tab } : null;

@@ -1,3 +1,5 @@
+import { m } from "~/i18n/messages";
+import { msg, useMessages } from "gt-react";
 import {
   CircuitJson3dPlacementViewer,
   type PlacementDraft,
@@ -97,7 +99,7 @@ function componentNamedPrompt(draft: PlacementDraft) {
     .replace(/^([^\n]+)\n {2}Circuit JSON IDs [^\n]+\n/gm, (_, heading: string) => {
       const partNumber = heading.indexOf(" (");
       const name = partNumber === -1 ? heading : heading.slice(0, partNumber);
-      return unnamed.has(name) ? "Unnamed component\n" : `${heading}\n`;
+      return unnamed.has(name) ? m(msg("Unnamed component\n")) : `${heading}\n`;
     })
     .replace(
       /^Stage the following mechanical changes on [^\n]+ in board-space millimetres\.$/m,
@@ -113,6 +115,7 @@ export default function PlacementPanel({
   readonly surface: PlacementSurface;
   readonly composerDraftTarget: ComposerThreadTarget;
 }) {
+  const resolveMessage = useMessages();
   const viewer = useRef<HTMLDivElement>(null);
   const [controls, setControls] = useState(waitingForViewer);
   const [draft, setDraft] = useState<PlacementDraft | null>(null);
@@ -183,16 +186,19 @@ export default function PlacementPanel({
 
     try {
       await navigator.clipboard.writeText(prompt);
-      toastManager.add({ type: "success", title: "Placement prompt copied" });
+      toastManager.add({ type: "success", title: resolveMessage(msg("Placement prompt copied")) });
     } catch {
-      toastManager.add({ type: "error", title: "Could not copy the placement prompt" });
+      toastManager.add({
+        type: "error",
+        title: resolveMessage(msg("Could not copy the placement prompt")),
+      });
     }
   };
 
   return (
     <div
       role="application"
-      aria-label="PCB placement editor"
+      aria-label={resolveMessage(msg("PCB placement editor"))}
       className="flex min-h-0 flex-1 flex-col"
     >
       <PlacementToolbar

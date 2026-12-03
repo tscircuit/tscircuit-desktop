@@ -1,7 +1,7 @@
 Lists Circuit, Order and CircuitHub in the empty-panel launcher and the "+" menu, and gives each tab its title and icon. The pieces come from apps/web/src/tscircuit/.
 
 diff --git a/apps/web/src/components/RightPanelTabs.tsx b/apps/web/src/components/RightPanelTabs.tsx
-index 6008685dfe95ac7e8d281d2170cdacbb8b8734cb..da0c3e5224f2422a2189f6037f7d4e0d051a8cd8 100644
+index 6008685dfe95ac7e8d281d2170cdacbb8b8734cb..3a497c0d0ca89bfa469bbfd744bae88c2f2be0c5 100644
 --- a/apps/web/src/components/RightPanelTabs.tsx
 +++ b/apps/web/src/components/RightPanelTabs.tsx
 @@ -55,6 +55,7 @@ import {
@@ -47,22 +47,24 @@ index 6008685dfe95ac7e8d281d2170cdacbb8b8734cb..da0c3e5224f2422a2189f6037f7d4e0d
      {
        label: msg("Diff"),
        icon: FileDiff,
-@@ -649,6 +657,14 @@ function surfaceTitle(
+@@ -649,6 +657,16 @@ function surfaceTitle(
        return surface.title;
      case "linked-thread":
        return linkedThreadTitle(surface, resolve(msg`Thread on ${{ label: surface.label }}`));
 +    case "circuit":
 +      return circuitTabTitle(surface);
 +    case "placement":
-+      return `Placement · ${surface.relativePath.split(/[\\/]/).at(-1)}`;
++      return resolve(
++        msg`Placement · ${{ value0: String(surface.relativePath.split(/[\\/]/).at(-1)) }}`,
++      );
 +    case "order":
-+      return "Order";
++      return resolve(msg("Order"));
 +    case "circuithub":
 +      return "CircuitHub";
      case "preview": {
        const snapshot = surface.resourceId ? sessions[surface.resourceId] : null;
        if (!snapshot || snapshot.navStatus._tag === "Idle") return resolve(msg("Browser"));
-@@ -745,6 +761,13 @@ function SurfaceIcon({
+@@ -745,6 +763,13 @@ function SurfaceIcon({
        return <MessagesSquare className="size-3 shrink-0" />;
      case "workflow-run":
        return <WorkflowIcon className="size-3 shrink-0" />;
@@ -76,7 +78,7 @@ index 6008685dfe95ac7e8d281d2170cdacbb8b8734cb..da0c3e5224f2422a2189f6037f7d4e0d
      case "device":
        return surface.target?.platform === "ios" ? (
          <AppleIcon className="size-3 shrink-0" />
-@@ -1304,6 +1327,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1304,6 +1329,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
        disabledReason: messages(SURFACE_DISABLED_REASONS.files),
        onClick: props.onAddFiles,
      },
@@ -84,7 +86,7 @@ index 6008685dfe95ac7e8d281d2170cdacbb8b8734cb..da0c3e5224f2422a2189f6037f7d4e0d
      {
        label: msg("Diff"),
        icon: FileDiff,
-@@ -1848,6 +1872,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+@@ -1848,6 +1874,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
              onAddTerminal={props.onAddTerminal}
              onAddDiff={props.onAddDiff}
              onAddFiles={props.onAddFiles}

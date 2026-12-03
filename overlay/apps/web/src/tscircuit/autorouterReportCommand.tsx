@@ -1,3 +1,4 @@
+import { useMessages, msg } from "gt-react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { RouteIcon } from "lucide-react";
 
@@ -24,14 +25,17 @@ function useThreadOnScreen(): ScopedThreadRef | null {
  * Null where there is no thread, and so no Circuit tab, to open.
  */
 export function useAutorouterReportItem(): CommandPaletteActionItem | null {
+  const resolveMessage = useMessages();
   const threadRef = useThreadOnScreen();
   if (threadRef === null) return null;
   return {
     kind: "action",
     value: "action:report-autorouter-bug",
     searchTerms: ["report", "autorouter", "autorouting", "routing", "bug", "trace", "pcb", "srj"],
-    title: "Report autorouter bug",
-    description: "Send a phase of this circuit's routing to the tscircuit autorouter team",
+    title: resolveMessage(msg("Report autorouter bug")),
+    description: resolveMessage(
+      msg("Send a phase of this circuit's routing to the tscircuit autorouter team"),
+    ),
     icon: <RouteIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       useRightPanelStore.getState().open(threadRef, "circuit");

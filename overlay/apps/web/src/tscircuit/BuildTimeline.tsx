@@ -1,3 +1,4 @@
+import { useMessages, msg, T } from "gt-react";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useEffect, useState } from "react";
 import type { RefObject } from "react";
@@ -34,6 +35,7 @@ function HistoricalPreview({
   shown: boolean;
   report: (id: string, status: PreviewStatus) => void;
 }) {
+  const resolveMessage = useMessages();
   const path = "timeline.circuit.json";
   const [fsMap, setFsMap] = useState<Record<string, string> | null>(null);
   const dispatch = (action: RunFrameAction) => {
@@ -83,7 +85,7 @@ function HistoricalPreview({
         ref={frameRef}
         src={frame.src}
         sandbox={frame.sandbox}
-        title="Saved build preview"
+        title={resolveMessage(msg("Saved build preview"))}
         className="size-full border-0"
       />
     </div>
@@ -169,6 +171,7 @@ export function BuildTimeline(props: {
   targetOrigin: string;
   visible: boolean;
 }) {
+  const resolveMessage = useMessages();
   const { scope, cwd, environmentId, steps, screen, source, frameRef, targetOrigin, visible } =
     props;
   const { open } = props;
@@ -257,11 +260,13 @@ export function BuildTimeline(props: {
             <span className="mr-auto">{selectedTime}</span>
             {selected && selectedStatus !== "ready" && (
               <span role="status">
-                {selectedStatus === "failed" ? "Build unavailable" : "Loading build…"}
+                {selectedStatus === "failed"
+                  ? resolveMessage(msg("Build unavailable"))
+                  : resolveMessage(msg("Loading build…"))}
               </span>
             )}
             <button type="button" disabled={!selected} onClick={() => setCursor(null)}>
-              Back to live
+              <T>Back to live</T>
             </button>
           </div>
           {steps.length ? (
@@ -276,7 +281,7 @@ export function BuildTimeline(props: {
                 <input
                   className={styles.slider}
                   type="range"
-                  aria-label="Scrub builds"
+                  aria-label={resolveMessage(msg("Scrub builds"))}
                   min={0}
                   max={last}
                   step="any"
@@ -298,7 +303,9 @@ export function BuildTimeline(props: {
               </div>
             </>
           ) : (
-            <p>No completed builds for this file yet.</p>
+            <p>
+              <T>No completed builds for this file yet.</T>
+            </p>
           )}
         </div>
       </div>
