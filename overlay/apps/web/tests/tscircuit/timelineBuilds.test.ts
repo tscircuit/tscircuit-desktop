@@ -5,7 +5,7 @@ const workspace = vi.hoisted(() => ({
   failWrites: false,
 }));
 
-vi.mock(import("@t3tools/client-runtime/state/runtime"), () => ({
+vi.mock("@t3tools/client-runtime/state/runtime", () => ({
   executeAtomQuery: async (_registry: unknown, query: { input: { directoryPath: string } }) => ({
     _tag: "Success",
     value: {
@@ -22,12 +22,12 @@ vi.mock(import("@t3tools/client-runtime/state/runtime"), () => ({
     return { _tag: "Success" };
   },
 }));
-vi.mock(import("~/rpc/atomRegistry"), () => ({ appAtomRegistry: {} }));
-vi.mock(import("~/state/projects"), () => ({
+vi.mock("~/rpc/atomRegistry", () => ({ appAtomRegistry: {} }));
+vi.mock("~/state/projects", () => ({
   projectEnvironment: { listEntries: (query: unknown) => query, writeFile: {} },
 }));
-vi.mock(import("~/state/filesystem"), () => ({ filesystemEnvironment: {} }));
-vi.mock(import("../../src/tscircuit/projectFsMap"), () => ({
+vi.mock("~/state/filesystem", () => ({ filesystemEnvironment: {} }));
+vi.mock("../../src/tscircuit/projectFsMap", () => ({
   readBuiltCircuitJson: async (_environment: unknown, _cwd: string, path: string) =>
     workspace.files.get(path) ?? null,
 }));
