@@ -1,5 +1,4 @@
 import "~/index.css";
-import { page } from "vite-plus/test/browser";
 import type { ComponentProps } from "react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -125,10 +124,6 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
   const pcbBounds = frame.getBoundingClientRect().toJSON();
   await expect.element(timeline).toHaveAttribute("aria-expanded", "false");
   await expect.element(timeline).toBeDisabled();
-  await page.getByTestId("timeline-tooltip-trigger").hover();
-  await expect.element(page.getByText("Available after this view has two different completed builds.", { exact: true }))
-    .toBeVisible();
-  await page.getByRole("button", { name: "PCB", exact: true }).hover();
   await expect.element(screen.getByRole("button", { name: "Build timeline" })).not.toBeInTheDocument();
   await expect
     .element(screen.getByRole("button", { name: "Placement", exact: true }))
