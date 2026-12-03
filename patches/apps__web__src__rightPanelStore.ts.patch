@@ -1,12 +1,12 @@
 Adds Circuit, Placement, Order, and CircuitHub as right-panel tabs. Circuit sources open in the Circuit tab, and Placement snapshots stay in memory.
 
 diff --git a/apps/web/src/rightPanelStore.ts b/apps/web/src/rightPanelStore.ts
-index 7de186174d3487dfd0f7c0346a92743e21a1c2db..ae1f2128dc092515a78c1c4ccfc341023106216d 100644
+index 46a6d94bbc078b16d065ceccb0a056008fa9af7a..b9c5cd5d83c96398b050bb92293af841cb5ee7c6 100644
 --- a/apps/web/src/rightPanelStore.ts
 +++ b/apps/web/src/rightPanelStore.ts
-@@ -10,6 +10,18 @@ import { createJSONStorage, persist } from "zustand/middleware";
- import { useClosedViewStore } from "./closedViewStore";
- import { resolveStorage } from "./lib/storage";
+@@ -18,6 +18,18 @@ import {
+   type LinkedThreadSurface,
+ } from "./linkedThreadSurface";
  import type { ThreadPanelPresentation } from "./rightPanelLayout";
 +import {
 +  type CircuitSurface,
@@ -23,10 +23,10 @@ index 7de186174d3487dfd0f7c0346a92743e21a1c2db..ae1f2128dc092515a78c1c4ccfc34102
  import type { ChatFileAttachment } from "./types";
  
  const RIGHT_PANEL_KINDS = [
-@@ -22,8 +34,16 @@ const RIGHT_PANEL_KINDS = [
-   "pull-request",
-   "pull-requests",
-   "side-chat",
+@@ -33,8 +45,23 @@ const RIGHT_PANEL_KINDS = [
+   "thread",
+   "linked-thread",
+   "workflow-run",
 +  "circuit",
 +  "placement",
 +  "order",
@@ -35,61 +35,89 @@ index 7de186174d3487dfd0f7c0346a92743e21a1c2db..ae1f2128dc092515a78c1c4ccfc34102
  export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 +type OpenRightPanelKind = Exclude<
 +  RightPanelKind,
-+  "file" | "terminal" | "pull-request" | "side-chat" | "placement"
++  | "file"
++  | "terminal"
++  | "pull-request"
++  | "issue"
++  | "thread"
++  | "linked-thread"
++  | "workflow-run"
++  | "placement"
 +>;
  
  export type PullRequestDetailTab = "summary" | "guide" | "timeline" | "code";
  
-@@ -78,7 +98,11 @@ export type RightPanelSurface =
-       detailTab?: PullRequestDetailTab;
-     }
-   | { id: "pull-requests"; kind: "pull-requests" }
--  | { id: `side-chat:${string}`; kind: "side-chat"; threadId: ThreadId };
-+  | { id: `side-chat:${string}`; kind: "side-chat"; threadId: ThreadId }
+@@ -118,7 +145,11 @@ export type RightPanelSurface =
+       environmentId: string;
+       runId: string;
+       title: string;
+-    };
++    }
 +  | CircuitSurface
 +  | PlacementSurface
 +  | OrderSurface
 +  | CircuithubSurface;
  
- const RIGHT_PANEL_STORAGE_KEY = "t3code:right-panel-state:v2";
- const RIGHT_PANEL_STORAGE_VERSION = 14;
-@@ -123,10 +147,8 @@ interface RightPanelStoreState {
+ export type ThreadSurface = { id: `thread:${string}`; kind: "thread"; threadId: ThreadId };
+ 
+@@ -200,18 +231,13 @@ interface RightPanelStoreState {
      expectedUserActionRevision: number,
      activateExisting?: boolean,
    ) => boolean;
 -  open: (
 -    ref: ScopedThreadRef,
--    kind: Exclude<RightPanelKind, "file" | "terminal" | "pull-request" | "side-chat">,
+-    kind: Exclude<
+-      RightPanelKind,
+-      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "workflow-run"
+-    >,
 -  ) => void;
 +  open: (ref: ScopedThreadRef, kind: OpenRightPanelKind) => void;
+   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
+   openThread: (ref: ScopedThreadRef, threadId: ThreadId) => void;
+   openLinkedThread: (ref: ScopedThreadRef, target: LinkedThreadTarget) => void;
+   /** Records the title the linked environment gave, so the tab and a reopened one show it. */
+   setLinkedThreadTitle: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
 +  openPlacement: (ref: ScopedThreadRef, surface: PlacementSurface) => void;
-   openSideChat: (ref: ScopedThreadRef, threadId: ThreadId) => void;
    openDevice: (ref: ScopedThreadRef, target: DeviceTabTarget, automatic?: boolean) => void;
    renameDevice: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
-@@ -189,10 +211,7 @@ interface RightPanelStoreState {
+   openBrowser: (ref: ScopedThreadRef, tabId: string | null) => void;
+@@ -284,13 +310,7 @@ interface RightPanelStoreState {
    close: (ref: ScopedThreadRef) => void;
    setMaximized: (ref: ScopedThreadRef, maximized: boolean) => void;
    toggleVisibility: (ref: ScopedThreadRef) => void;
 -  toggle: (
 -    ref: ScopedThreadRef,
--    kind: Exclude<RightPanelKind, "file" | "terminal" | "pull-request" | "side-chat">,
+-    kind: Exclude<
+-      RightPanelKind,
+-      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "workflow-run"
+-    >,
 -  ) => void;
 +  toggle: (ref: ScopedThreadRef, kind: OpenRightPanelKind) => void;
    setThreadPanelOpen: (
      ref: ScopedThreadRef,
      presentation: ThreadPanelPresentation,
-@@ -213,9 +232,7 @@ const DEFAULT_THREAD_PANEL_VISIBILITY: ThreadPanelVisibility = {
+@@ -311,19 +331,7 @@ const DEFAULT_THREAD_PANEL_VISIBILITY: ThreadPanelVisibility = {
    popoverOpen: false,
  };
  
 -const singletonSurface = (
--  kind: Exclude<RightPanelKind, "file" | "preview" | "terminal" | "pull-request" | "side-chat">,
+-  kind: Exclude<
+-    RightPanelKind,
+-    | "file"
+-    | "preview"
+-    | "terminal"
+-    | "pull-request"
+-    | "issue"
+-    | "thread"
+-    | "linked-thread"
+-    | "workflow-run"
+-  >,
 -): RightPanelSurface => {
 +const singletonSurface = (kind: Exclude<OpenRightPanelKind, "preview">): RightPanelSurface => {
    switch (kind) {
      case "diff":
        return { id: "diff", kind };
-@@ -225,6 +242,12 @@ const singletonSurface = (
+@@ -333,6 +341,12 @@ const singletonSurface = (
        return { id: "pull-requests", kind };
      case "device":
        return { id: "device", kind };
@@ -102,7 +130,7 @@ index 7de186174d3487dfd0f7c0346a92743e21a1c2db..ae1f2128dc092515a78c1c4ccfc34102
    }
  };
  
-@@ -306,6 +329,21 @@ const withoutReveal = (surface: RightPanelSurface): RightPanelSurface => {
+@@ -447,6 +461,21 @@ const withoutReveal = (surface: RightPanelSurface): RightPanelSurface => {
    return rest;
  };
  
@@ -124,10 +152,10 @@ index 7de186174d3487dfd0f7c0346a92743e21a1c2db..ae1f2128dc092515a78c1c4ccfc34102
  const upsertSurface = (
    current: ThreadRightPanelState,
    surface: RightPanelSurface,
-@@ -739,6 +777,10 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
-             upsertSurface(current, { id: `side-chat:${threadId}`, kind: "side-chat", threadId }),
-           ),
-         ),
+@@ -949,6 +978,10 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+             ),
+           }));
+         }),
 +      openPlacement: (ref, surface) =>
 +        set((state) =>
 +          userAction(state, scopedThreadKey(ref), (current) => upsertSurface(current, surface)),
@@ -135,7 +163,7 @@ index 7de186174d3487dfd0f7c0346a92743e21a1c2db..ae1f2128dc092515a78c1c4ccfc34102
        renameDevice: (ref, surfaceId, title) =>
          set((state) =>
            userAction(state, scopedThreadKey(ref), (current) => ({
-@@ -815,6 +857,8 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1071,6 +1104,8 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
              if (requestedPath === ".") {
                return upsertSurface(current, singletonSurface("files"));
              }
@@ -144,7 +172,7 @@ index 7de186174d3487dfd0f7c0346a92743e21a1c2db..ae1f2128dc092515a78c1c4ccfc34102
              // Workspace entry paths use '/', including on Windows.
              const relativePath = /^[A-Za-z]:\/+$/.test(requestedPath)
                ? requestedPath
-@@ -1077,6 +1121,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1360,6 +1395,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
              const surfaces = current.surfaces.filter(
                (surface) =>
                  surface.kind !== "files" &&
@@ -152,7 +180,7 @@ index 7de186174d3487dfd0f7c0346a92743e21a1c2db..ae1f2128dc092515a78c1c4ccfc34102
                  (surface.kind !== "file" || surface.attachment !== undefined),
              );
              if (surfaces.length === current.surfaces.length) return current;
-@@ -1195,12 +1240,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
+@@ -1478,12 +1514,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
            Object.entries(state.byThreadKey).flatMap(([threadKey, threadState]) =>
              isPullRequestsPanelKey(threadKey)
                ? []

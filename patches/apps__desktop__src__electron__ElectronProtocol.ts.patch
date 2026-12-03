@@ -1,7 +1,7 @@
 Serves the circuit viewer on a host of its own (tscircuit-desktop://viewer), so the project code it runs is in another origin than the app. Requests to that host are answered with the viewer's files from the web build's tscircuit-viewer folder and with a content security policy that allows eval, which the app's own policy forbids. The app's policy is changed only to allow framing that host. The routing and the policy are in apps/desktop/src/tscircuit/circuitViewerHost.ts.
 
 diff --git a/apps/desktop/src/electron/ElectronProtocol.ts b/apps/desktop/src/electron/ElectronProtocol.ts
-index 34efaf583f55ddc584e7f22b4a595204744bdb33..d176290e464c2d9b33ba20ec37b7285588d073ca 100644
+index a7bc6573347c316eb1fe2e3d82ffcb1ec3ac7781..c961230cb6c16266ecd88937d6cd3309ee83219e 100644
 --- a/apps/desktop/src/electron/ElectronProtocol.ts
 +++ b/apps/desktop/src/electron/ElectronProtocol.ts
 @@ -12,6 +12,11 @@ import * as Scope from "effect/Scope";

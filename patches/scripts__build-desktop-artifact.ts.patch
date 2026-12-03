@@ -1,13 +1,45 @@
 Use standalone’s Azure Artifact Signing hook on Windows so Electron Builder signs and verifies the app, native binaries, installer, and uninstaller as it packages them.
-Allow up to 100 Windows payload files. The desktop x64 build currently ships 90.
+Keep the 100-file Windows payload budget. Omit duplicate resource monitors and platform-package bindings after staging their required flat copies, and exclude unsupported 32-bit FFI binaries.
 Run tscircuit-after-pack.cjs after packing: it does what T3 Code's own hook does, then gives the updater a download folder of its own, so this app and T3 Code do not clear each other's pending updates.
 Give the Linux packages names of their own, so the .deb neither replaces T3 Code's `t3code` package nor shares its `/usr/bin/t3code`, docs folder or update downloads: the package is `tscircuit-desktop`, maintained by tscircuit, and the program is `tscircuit-desktop-app`, because `tscircuit-desktop` is the command-line tool the app links for itself. The packaged name only changes on Linux; on Windows it decides where existing copies are installed.
 
 diff --git a/scripts/build-desktop-artifact.ts b/scripts/build-desktop-artifact.ts
-index 6668d46544bbe17d235b312b99f28aa8cd11bc48..79a731b10e45f6932380817c6d2b5e54db1cf446 100644
+index cb3f44da14c9cccc0cc11f680a11e5377225d8f1..2ef9cb03ffd4ee54addad5a3e5a56ab0ac18253d 100644
 --- a/scripts/build-desktop-artifact.ts
 +++ b/scripts/build-desktop-artifact.ts
-@@ -1061,7 +1061,7 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
+@@ -1017,6 +1017,23 @@ export const LINUX_FILE_EXCLUSIONS = [
+   "!**/node_modules/node-pty/prebuilds/darwin-*/**/*",
+ ] as const;
+ 
++const WINDOWS_UNUSED_FFI_GLOBS = [
++  "**/node_modules/@yuuang/ffi-rs-win32-ia32-msvc",
++  "**/node_modules/@yuuang/ffi-rs-win32-ia32-msvc/**",
++] as const;
++
++export const WINDOWS_FILE_EXCLUSIONS = [
++  // The packaged backend resolves the standalone extraResource, not copies inside app.asar.
++  "!apps/desktop/resources/resource-monitor",
++  "!apps/desktop/resources/resource-monitor/**/*",
++  "!apps/desktop/prod-resources/resource-monitor",
++  "!apps/desktop/prod-resources/resource-monitor/**/*",
++  // Staging guarantees a flat binding beside each loader; omit duplicate platform-package copies.
++  "!**/node_modules/@napi-rs/keyring-win32-*/keyring.win32-*.node",
++  "!**/node_modules/@clerk/electron-passkeys-win32-*/electron-passkeys.win32-*.node",
++  ...WINDOWS_UNUSED_FFI_GLOBS.map((glob) => `!${glob}`),
++] as const;
++
+ // Native packages (node-pty, objc-js) ship prebuilds for both Darwin architectures; only universal
+ // apps need both. macOS 27 warns that an arm64 app holding x64-only code won't open on macOS 28.
+ export function resolveMacFileExclusions(arch?: typeof BuildArch.Type) {
+@@ -1041,6 +1058,7 @@ export const WINDOWS_SERVER_ASAR_UNPACK_GLOBS = [
+ ] as const;
+ // Keep sidecar exclusions aligned with the app; .bin symlinks are unused and unsupported by ASAR extraction.
+ export const WINDOWS_SERVER_ASAR_IGNORE_GLOBS = [
++  ...WINDOWS_UNUSED_FFI_GLOBS,
+   "**/node_modules/@cursor/sdk-*",
+   "**/node_modules/@cursor/sdk-*/**",
+   "**/node_modules/@anthropic-ai/claude-agent-sdk-*",
+@@ -1064,7 +1082,7 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
    ];
  }
  
@@ -16,7 +48,98 @@ index 6668d46544bbe17d235b312b99f28aa8cd11bc48..79a731b10e45f6932380817c6d2b5e54
  export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
  export const WINDOWS_SERVER_EXTRA_RESOURCES = [
    {
-@@ -2780,7 +2780,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
+@@ -1657,8 +1675,12 @@ const BuildEnvConfig = Config.all({
+   keepStage: Config.Boolean("TSCIRCUIT_DESKTOP_DESKTOP_KEEP_STAGE").pipe(Config.withDefault(false)),
+   signed: Config.Boolean("TSCIRCUIT_DESKTOP_DESKTOP_SIGNED").pipe(Config.withDefault(false)),
+   verbose: Config.Boolean("TSCIRCUIT_DESKTOP_DESKTOP_VERBOSE").pipe(Config.withDefault(false)),
+-  mockUpdates: Config.Boolean("TSCIRCUIT_DESKTOP_DESKTOP_MOCK_UPDATES").pipe(Config.withDefault(false)),
+-  mockUpdateServerPort: Config.String("TSCIRCUIT_DESKTOP_DESKTOP_MOCK_UPDATE_SERVER_PORT").pipe(Config.option),
++  mockUpdates: Config.Boolean("TSCIRCUIT_DESKTOP_DESKTOP_MOCK_UPDATES").pipe(
++    Config.withDefault(false),
++  ),
++  mockUpdateServerPort: Config.String("TSCIRCUIT_DESKTOP_DESKTOP_MOCK_UPDATE_SERVER_PORT").pipe(
++    Config.option,
++  ),
+   wslRuntime: Config.String("TSCIRCUIT_DESKTOP_DESKTOP_WSL_RUNTIME").pipe(Config.option),
+ });
+ 
+@@ -1930,9 +1952,9 @@ const rustTargetIsInstalled = Effect.fn("rustTargetIsInstalled")(function* (targ
+ export const preflightLinuxDesktopBuild = Effect.fn("preflightLinuxDesktopBuild")(function* (
+   arch: typeof BuildArch.Type = "x64",
+ ) {
+-  const reuseResourceMonitor = yield* Config.Boolean("TSCIRCUIT_DESKTOP_DESKTOP_REUSE_RESOURCE_MONITOR").pipe(
+-    Config.withDefault(false),
+-  );
++  const reuseResourceMonitor = yield* Config.Boolean(
++    "TSCIRCUIT_DESKTOP_DESKTOP_REUSE_RESOURCE_MONITOR",
++  ).pipe(Config.withDefault(false));
+   const reuseCaptureHelpers = yield* Config.Boolean(
+     "TSCIRCUIT_DESKTOP_DESKTOP_REUSE_LINUX_CAPTURE_HELPERS",
+   ).pipe(Config.withDefault(false));
+@@ -1971,9 +1993,9 @@ export const preflightMacDesktopBuild = Effect.fn("preflightMacDesktopBuild")(fu
+   arch: typeof BuildArch.Type,
+ ) {
+   const rustTargets = resolveResourceMonitorRustTargets("mac", arch);
+-  const reuseResourceMonitor = yield* Config.Boolean("TSCIRCUIT_DESKTOP_DESKTOP_REUSE_RESOURCE_MONITOR").pipe(
+-    Config.withDefault(false),
+-  );
++  const reuseResourceMonitor = yield* Config.Boolean(
++    "TSCIRCUIT_DESKTOP_DESKTOP_REUSE_RESOURCE_MONITOR",
++  ).pipe(Config.withDefault(false));
+   const checks = yield* Effect.all(
+     {
+       rust: reuseResourceMonitor
+@@ -2219,7 +2241,11 @@ export const copyDirectoryPreservingSymlinks = Effect.fn("copyDirectoryPreservin
+ export const verifyPackagedBundleIsSelfContained = Effect.fn("verifyPackagedBundleIsSelfContained")(
+   function* (input: { readonly asarPath: string; readonly verbose: boolean }) {
+     // A PR preview's bundle is untrusted and this job may hold signing secrets, so never run it.
+-    if (yield* Config.Boolean("TSCIRCUIT_DESKTOP_DESKTOP_UNTRUSTED_BUNDLE").pipe(Config.withDefault(false))) {
++    if (
++      yield* Config.Boolean("TSCIRCUIT_DESKTOP_DESKTOP_UNTRUSTED_BUNDLE").pipe(
++        Config.withDefault(false),
++      )
++    ) {
+       yield* Effect.log(
+         "[desktop-artifact] Skipped the bundle self-check for an untrusted bundle.",
+       );
+@@ -2310,9 +2336,9 @@ export const stageLinuxCaptureHelper = Effect.fn("stageLinuxCaptureHelper")(func
+   const path = yield* Path.Path;
+   const [rustTarget] = resolveResourceMonitorRustTargets("linux", input.arch);
+   // CI skips Rust on helper-cache hits; allow reuse without rebuilding.
+-  const reuseHelpers = yield* Config.Boolean("TSCIRCUIT_DESKTOP_DESKTOP_REUSE_LINUX_CAPTURE_HELPERS").pipe(
+-    Config.withDefault(false),
+-  );
++  const reuseHelpers = yield* Config.Boolean(
++    "TSCIRCUIT_DESKTOP_DESKTOP_REUSE_LINUX_CAPTURE_HELPERS",
++  ).pipe(Config.withDefault(false));
+   const binaryPath = path.join(
+     input.repoRoot,
+     `native/${input.backend}-snap-shot/target`,
+@@ -2373,9 +2399,9 @@ export const stageResourceMonitor = Effect.fn("stageResourceMonitor")(function*
+   const manifestPath = path.join(input.repoRoot, "native/resource-monitor/Cargo.toml");
+   const executableName = resourceMonitorExecutableName(input.platform);
+   const rustTargets = resolveResourceMonitorRustTargets(input.platform, input.arch);
+-  const reuseResourceMonitor = yield* Config.Boolean("TSCIRCUIT_DESKTOP_DESKTOP_REUSE_RESOURCE_MONITOR").pipe(
+-    Config.withDefault(false),
+-  );
++  const reuseResourceMonitor = yield* Config.Boolean(
++    "TSCIRCUIT_DESKTOP_DESKTOP_REUSE_RESOURCE_MONITOR",
++  ).pipe(Config.withDefault(false));
+   const builtBinaries: string[] = [];
+ 
+   for (const rustTarget of rustTargets) {
+@@ -2731,7 +2757,9 @@ export const resolveGitHubPublishConfig = Effect.fn("resolveGitHubPublishConfig"
+   updateChannel: "latest" | "nightly",
+ ) {
+   const env = yield* Config.all({
+-    updateRepository: Config.String("TSCIRCUIT_DESKTOP_DESKTOP_UPDATE_REPOSITORY").pipe(Config.option),
++    updateRepository: Config.String("TSCIRCUIT_DESKTOP_DESKTOP_UPDATE_REPOSITORY").pipe(
++      Config.option,
++    ),
+     githubRepository: Config.String("GITHUB_REPOSITORY").pipe(Config.option),
+   });
+   const rawRepo = (
+@@ -2819,7 +2847,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
    arch?: typeof BuildArch.Type,
  ) {
    const buildConfig: Record<string, unknown> = {
@@ -27,7 +150,18 @@ index 6668d46544bbe17d235b312b99f28aa8cd11bc48..79a731b10e45f6932380817c6d2b5e54
      appId: DESKTOP_APP_ID,
      productName: resolveDesktopProductName(version),
      artifactName: "tscircuit-desktop-${version}-${arch}.${ext}",
-@@ -2908,11 +2910,11 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
+@@ -2837,7 +2867,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
+         ? resolveMacFileExclusions(arch)
+         : platform === "linux"
+           ? LINUX_FILE_EXCLUSIONS
+-          : []),
++          : platform === "win"
++            ? WINDOWS_FILE_EXCLUSIONS
++            : []),
+     ],
+     directories: {
+       buildResources: "apps/desktop/resources",
+@@ -2967,11 +2999,11 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
      buildConfig.afterPack = path.join(repoRoot, "scripts/linux-after-pack.ts");
      buildConfig.linux = {
        target: target === "AppImage" ? [target, "deb"] : [target],
@@ -41,7 +175,17 @@ index 6668d46544bbe17d235b312b99f28aa8cd11bc48..79a731b10e45f6932380817c6d2b5e54
        protocols: [
          {
            name: "tscircuit desktop",
-@@ -2930,7 +2932,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
+@@ -2989,14 +3021,16 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
+     if (buildConfig.publish) {
+       buildConfig.appImage = {
+         artifactName:
+-          updateChannel === "nightly" ? "tscircuit-desktop-Nightly-${arch}.${ext}" : "tscircuit-desktop-${arch}.${ext}",
++          updateChannel === "nightly"
++            ? "tscircuit-desktop-Nightly-${arch}.${ext}"
++            : "tscircuit-desktop-${arch}.${ext}",
+       };
+     }
+     buildConfig.deb = {
        // FPM runs outside the staged app directory, so source paths must be absolute.
        fpm: [
          `${path.join(repoRoot, "apps/desktop/resources/linux/com.tscircuit.desktop.metainfo.xml")}=/usr/share/metainfo/com.tscircuit.desktop.metainfo.xml`,
@@ -50,7 +194,7 @@ index 6668d46544bbe17d235b312b99f28aa8cd11bc48..79a731b10e45f6932380817c6d2b5e54
        ],
        // Debian 13 and Ubuntu 24.04 use 64-bit-time names; retain old-name fallbacks.
        depends: [
-@@ -2964,7 +2966,13 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
+@@ -3030,7 +3064,13 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
        signAndEditExecutable: true,
      };
      if (signed && (yield* HostProcess.Platform) === "win32") {
@@ -65,7 +209,7 @@ index 6668d46544bbe17d235b312b99f28aa8cd11bc48..79a731b10e45f6932380817c6d2b5e54
      } else if (signed) {
        const path = yield* Path.Path;
        const { publisherName } = yield* AzureTrustedSigningOptionsConfig;
-@@ -3898,7 +3906,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
+@@ -3972,7 +4012,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
        ? path.join(stageAppDir, WINDOWS_SERVER_RESOURCE_SOURCE_DIR, WINDOWS_SERVER_ASAR_RESOURCE)
        : undefined;
    const stagePackageJson: StagePackageJson = {
@@ -74,3 +218,47 @@ index 6668d46544bbe17d235b312b99f28aa8cd11bc48..79a731b10e45f6932380817c6d2b5e54
      version: appVersion,
      buildVersion: appVersion,
      t3codeCommitHash: commitHash,
+@@ -4260,7 +4300,9 @@ const buildDesktopArtifactCli = Command.make("build-desktop-artifact", {
+     Flag.optional,
+   ),
+   arch: Flag.Literals("arch", BuildArch.literals).pipe(
+-    Flag.withDescription("Build arch, for example arm64/x64/universal (env: TSCIRCUIT_DESKTOP_DESKTOP_ARCH)."),
++    Flag.withDescription(
++      "Build arch, for example arm64/x64/universal (env: TSCIRCUIT_DESKTOP_DESKTOP_ARCH).",
++    ),
+     Flag.optional,
+   ),
+   buildVersion: Flag.String("build-version").pipe(
+@@ -4270,7 +4312,9 @@ const buildDesktopArtifactCli = Command.make("build-desktop-artifact", {
+     Flag.optional,
+   ),
+   outputDir: Flag.String("output-dir").pipe(
+-    Flag.withDescription("Output directory for artifacts (env: TSCIRCUIT_DESKTOP_DESKTOP_OUTPUT_DIR)."),
++    Flag.withDescription(
++      "Output directory for artifacts (env: TSCIRCUIT_DESKTOP_DESKTOP_OUTPUT_DIR).",
++    ),
+     Flag.optional,
+   ),
+   skipBuild: Flag.Boolean("skip-build").pipe(
+@@ -4280,7 +4324,9 @@ const buildDesktopArtifactCli = Command.make("build-desktop-artifact", {
+     Flag.optional,
+   ),
+   keepStage: Flag.Boolean("keep-stage").pipe(
+-    Flag.withDescription("Keep temporary staging files (env: TSCIRCUIT_DESKTOP_DESKTOP_KEEP_STAGE)."),
++    Flag.withDescription(
++      "Keep temporary staging files (env: TSCIRCUIT_DESKTOP_DESKTOP_KEEP_STAGE).",
++    ),
+     Flag.optional,
+   ),
+   signed: Flag.Boolean("signed").pipe(
+@@ -4299,7 +4345,9 @@ const buildDesktopArtifactCli = Command.make("build-desktop-artifact", {
+   ),
+   mockUpdateServerPort: Flag.Int("mock-update-server-port").pipe(
+     Flag.withSchema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 }))),
+-    Flag.withDescription("Mock update server port (env: TSCIRCUIT_DESKTOP_DESKTOP_MOCK_UPDATE_SERVER_PORT)."),
++    Flag.withDescription(
++      "Mock update server port (env: TSCIRCUIT_DESKTOP_DESKTOP_MOCK_UPDATE_SERVER_PORT).",
++    ),
+     Flag.optional,
+   ),
+   wslRuntime: Flag.String("wsl-runtime").pipe(

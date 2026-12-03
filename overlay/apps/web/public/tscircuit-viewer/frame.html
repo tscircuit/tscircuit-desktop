@@ -442,7 +442,9 @@
           };
           const make = circuitRequest
             ? (circuitJson) => ({ circuit_json: circuitJson })
-            : Object.hasOwn(makers, request.kind) ? makers[request.kind] : null;
+            : Object.hasOwn(makers, request.kind)
+              ? makers[request.kind]
+              : null;
           if (make === null) {
             reply({ ok: false, error_message: `Unknown request: ${String(request.kind)}` });
             return;

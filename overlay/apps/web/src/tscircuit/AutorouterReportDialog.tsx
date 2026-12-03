@@ -1,3 +1,4 @@
+import { useMessages, msg, T } from "gt-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { Alert, AlertDescription } from "~/components/ui/alert";
@@ -83,6 +84,7 @@ type Step =
   | { readonly kind: "done"; readonly url: string };
 
 function AutorouterReport(props: ReportProps) {
+  const resolveMessage = useMessages();
   const { phases, build, file } = props;
   const id = useId();
   const [pickedPhaseId, setPickedPhaseId] = useState<string | null>(null);
@@ -113,7 +115,10 @@ function AutorouterReport(props: ReportProps) {
     const { signal } = request;
     const fail = (error: string) => setStep({ kind: "form", error });
     try {
-      setStep({ kind: "working", label: "Getting the routing problem from the viewer" });
+      setStep({
+        kind: "working",
+        label: resolveMessage(msg("Getting the routing problem from the viewer")),
+      });
       const simpleRouteJson = await props.loadPhaseInput(phase.id);
       if (signal.aborted) return;
       if (!isSimpleRouteJson(simpleRouteJson)) {
@@ -124,7 +129,10 @@ function AutorouterReport(props: ReportProps) {
       // A saved session can have run out, so a refused one is replaced once.
       for (let attempt = 0; attempt < 2; attempt += 1) {
         if (token === null) {
-          setStep({ kind: "working", label: "Waiting for you to sign in in your browser" });
+          setStep({
+            kind: "working",
+            label: resolveMessage(msg("Waiting for you to sign in in your browser")),
+          });
           const signIn = await signInToTscircuit({
             signal,
             openUrl: (url) => ensureLocalApi().shell.openExternal(url),
@@ -141,7 +149,7 @@ function AutorouterReport(props: ReportProps) {
           saveSessionToken(token);
           setSignedIn(true);
         }
-        setStep({ kind: "working", label: "Sending the report" });
+        setStep({ kind: "working", label: resolveMessage(msg("Sending the report")) });
         const result = await createAutorouterBugReport({
           title: title.trim(),
           simpleRouteJson,
@@ -180,9 +188,11 @@ function AutorouterReport(props: ReportProps) {
     return (
       <>
         <DialogHeader>
-          <DialogTitle>Report filed</DialogTitle>
+          <DialogTitle>
+            <T>Report filed</T>
+          </DialogTitle>
           <DialogDescription>
-            The autorouter team can replay this routing problem from the report.
+            <T>The autorouter team can replay this routing problem from the report.</T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -192,29 +202,39 @@ function AutorouterReport(props: ReportProps) {
         </DialogPanel>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={props.onClose}>
-            Close
+            <T>Close</T>
           </Button>
           <Button
             type="button"
             variant="outline"
             onClick={() => {
               void writeTextToClipboard(step.url).then(
-                () => toastManager.add({ type: "success", title: "Link copied" }),
-                () => toastManager.add({ type: "error", title: "Couldn't copy the link" }),
+                () =>
+                  toastManager.add({ type: "success", title: resolveMessage(msg("Link copied")) }),
+                () =>
+                  toastManager.add({
+                    type: "error",
+                    title: resolveMessage(msg("Couldn't copy the link")),
+                  }),
               );
             }}
           >
-            Copy link
+            <T>Copy link</T>
           </Button>
           <Button
             type="button"
             onClick={() => {
               void ensureLocalApi()
                 .shell.openExternal(step.url)
-                .catch(() => toastManager.add({ type: "error", title: "Couldn't open the link" }));
+                .catch(() =>
+                  toastManager.add({
+                    type: "error",
+                    title: resolveMessage(msg("Couldn't open the link")),
+                  }),
+                );
             }}
           >
-            Open report
+            <T>Open report</T>
           </Button>
         </DialogFooter>
       </>
@@ -226,10 +246,13 @@ function AutorouterReport(props: ReportProps) {
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Report an autorouter bug</DialogTitle>
+        <DialogTitle>
+          <T>Report an autorouter bug</T>
+        </DialogTitle>
         <DialogDescription>
-          Sends what the autorouter was given for one routing phase
-          {file === null ? "" : ` of ${file}`}, so the tscircuit team can reproduce what it did.
+          <T>Sends what the autorouter was given for one routing phase</T>
+          {file === null ? "" : ` of ${file}`}
+          <T>, so the tscircuit team can reproduce what it did.</T>
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
@@ -239,11 +262,17 @@ function AutorouterReport(props: ReportProps) {
           <p className="text-muted-foreground text-sm">{build.reason}</p>
         ) : entries.length === 0 ? (
           building ? (
-            <Busy>Building {file ?? "the circuit"} to capture what the autorouter is given</Busy>
+            <Busy>
+              <T>Building </T>
+              {file ?? resolveMessage(msg("the circuit"))}
+              <T> to capture what the autorouter is given</T>
+            </Busy>
           ) : (
             <p className="text-muted-foreground text-sm">
-              This build did not run the autorouter, so there is nothing to report. A circuit is
-              routed when it has traces to route and runs without errors.
+              <T>
+                This build did not run the autorouter, so there is nothing to report. A circuit is
+                routed when it has traces to route and runs without errors.
+              </T>
             </p>
           )
         ) : (
@@ -252,8 +281,8 @@ function AutorouterReport(props: ReportProps) {
               {entries.length > 1 ? (
                 <legend className="mb-2 font-medium text-sm">
                   {scopes.length > 1
-                    ? "Which board and phase went wrong?"
-                    : "Which phase went wrong?"}
+                    ? resolveMessage(msg("Which board and phase went wrong?"))
+                    : resolveMessage(msg("Which phase went wrong?"))}
                 </legend>
               ) : null}
               <RadioGroup
@@ -268,11 +297,13 @@ function AutorouterReport(props: ReportProps) {
             {building ? (
               <p className="flex items-center gap-2 text-muted-foreground text-xs">
                 <Spinner className="size-3" />
-                Still routing. Later phases show up here as they start.
+                <T>Still routing. Later phases show up here as they start.</T>
               </p>
             ) : null}
             <div className="flex flex-col gap-2">
-              <Label htmlFor={`${id}-title`}>Title</Label>
+              <Label htmlFor={`${id}-title`}>
+                <T>Title</T>
+              </Label>
               <Input
                 id={`${id}-title`}
                 value={title}
@@ -280,8 +311,14 @@ function AutorouterReport(props: ReportProps) {
               />
             </div>
             <p className="text-muted-foreground text-sm">
-              Autorouter bug reports are public: anyone can download the routing data you send.
-              {signedIn ? "" : " Reports are filed from a tscircuit account, so you sign in first."}
+              <T>
+                Autorouter bug reports are public: anyone can download the routing data you send.
+              </T>
+              {signedIn
+                ? ""
+                : resolveMessage(
+                    msg(" Reports are filed from a tscircuit account, so you sign in first."),
+                  )}
             </p>
           </>
         )}
@@ -293,11 +330,11 @@ function AutorouterReport(props: ReportProps) {
       </DialogPanel>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={working ? cancel : props.onClose}>
-          Cancel
+          <T>Cancel</T>
         </Button>
         {working || build.state !== "built" ? null : (
           <Button type="button" variant="outline" onClick={props.onRebuild}>
-            Build again
+            <T>Build again</T>
           </Button>
         )}
         <Button
@@ -305,7 +342,7 @@ function AutorouterReport(props: ReportProps) {
           disabled={working || phase === undefined || title.trim() === ""}
           onClick={() => void submit()}
         >
-          {signedIn ? "Send report" : "Sign in and send"}
+          {signedIn ? resolveMessage(msg("Send report")) : resolveMessage(msg("Sign in and send"))}
         </Button>
       </DialogFooter>
     </>
@@ -408,7 +445,11 @@ function PhaseLine(props: { readonly phase: AutorouterPhase; readonly title: str
       <span className="flex items-center gap-2">
         {props.title}
         {phase.status === "running" ? <Spinner className="size-3" /> : null}
-        {phase.status === "error" ? <span className="text-destructive text-xs">Failed</span> : null}
+        {phase.status === "error" ? (
+          <span className="text-destructive text-xs">
+            <T>Failed</T>
+          </span>
+        ) : null}
       </span>
       {summary === "" ? null : <span className="text-muted-foreground text-xs">{summary}</span>}
       {phase.errorMessage === undefined ? null : (

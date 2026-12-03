@@ -1,10 +1,10 @@
 Export both KiCad extension helpers and the shared CircuitHub account and quote workflow.
 
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index 9df772f66d238133484b213f76a6047df97c3b8f..07786d9199f42fde5a91b945b2dd0cb1caff69ba 100644
+index c6c79bda96bebee068330de3a2734e6c9e4f5077..758dee4d4e1795af00b2b1c73fda255e77551cb9 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
-@@ -43,6 +43,14 @@
+@@ -51,6 +51,14 @@
        "types": "./src/textDirection.ts",
        "import": "./src/textDirection.ts"
      },
@@ -19,10 +19,10 @@ index 9df772f66d238133484b213f76a6047df97c3b8f..07786d9199f42fde5a91b945b2dd0cb1
      "./projectFavicon": {
        "types": "./src/projectFavicon.ts",
        "import": "./src/projectFavicon.ts"
-@@ -550,6 +558,18 @@
-     "./speech": {
-       "types": "./src/speech.ts",
-       "import": "./src/speech.ts"
+@@ -706,6 +714,18 @@
+     "./assistantInsights": {
+       "types": "./src/assistantInsights.ts",
+       "import": "./src/assistantInsights.ts"
 +    },
 +    "./circuithub/api": {
 +      "types": "./src/circuithub/api.ts",

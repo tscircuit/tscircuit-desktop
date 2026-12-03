@@ -3,7 +3,9 @@
 import { act } from "react";
 // oxlint-disable-next-line t3code/require-disposable-render -- test/render.tsx requires a browser runner; afterEach unmounts every jsdom root explicitly
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { getTranslationsSnapshot, GTProvider } from "gt-react";
+import { afterEach, beforeAll, expect, it, vi } from "vite-plus/test";
+import { initializeI18n } from "../../src/i18n/initializeI18n";
 import type { CircuithubResponse, DesktopBridge } from "@t3tools/contracts";
 import { CircuithubQuotePanel } from "../../src/tscircuit/CircuithubQuotePanel";
 import { PersistentQuoteSurface } from "../../src/tscircuit/PersistentQuoteSurface";
@@ -103,6 +105,10 @@ function deferred<T>() {
 }
 
 const roots: ReturnType<typeof createRoot>[] = [];
+beforeAll(async () => {
+  initializeI18n();
+  await getTranslationsSnapshot("en");
+});
 afterEach(async () => {
   for (const root of roots.splice(0)) await act(() => root.unmount());
   document.body.replaceChildren();
@@ -148,22 +154,24 @@ it.each([
     ) => {
       await act(async () =>
         root.render(
-          <PersistentQuoteSurface surface={active} surfaces={surfaces} scopeKey={scope} visible>
-            {(surface, visible) =>
-              surface.kind === "circuithub" ? (
-                <CircuithubQuotePanel
-                  projectName="board"
-                  run={1}
-                  circuitJsonText={null}
-                  ready
-                  files={prepareFiles}
-                  visible={visible}
-                />
-              ) : (
-                <p>Circuit viewer</p>
-              )
-            }
-          </PersistentQuoteSurface>,
+          <GTProvider locale="en" translations={{}}>
+            <PersistentQuoteSurface surface={active} surfaces={surfaces} scopeKey={scope} visible>
+              {(surface, visible) =>
+                surface.kind === "circuithub" ? (
+                  <CircuithubQuotePanel
+                    projectName="board"
+                    run={1}
+                    circuitJsonText={null}
+                    ready
+                    files={prepareFiles}
+                    visible={visible}
+                  />
+                ) : (
+                  <p>Circuit viewer</p>
+                )
+              }
+            </PersistentQuoteSurface>
+          </GTProvider>,
         ),
       );
     };
@@ -298,16 +306,18 @@ it.each(["browser", "native"])(
     const prepare = vi.fn(async () => ({ "board.kicad_pcb": "pcb" }));
     const renderPanel = (sourceHash: string) =>
       root.render(
-        <CircuithubQuotePanel
-          projectName="board"
-          sourceFile="index.tsx"
-          sourceHash={sourceHash}
-          history={history}
-          ready
-          run={1}
-          circuitJsonText={null}
-          files={prepare}
-        />,
+        <GTProvider locale="en" translations={{}}>
+          <CircuithubQuotePanel
+            projectName="board"
+            sourceFile="index.tsx"
+            sourceHash={sourceHash}
+            history={history}
+            ready
+            run={1}
+            circuitJsonText={null}
+            files={prepare}
+          />
+        </GTProvider>,
       );
     const button = (text: string) =>
       Array.from(container.querySelectorAll("button")).find((node) => node.textContent === text)!;
@@ -451,16 +461,18 @@ it.each(["browser", "native"])(
     }));
     const mount = () =>
       root.render(
-        <CircuithubQuotePanel
-          projectName="board"
-          sourceFile="index.tsx"
-          sourceHash="same-design"
-          run={1}
-          circuitJsonText={null}
-          history={history}
-          ready
-          files={files}
-        />,
+        <GTProvider locale="en" translations={{}}>
+          <CircuithubQuotePanel
+            projectName="board"
+            sourceFile="index.tsx"
+            sourceHash="same-design"
+            run={1}
+            circuitJsonText={null}
+            history={history}
+            ready
+            files={files}
+          />
+        </GTProvider>,
       );
     const button = (text: string) =>
       Array.from(container.querySelectorAll("button")).find((node) => node.textContent === text)!;

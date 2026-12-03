@@ -203,14 +203,19 @@ test("bump does nothing when the pin is already the tip of the branch", () => {
 })
 
 test("renames.json rewrites upstream text and file names without becoming a patch", () => {
-  const sandbox = createSandbox({ "old-name.txt": "made by old-name\n" })
+  const source = 'const folder = "~/.t3/userdata";\nconst documentLink = event.data?.t3;\n'
+  const sandbox = createSandbox({ "old-name.txt": "made by old-name\n", "state-paths.ts": source })
   const { repo, checkout, script, writeRenames } = sandbox
-  writeRenames([{ from: "old-name", to: "new-name", why: "Our name." }])
+  const configured = JSON.parse(readFileSync(new URL("../../renames.json", import.meta.url), "utf8"))
+  const dataFolderRule = configured.rules.find((rule: { to: string }) => rule.to === ".tscircuit-desktop")
+  assert.ok(dataFolderRule)
+  writeRenames([{ from: "old-name", to: "new-name", why: "Our name." }, dataFolderRule])
 
   assert.equal(script("setup", "--no-install").status, 0)
 
   assert.equal(readFileSync(join(checkout, "new-name.txt"), "utf8"), "made by new-name\n")
   assert.equal(existsSync(join(checkout, "old-name.txt")), false)
+  assert.equal(readFileSync(join(checkout, "state-paths.ts"), "utf8"), source.replace("~/.t3/", "~/.tscircuit-desktop/"))
   assert.equal(script("export").status, 0)
   assert.equal(existsSync(join(repo, "patches", "new-name.txt.patch")), false)
   assert.equal(existsSync(join(repo, "overlay", "new-name.txt")), false)

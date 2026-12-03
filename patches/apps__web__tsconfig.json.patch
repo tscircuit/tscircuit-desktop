@@ -1,14 +1,14 @@
 Typecheck Desktop tests from the separate tests directory.
 
 diff --git a/apps/web/tsconfig.json b/apps/web/tsconfig.json
-index c60a2173e971e2b36ac0b217527899ae9e0c0c06..a0eba8fe54865c16e079246b1d6dfe4a5ec53f05 100644
+index 1852a8417f7c661925db293402df58ec1e230e5d..7453b87930c85d324c3c52c173e96e5ed8487b50 100644
 --- a/apps/web/tsconfig.json
 +++ b/apps/web/tsconfig.json
-@@ -32,6 +32,7 @@
+@@ -35,6 +35,7 @@
      "vercel.ts",
      "gt.config.json",
      "test",
 +    "tests",
      "scripts/verify-built-boot.ts",
      "scripts/warm-dep-cache.ts",
-     "../../scripts/lib/public-config.ts",
+     "../../scripts/lib/cli-test-files.ts",

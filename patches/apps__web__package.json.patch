@@ -1,10 +1,10 @@
 Bundles the native design converters and Placement editor with the web app.
 
 diff --git a/apps/web/package.json b/apps/web/package.json
-index fd3aca76ad247c3101889df922e29f104f8de909..063241808ed61c65642149eaaa95ffad7ce801c1 100644
+index 591988f593d3406cf603df0d000809a2179b61ea..e8c3f720d9907a279ee0c8c222081db25cd617bf 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
-@@ -57,6 +57,9 @@
+@@ -60,6 +60,9 @@
      "@tiptap/pm": "^3.31.3",
      "@tiptap/react": "^3.31.3",
      "@tiptap/starter-kit": "^3.31.3",
@@ -14,19 +14,19 @@ index fd3aca76ad247c3101889df922e29f104f8de909..063241808ed61c65642149eaaa95ffad
      "canvas-confetti": "1.9.4",
      "class-variance-authority": "^0.7.1",
      "culori": "^4.0.2",
-@@ -72,6 +75,7 @@
+@@ -76,6 +79,7 @@
      "jsonc-parser": "3.3.1",
      "jszip": "3.10.1",
      "katex": "^0.18.2",
 +    "kicad-to-circuit-json": "0.0.155",
      "lucide-react": "^0.564.0",
-     "mdast-util-from-markdown": "^2.0.3",
-     "micromark-util-combine-extensions": "^2.0.1",
-@@ -112,6 +116,7 @@
-     "@vitest/browser-playwright": "5.0.5",
+     "parse5": "8.0.1",
+     "pdfjs-dist": "6.4.299",
+@@ -109,6 +113,7 @@
+     "@vitest/browser-playwright": "5.1.1",
      "compression": "^1.8.2",
-     "gt": "2.27.0",
+     "gt": "3.0.0-samsara.16",
 +    "jsdom": "^30.0.1",
-     "micromark-util-types": "catalog:",
      "oxc-transform-react": "~0.152.0",
      "playwright": "1.64.1",
+     "tailwindcss": "^4.0.0",

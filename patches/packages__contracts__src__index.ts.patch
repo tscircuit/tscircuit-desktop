@@ -1,10 +1,10 @@
 Export the shared CircuitHub account and quoting contracts used by desktop and web.
 
 diff --git a/packages/contracts/src/index.ts b/packages/contracts/src/index.ts
-index 8dd47df33a21f59719d57d18d353881c4e388ba1..182eb2020ed6a8695093e6bbf5ee5011211aa660 100644
+index 173ed7064319c1d1b0b6d52ec3b24463c2867935..9044bed2f951a88f8647ef9b577a823726e314c9 100644
 --- a/packages/contracts/src/index.ts
 +++ b/packages/contracts/src/index.ts
-@@ -73,3 +73,5 @@ export * from "./secretRequest.ts";
+@@ -79,3 +79,5 @@ export * from "./agentFeedback.ts";
  export * from "./secretReference.ts";
  export * from "./settingsSecretValue.ts";
  export * from "./clientRpcPermissions.ts";

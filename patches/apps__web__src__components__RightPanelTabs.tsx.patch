@@ -1,10 +1,10 @@
 Lists Circuit, Order and CircuitHub in the empty-panel launcher and the "+" menu, and gives each tab its title and icon. The pieces come from apps/web/src/tscircuit/.
 
 diff --git a/apps/web/src/components/RightPanelTabs.tsx b/apps/web/src/components/RightPanelTabs.tsx
-index b08f5031903c86d04be86f84e1a7d7d20beacd5d..70555c9670c97325342dda347054f19d9dfe18d3 100644
+index 6008685dfe95ac7e8d281d2170cdacbb8b8734cb..3a497c0d0ca89bfa469bbfd744bae88c2f2be0c5 100644
 --- a/apps/web/src/components/RightPanelTabs.tsx
 +++ b/apps/web/src/components/RightPanelTabs.tsx
-@@ -44,6 +44,7 @@ import {
+@@ -55,6 +55,7 @@ import {
    Files,
    Globe2,
    MessagesSquare,
@@ -12,16 +12,16 @@ index b08f5031903c86d04be86f84e1a7d7d20beacd5d..70555c9670c97325342dda347054f19d
    Plus,
    TerminalSquare,
    Volume2Icon,
-@@ -106,6 +107,8 @@ import { resolvePullRequestState } from "./pullRequest/pullRequestPresentation";
- import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
- import { observeResize } from "~/lib/observeResize";
- import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
+@@ -130,6 +131,8 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+ export interface RightPanelTabsHandle {
+   closeSelectedTabs: () => boolean;
+ }
 +import { circuitTabTitle } from "~/tscircuit/circuitSurface";
 +import { CircuitTabIcon, OrderTabIcon, tscircuitSurfaceActions } from "~/tscircuit/surfaceTabs";
  
  export interface RightPanelTabsProps {
-   mode: PreviewPanelMode;
-@@ -140,6 +143,8 @@ export interface RightPanelTabsProps {
+   ref?: Ref<RightPanelTabsHandle>;
+@@ -173,6 +176,8 @@ export interface RightPanelTabsProps {
    onAddTerminal: () => void;
    onAddDiff: () => void;
    onAddFiles: () => void;
@@ -30,7 +30,7 @@ index b08f5031903c86d04be86f84e1a7d7d20beacd5d..70555c9670c97325342dda347054f19d
    onAddPullRequest: () => void;
    onAddPullRequests: () => void;
    onAddDevice: () => void;
-@@ -321,6 +326,8 @@ function RightPanelEmptyState(props: {
+@@ -357,6 +362,8 @@ function RightPanelEmptyState(props: {
    onAddTerminal: () => void;
    onAddDiff: () => void;
    onAddFiles: () => void;
@@ -39,33 +39,35 @@ index b08f5031903c86d04be86f84e1a7d7d20beacd5d..70555c9670c97325342dda347054f19d
    onAddPullRequest: () => void;
    onAddPullRequests: () => void;
    onAddDevice: () => void;
-@@ -363,6 +370,7 @@ function RightPanelEmptyState(props: {
-       disabledReason: SURFACE_UNAVAILABLE_HINTS.files,
+@@ -401,6 +408,7 @@ function RightPanelEmptyState(props: {
+       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.files),
        onClick: props.onAddFiles,
      },
 +    ...tscircuitSurfaceActions(props.onAddTscircuitTab),
      {
-       label: "Diff",
+       label: msg("Diff"),
        icon: FileDiff,
-@@ -596,6 +604,14 @@ function surfaceTitle(
-       return surface.title ?? surface.target?.name ?? "Device";
-     case "side-chat":
-       return "Side chat";
+@@ -649,6 +657,16 @@ function surfaceTitle(
+       return surface.title;
+     case "linked-thread":
+       return linkedThreadTitle(surface, resolve(msg`Thread on ${{ label: surface.label }}`));
 +    case "circuit":
 +      return circuitTabTitle(surface);
 +    case "placement":
-+      return `Placement · ${surface.relativePath.split(/[\\/]/).at(-1)}`;
++      return resolve(
++        msg`Placement · ${{ value0: String(surface.relativePath.split(/[\\/]/).at(-1)) }}`,
++      );
 +    case "order":
-+      return "Order";
++      return resolve(msg("Order"));
 +    case "circuithub":
 +      return "CircuitHub";
      case "preview": {
        const snapshot = surface.resourceId ? sessions[surface.resourceId] : null;
-       if (!snapshot || snapshot.navStatus._tag === "Idle") return "Browser";
-@@ -686,6 +702,13 @@ function SurfaceIcon({
-       return <PullRequestGlyph.link className="size-3 shrink-0" />;
-     case "side-chat":
-       return <SideChatTabIcon environmentId={environmentId} threadId={surface.threadId} />;
+       if (!snapshot || snapshot.navStatus._tag === "Idle") return resolve(msg("Browser"));
+@@ -745,6 +763,13 @@ function SurfaceIcon({
+       return <MessagesSquare className="size-3 shrink-0" />;
+     case "workflow-run":
+       return <WorkflowIcon className="size-3 shrink-0" />;
 +    case "circuit":
 +      return <CircuitTabIcon />;
 +    case "placement":
@@ -76,15 +78,15 @@ index b08f5031903c86d04be86f84e1a7d7d20beacd5d..70555c9670c97325342dda347054f19d
      case "device":
        return surface.target?.platform === "ios" ? (
          <AppleIcon className="size-3 shrink-0" />
-@@ -1122,6 +1145,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
-       disabledReason: SURFACE_DISABLED_REASONS.files,
+@@ -1304,6 +1329,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
+       disabledReason: messages(SURFACE_DISABLED_REASONS.files),
        onClick: props.onAddFiles,
      },
 +    ...tscircuitSurfaceActions(props.onAddTscircuitTab),
      {
-       label: "Diff",
+       label: msg("Diff"),
        icon: FileDiff,
-@@ -1545,6 +1569,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
+@@ -1848,6 +1874,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
              onAddTerminal={props.onAddTerminal}
              onAddDiff={props.onAddDiff}
              onAddFiles={props.onAddFiles}

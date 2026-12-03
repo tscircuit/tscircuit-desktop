@@ -1,3 +1,5 @@
+import { msg } from "gt-react";
+import { m, type MessageResolver } from "~/i18n/messages";
 /**
  * tscircuit desktop: the views in the Circuit tab's header, which of them a
  * file has something to show in, and which one is on screen.
@@ -18,14 +20,14 @@ export type CircuitViewId = "source" | RenderedViewId;
 export type CircuitScreen = CircuitViewId | "errors";
 
 const CIRCUIT_VIEWS: ReadonlyArray<{ readonly id: CircuitViewId; readonly label: string }> = [
-  { id: "source", label: "Source" },
+  { id: "source", label: msg("Source") },
   { id: "pcb", label: "PCB" },
-  { id: "schematic", label: "Schematic" },
+  { id: "schematic", label: msg("Schematic") },
   { id: "cad", label: "3D" },
-  { id: "system", label: "System" },
+  { id: "system", label: msg("System") },
   { id: "bom", label: "BOM" },
-  { id: "drawing", label: "Drawings" },
-  { id: "analog_simulation", label: "Simulation" },
+  { id: "drawing", label: msg("Drawings") },
+  { id: "analog_simulation", label: msg("Simulation") },
 ];
 
 const RENDERED_VIEWS: ReadonlyArray<RenderedViewId> = [
@@ -218,10 +220,7 @@ export const initialCircuitPanelState = (preferred: CircuitViewId): CircuitPanel
   preferred,
 });
 
-export const viewStateForFile = (
-  state: CircuitPanelState,
-  file: string | null,
-): CircuitViewState =>
+export const viewStateForFile = (state: CircuitPanelState, file: string | null): CircuitViewState =>
   state.file === file ? state.view : initialCircuitViewState(state.preferred);
 
 export function circuitPanelReducer(
@@ -249,9 +248,15 @@ export function unmutedViews(state: CircuitViewState): ReadonlySet<RenderedViewI
 }
 
 /** The views with a tab in the header, in order. */
-export function viewTabs(state: CircuitViewState): typeof CIRCUIT_VIEWS {
+export function viewTabs(
+  state: CircuitViewState,
+  resolve: MessageResolver = m,
+): typeof CIRCUIT_VIEWS {
   const shown = state.counts !== null && viewsWithContent(state.counts).has(TAB_ONLY_WITH_CONTENT);
-  return shown ? CIRCUIT_VIEWS : CIRCUIT_VIEWS.filter((view) => view.id !== TAB_ONLY_WITH_CONTENT);
+  const tabs = shown
+    ? CIRCUIT_VIEWS
+    : CIRCUIT_VIEWS.filter((view) => view.id !== TAB_ONLY_WITH_CONTENT);
+  return tabs.map((view) => ({ ...view, label: resolve(view.label) }));
 }
 
 export interface ViewHelp {
@@ -273,30 +278,34 @@ const BOARD_EXAMPLE = `export default () => (
 
 export const VIEW_HELP: Readonly<Record<StandingViewId, ViewHelp>> = {
   pcb: {
-    title: "This file has nothing to place on a PCB",
-    description:
+    title: msg("This file has nothing to place on a PCB"),
+    description: msg(
       "The PCB view draws the footprints of the parts in the file, and the <board> around them if there is one. Add parts and give each one a footprint.",
+    ),
     example: BOARD_EXAMPLE,
     prompt: "Add TSX parts with footprints to populate the PCB view",
   },
   schematic: {
-    title: "This file has no schematic",
-    description:
+    title: msg("This file has no schematic"),
+    description: msg(
       "The Schematic view draws the parts in the file and the traces between them. Add parts such as <resistor> or <chip> and connect them with <trace>.",
+    ),
     example: BOARD_EXAMPLE,
     prompt: "Add TSX parts and traces to populate the Schematic view",
   },
   cad: {
-    title: "This file has no board to show in 3D",
-    description:
+    title: msg("This file has no board to show in 3D"),
+    description: msg(
       "The 3D view builds a model from a <board> and the footprints of the parts on it. Wrap your parts in a board and give each one a footprint.",
+    ),
     example: BOARD_EXAMPLE,
     prompt: "Add a TSX <board> with parts and footprints to populate the 3D view",
   },
   system: {
-    title: "This file has no system diagram",
-    description:
+    title: msg("This file has no system diagram"),
+    description: msg(
       "The System view is a block diagram of what the circuit does. Add a <systemblock.page> with a block for each function and the connections between them. It can stand alone or sit inside a board.",
+    ),
     example: `import { systemblock } from "tscircuit"
 
 export default () => (
@@ -309,15 +318,16 @@ export default () => (
     prompt: "Add TSX systemblock elements to populate the System view",
   },
   bom: {
-    title: "This file has no parts to list",
-    description:
+    title: msg("This file has no parts to list"),
+    description: msg(
       "The BOM view lists the parts to buy: one row for each part that is placed, with its value and footprint. Add parts and give each one a footprint.",
+    ),
     example: BOARD_EXAMPLE,
     prompt: "Add TSX parts with footprints to populate the BOM view",
   },
   analog_simulation: {
-    title: "This file has no analog simulation",
-    description: "Add an analog simulation, a source, and a probe to see the results here.",
+    title: msg("This file has no analog simulation"),
+    description: msg("Add an analog simulation, a source, and a probe to see the results here."),
     example: `export default () => (
   <board routingDisabled>
     <voltagesource name="V1" voltage="5V" />

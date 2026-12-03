@@ -1,3 +1,5 @@
+import { m } from "~/i18n/messages";
+import { msg, useMessages, T } from "gt-react";
 import type {
   CircuithubAccount,
   CircuithubWorkspace,
@@ -52,8 +54,8 @@ import {
 
 const CLASSIFICATIONS = [
   { value: "EAR99", label: "EAR99" },
-  { value: "NotExportControlled", label: "Not export controlled" },
-  { value: "other", label: "Other classification (ECCN)" },
+  { value: "NotExportControlled", label: msg("Not export controlled") },
+  { value: "other", label: msg("Other classification (ECCN)") },
 ];
 const WORKSPACE_KEY = "tscircuit-desktop:circuithub-workspace";
 const ACCOUNT: CircuithubAccount = {
@@ -76,6 +78,7 @@ export function CircuithubQuotePanel(props: {
   readonly ready: boolean;
   readonly files: () => Promise<OrderFileContents>;
 }) {
+  const resolveMessage = useMessages();
   const now = useNowSecond();
   const nativeApi = window.desktopBridge?.circuithub;
   const api = nativeApi ?? requestCircuithubBrowser;
@@ -166,7 +169,9 @@ export function CircuithubQuotePanel(props: {
       })
       .catch((error: unknown) => {
         if (!disposed)
-          setHistoryError(error instanceof Error ? error.message : "Could not load saved quotes.");
+          setHistoryError(
+            error instanceof Error ? error.message : m(msg("Could not load saved quotes.")),
+          );
       })
       .finally(() => {
         if (!disposed) setLoadingHistory(false);
@@ -190,7 +195,7 @@ export function CircuithubQuotePanel(props: {
       setHistoryError(
         error instanceof Error
           ? error.message
-          : "Quote received, but saving to the project failed.",
+          : m(msg("Quote received, but saving to the project failed.")),
       );
       return false;
     }
@@ -229,7 +234,11 @@ export function CircuithubQuotePanel(props: {
       } catch {
         if (!disposed)
           setError(
-            "Could not access CircuitHub account settings. Check your workspace connection and account-management permissions.",
+            m(
+              msg(
+                "Could not access CircuitHub account settings. Check your workspace connection and account-management permissions.",
+              ),
+            ),
           );
       }
       reading = false;
@@ -259,7 +268,7 @@ export function CircuithubQuotePanel(props: {
         setAccount(response.account);
         setLoadingWorkspaces(false);
         if (!response.ok) {
-          setWorkspaceError(response.error ?? "Could not load your CircuitHub workspaces.");
+          setWorkspaceError(response.error ?? m(msg("Could not load your CircuitHub workspaces.")));
           return;
         }
         const choices = response.workspaces ?? [];
@@ -270,7 +279,9 @@ export function CircuithubQuotePanel(props: {
         if (!disposed) {
           setLoadingWorkspaces(false);
           setWorkspaceError(
-            error instanceof Error ? error.message : "Could not load your CircuitHub workspaces.",
+            error instanceof Error
+              ? error.message
+              : m(msg("Could not load your CircuitHub workspaces.")),
           );
         }
       });
@@ -291,7 +302,9 @@ export function CircuithubQuotePanel(props: {
     if (!response.ok && !response.quote) {
       if (response.errorCode === "project_name_conflict") {
         setNameError(
-          "A project with this name already exists in this workspace. Choose another name.",
+          resolveMessage(
+            msg("A project with this name already exists in this workspace. Choose another name."),
+          ),
         );
         setNamingProject(true);
       }
@@ -314,7 +327,9 @@ export function CircuithubQuotePanel(props: {
         setWorkspaceError(null);
       }
     } catch (error) {
-      setError(error instanceof Error ? error.message : "CircuitHub sign-in failed.");
+      setError(
+        error instanceof Error ? error.message : resolveMessage(msg("CircuitHub sign-in failed.")),
+      );
     }
   };
   const getQuote = async (refresh: boolean) => {
@@ -427,52 +442,70 @@ export function CircuithubQuotePanel(props: {
       await requestPrices();
     } catch (error) {
       if (attempt === quoteAttempt.current || attempt === cancelledAttempt.current)
-        setError(error instanceof Error ? error.message : "CircuitHub could not quote this board.");
+        setError(
+          error instanceof Error
+            ? error.message
+            : resolveMessage(msg("CircuitHub could not quote this board.")),
+        );
     }
     if (attempt === quoteAttempt.current || attempt === cancelledAttempt.current) setBusy(false);
   };
 
   return (
-    <section aria-label="CircuitHub manufacturing" className="flex min-w-0 flex-col gap-6">
+    <section
+      aria-label={resolveMessage(msg("CircuitHub manufacturing"))}
+      className="flex min-w-0 flex-col gap-6"
+    >
       {props.history ? (
         <section
           className="space-y-3 rounded-xl border bg-card p-5"
-          aria-label="Saved CircuitHub quotes"
+          aria-label={resolveMessage(msg("Saved CircuitHub quotes"))}
         >
           <label className="block text-sm font-medium" htmlFor={`${id}-history`}>
-            Saved quotes
+            <T>Saved quotes</T>
           </label>
           <Select
             value={selectedSavedId}
             disabled={busy || loadingHistory || unsavedQuote !== null}
             items={savedQuotes.map((record) => ({
               value: record.id,
-              label: `${record.sourceFile} · ${record.sourceFile} · {record.savedAt} · Project ${record.result.projectId} · Revision ${record.result.revisionId} · ${record.result.quotes.map((quote) => quote.quantity).join(", ")} boards`,
+              label: resolveMessage(
+                msg`${{ value0: String(record.sourceFile) }} · ${{ value1: String(record.sourceFile) }} · {record.savedAt} · Project ${{ value2: String(record.result.projectId) }} · Revision ${{ value3: String(record.result.revisionId) }} · ${{ value4: String(record.result.quotes.map((quote) => quote.quantity).join(", ")) }} boards`,
+              ),
             }))}
             onValueChange={(value) => {
               const record = savedQuotes.find((saved) => saved.id === value);
               if (record) restoreQuote(record);
             }}
           >
-            <SelectTrigger id={`${id}-history`} aria-label="Saved quotes">
+            <SelectTrigger id={`${id}-history`} aria-label={resolveMessage(msg("Saved quotes"))}>
               <SelectValue
-                placeholder={loadingHistory ? "Loading saved quotes…" : "No saved quotes yet"}
+                placeholder={
+                  loadingHistory
+                    ? resolveMessage(msg("Loading saved quotes…"))
+                    : resolveMessage(msg("No saved quotes yet"))
+                }
               />
             </SelectTrigger>
             <SelectPopup>
               {savedQuotes.map((record) => (
                 <SelectItem key={record.id} value={record.id}>
-                  {record.sourceFile} · {record.savedAt} · Project {record.result.projectId} ·
-                  Revision {record.result.revisionId} ·{" "}
+                  {record.sourceFile} · {record.savedAt}
+                  <T> · Project </T>
+                  {record.result.projectId}
+                  <T> · Revision </T>
+                  {record.result.revisionId} ·{" "}
                   {record.result.quotes.map((quote) => quote.quantity).join(", ")} boards
                 </SelectItem>
               ))}
             </SelectPopup>
           </Select>
           <p className="text-xs text-muted-foreground">
-            Saved with this project in .circuithub-quotes/. Refresh prices for the selected
-            revision, or quote a new revision to upload the current design. Account credentials are
-            never saved here.
+            <T>
+              Saved with this project in .circuithub-quotes/. Refresh prices for the selected
+              revision, or quote a new revision to upload the current design. Account credentials
+              are never saved here.
+            </T>
           </p>
           {historyError ? (
             <p role="alert" className="text-xs text-destructive">
@@ -486,7 +519,7 @@ export function CircuithubQuotePanel(props: {
               disabled={busy}
               onClick={() => void persistQuote(unsavedQuote)}
             >
-              Retry saving quote
+              <T>Retry saving quote</T>
             </Button>
           ) : (
             <Button
@@ -495,7 +528,7 @@ export function CircuithubQuotePanel(props: {
               disabled={busy || loadingHistory}
               onClick={() => setHistoryRefresh((value) => value + 1)}
             >
-              Reload saved quotes
+              <T>Reload saved quotes</T>
             </Button>
           )}
         </section>
@@ -512,18 +545,22 @@ export function CircuithubQuotePanel(props: {
             }}
           >
             <DialogHeader>
-              <DialogTitle>Name your CircuitHub project</DialogTitle>
+              <DialogTitle>
+                <T>Name your CircuitHub project</T>
+              </DialogTitle>
               <DialogDescription>
-                Choose a name that is unique in this CircuitHub workspace.
+                <T>Choose a name that is unique in this CircuitHub workspace.</T>
               </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-2 px-6 py-3">
-              <label htmlFor={`${id}-project-title`}>CircuitHub project name</label>
+              <label htmlFor={`${id}-project-title`}>
+                <T>CircuitHub project name</T>
+              </label>
               <Input
                 id={`${id}-project-title`}
                 value={projectTitle}
                 maxLength={100}
-                placeholder="For example, Motor controller v2"
+                placeholder={resolveMessage(msg("For example, Motor controller v2"))}
                 autoFocus
                 aria-invalid={nameError !== null}
                 aria-describedby={nameError ? `${id}-name-error` : undefined}
@@ -540,10 +577,10 @@ export function CircuithubQuotePanel(props: {
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setNamingProject(false)}>
-                Cancel
+                <T>Cancel</T>
               </Button>
               <Button type="submit" disabled={!projectTitle.trim() || busy || !props.ready}>
-                Create project and get quote
+                <T>Create project and get quote</T>
               </Button>
             </DialogFooter>
           </form>
@@ -561,14 +598,16 @@ export function CircuithubQuotePanel(props: {
             </div>
             <div>
               <h3 id={`${id}-account-title`} className="font-medium text-sm">
-                CircuitHub account
+                <T>CircuitHub account</T>
               </h3>
               <p className="mt-1 text-xs text-muted-foreground">
                 {account.connected
-                  ? `Signed in${account.displayName ? ` as ${account.displayName}` : ""}`
+                  ? resolveMessage(
+                      msg`Signed in${{ value0: String(account.displayName ? ` as ${account.displayName}` : "") }}`,
+                    )
                   : account.loginPending
-                    ? "Waiting for authorization in your browser"
-                    : "Connect your account to get manufacturing quotes"}
+                    ? resolveMessage(msg("Waiting for authorization in your browser"))
+                    : resolveMessage(msg("Connect your account to get manufacturing quotes"))}
               </p>
             </div>
           </div>
@@ -576,7 +615,7 @@ export function CircuithubQuotePanel(props: {
             {account.connected ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-success/20 bg-success/10 px-2.5 py-1 text-xs text-success-foreground">
                 <CheckCircle2Icon aria-hidden className="size-3" />
-                Connected
+                <T>Connected</T>
               </span>
             ) : null}
             {account.connected ? (
@@ -586,15 +625,15 @@ export function CircuithubQuotePanel(props: {
                 disabled={busy || account.progress !== null}
                 onClick={() => void accountAction("logout")}
               >
-                Disconnect
+                <T>Disconnect</T>
               </Button>
             ) : account.loginPending ? (
               <Button variant="outline" size="sm" onClick={() => void accountAction("cancel")}>
-                Cancel sign-in
+                <T>Cancel sign-in</T>
               </Button>
             ) : (
               <Button size="sm" onClick={() => void accountAction("login")}>
-                Sign in to CircuitHub
+                <T>Sign in to CircuitHub</T>
               </Button>
             )}
           </div>
@@ -602,8 +641,10 @@ export function CircuithubQuotePanel(props: {
         {browserMode && account.loginPending && authorizationUrl ? (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/20 px-5 py-4">
             <p className="max-w-md text-xs text-muted-foreground">
-              Approve access in your browser. This tab connects automatically when authorization is
-              complete.
+              <T>
+                Approve access in your browser. This tab connects automatically when authorization
+                is complete.
+              </T>
             </p>
             <a
               href={authorizationUrl}
@@ -611,7 +652,7 @@ export function CircuithubQuotePanel(props: {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
             >
-              Authorize CircuitHub
+              <T>Authorize CircuitHub</T>
               <ExternalLinkIcon aria-hidden className="size-3.5" />
             </a>
           </div>
@@ -620,8 +661,8 @@ export function CircuithubQuotePanel(props: {
           <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3 text-xs text-muted-foreground">
             <span>
               {readOnly
-                ? "Read-only access · Engineering access is needed for quotes"
-                : "Engineering access · Quotes only; no orders are placed"}
+                ? resolveMessage(msg("Read-only access · Engineering access is needed for quotes"))
+                : resolveMessage(msg("Engineering access · Quotes only; no orders are placed"))}
             </span>
             <a
               href="https://app.circuithub.com/"
@@ -629,20 +670,30 @@ export function CircuithubQuotePanel(props: {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 hover:text-foreground"
             >
-              Open CircuitHub dashboard
+              <T>Open CircuitHub dashboard</T>
               <ExternalLinkIcon aria-hidden className="size-3" />
             </a>
             {!account.persistent ? (
               <p className="w-full text-xs">
                 {browserMode
-                  ? "Connected for this workspace session. Sign in again if the workspace restarts."
-                  : "Your OS keychain is unavailable. This connection lasts until you close the app."}
+                  ? resolveMessage(
+                      msg(
+                        "Connected for this workspace session. Sign in again if the workspace restarts.",
+                      ),
+                    )
+                  : resolveMessage(
+                      msg(
+                        "Your OS keychain is unavailable. This connection lasts until you close the app.",
+                      ),
+                    )}
               </p>
             ) : null}
             {readOnly ? (
               <p className="w-full">
-                Enable Engineering access under CircuitHub Settings → Connected apps, then reconnect
-                to request quotes.
+                <T>
+                  Enable Engineering access under CircuitHub Settings → Connected apps, then
+                  reconnect to request quotes.
+                </T>
               </p>
             ) : null}
           </div>
@@ -657,10 +708,10 @@ export function CircuithubQuotePanel(props: {
           <CircuitBoardIcon aria-hidden className="size-4 text-muted-foreground" />
           <div>
             <h3 id={`${id}-settings-title`} className="font-medium text-sm">
-              Quote details
+              <T>Quote details</T>
             </h3>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Choose where to upload your board and compare production quantities.
+              <T>Choose where to upload your board and compare production quantities.</T>
             </p>
           </div>
         </div>
@@ -670,7 +721,9 @@ export function CircuithubQuotePanel(props: {
               {" "}
               <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
                 <div className="flex flex-col gap-2">
-                  <label htmlFor={`${id}-workspace`}>Workspace</label>
+                  <label htmlFor={`${id}-workspace`}>
+                    <T>Workspace</T>
+                  </label>
                   <Select
                     value={
                       workspaces.some((choice) => choice.slug === workspace) ? workspace : null
@@ -685,16 +738,19 @@ export function CircuithubQuotePanel(props: {
                     }))}
                     onValueChange={(value) => setWorkspace(value ?? "")}
                   >
-                    <SelectTrigger id={`${id}-workspace`} aria-label="Workspace">
+                    <SelectTrigger
+                      id={`${id}-workspace`}
+                      aria-label={resolveMessage(msg("Workspace"))}
+                    >
                       <SelectValue
                         placeholder={
                           loadingWorkspaces
-                            ? "Loading workspaces…"
+                            ? resolveMessage(msg("Loading workspaces…"))
                             : workspaceError
-                              ? "Couldn't load workspaces"
+                              ? resolveMessage(msg("Couldn't load workspaces"))
                               : workspaces.length === 0
-                                ? "No workspaces available"
-                                : "Choose a workspace"
+                                ? resolveMessage(msg("No workspaces available"))
+                                : resolveMessage(msg("Choose a workspace"))
                         }
                       />
                     </SelectTrigger>
@@ -714,7 +770,9 @@ export function CircuithubQuotePanel(props: {
                     disabled={busy || loadingWorkspaces}
                     onClick={() => setWorkspaceRefresh((value) => value + 1)}
                   >
-                    {workspaceError ? "Retry loading workspaces" : "Refresh workspaces"}
+                    {workspaceError
+                      ? resolveMessage(msg("Retry loading workspaces"))
+                      : resolveMessage(msg("Refresh workspaces"))}
                   </Button>
                   {workspaceError ? (
                     <p role="alert" className="text-xs">
@@ -722,12 +780,12 @@ export function CircuithubQuotePanel(props: {
                     </p>
                   ) : !loadingWorkspaces && workspaces.length === 0 ? (
                     <p className="text-muted-foreground text-xs">
-                      Create or join a workspace in CircuitHub, then refresh this list.
+                      <T>Create or join a workspace in CircuitHub, then refresh this list.</T>
                     </p>
                   ) : null}
                 </div>
                 <label className="flex flex-col gap-2" htmlFor={`${id}-quantities`}>
-                  Board quantities
+                  <T>Board quantities</T>
                   <Input
                     id={`${id}-quantities`}
                     value={quantities}
@@ -737,7 +795,7 @@ export function CircuithubQuotePanel(props: {
                   />
                 </label>
                 <label className="flex flex-col gap-2" htmlFor={`${id}-project`}>
-                  Existing project ID (optional)
+                  <T>Existing project ID (optional)</T>
                   <Input
                     id={`${id}-project`}
                     value={projectId}
@@ -747,22 +805,30 @@ export function CircuithubQuotePanel(props: {
                   />
                 </label>
                 <div className="flex flex-col gap-2">
-                  <label htmlFor={`${id}-classification`}>Export classification</label>
+                  <label htmlFor={`${id}-classification`}>
+                    <T>Export classification</T>
+                  </label>
                   <Select
                     value={classificationChoice}
-                    items={CLASSIFICATIONS}
+                    items={CLASSIFICATIONS.map((choice) => ({
+                      ...choice,
+                      label: resolveMessage(choice.label),
+                    }))}
                     disabled={busy}
                     onValueChange={(value) => {
                       if (value !== null) setClassificationChoice(value);
                     }}
                   >
-                    <SelectTrigger id={`${id}-classification`} aria-label="Export classification">
+                    <SelectTrigger
+                      id={`${id}-classification`}
+                      aria-label={resolveMessage(msg("Export classification"))}
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectPopup>
                       {CLASSIFICATIONS.map((choice) => (
                         <SelectItem key={choice.value} value={choice.value}>
-                          {choice.label}
+                          {resolveMessage(choice.label)}
                         </SelectItem>
                       ))}
                     </SelectPopup>
@@ -770,13 +836,13 @@ export function CircuithubQuotePanel(props: {
                   {classificationChoice === "other" ? (
                     <>
                       <label htmlFor={`${id}-custom-classification`}>
-                        Custom export classification
+                        <T>Custom export classification</T>
                       </label>
                       <Input
                         id={`${id}-custom-classification`}
                         value={customClassification}
                         onChange={(event) => setCustomClassification(event.target.value)}
-                        placeholder="ECCN, for example 3A001"
+                        placeholder={resolveMessage(msg("ECCN, for example 3A001"))}
                         disabled={busy}
                       />
                     </>
@@ -784,13 +850,17 @@ export function CircuithubQuotePanel(props: {
                 </div>
               </div>
               <p className="text-muted-foreground text-xs leading-relaxed">
-                Your complete KiCad design is uploaded to the selected workspace. Requesting a quote
-                does not place an order.
+                <T>
+                  Your complete KiCad design is uploaded to the selected workspace. Requesting a
+                  quote does not place an order.
+                </T>
               </p>
               {!props.ready ? (
                 <p className="text-muted-foreground text-xs">
-                  Wait for the board to finish building and resolve its errors before requesting a
-                  quote.
+                  <T>
+                    Wait for the board to finish building and resolve its errors before requesting a
+                    quote.
+                  </T>
                 </p>
               ) : null}
               <div className="flex flex-wrap items-center gap-2">
@@ -814,7 +884,9 @@ export function CircuithubQuotePanel(props: {
                     } else void getQuote(false);
                   }}
                 >
-                  {projectId ? "Quote new revision" : "Get quote"}
+                  {projectId
+                    ? resolveMessage(msg("Quote new revision"))
+                    : resolveMessage(msg("Get quote"))}
                 </Button>
                 {result ? (
                   <Button
@@ -829,17 +901,17 @@ export function CircuithubQuotePanel(props: {
                     }
                     onClick={() => void getQuote(true)}
                   >
-                    Refresh prices
+                    <T>Refresh prices</T>
                   </Button>
                 ) : null}
                 {busy || account.progress !== null ? (
                   <>
                     <Spinner className="size-4" />
                     <span className="text-muted-foreground text-xs">
-                      {account.progress ?? "Preparing quote"}
+                      {account.progress ?? resolveMessage(msg("Preparing quote"))}
                     </span>
                     <Button size="sm" variant="ghost" onClick={() => void accountAction("cancel")}>
-                      Cancel
+                      <T>Cancel</T>
                     </Button>
                   </>
                 ) : null}
@@ -847,14 +919,16 @@ export function CircuithubQuotePanel(props: {
             </>
           ) : (
             <p className="py-3 text-sm text-muted-foreground">
-              Sign in to select a workspace and prepare your quote.
+              <T>Sign in to select a workspace and prepare your quote.</T>
             </p>
           )}
         </div>
       </section>
       {error ? (
         <Alert variant="error">
-          <AlertTitle>CircuitHub needs attention</AlertTitle>
+          <AlertTitle>
+            <T>CircuitHub needs attention</T>
+          </AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -868,26 +942,35 @@ export function CircuithubQuotePanel(props: {
             <PackageIcon aria-hidden className="size-4 text-muted-foreground" />
             <div>
               <h3 id={`${id}-results-title`} className="font-medium text-sm">
-                Manufacturing quotes
+                <T>Manufacturing quotes</T>
               </h3>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {result
-                  ? `Project ${result.quote.projectId} · revision ${result.quote.revisionId}`
-                  : "Compare pricing, production services, and ship dates"}
+                  ? resolveMessage(
+                      msg`Project ${{ value0: String(result.quote.projectId) }} · revision ${{ value1: String(result.quote.revisionId) }}`,
+                    )
+                  : resolveMessage(msg("Compare pricing, production services, and ship dates"))}
               </p>
             </div>
           </div>
           {result ? (
             <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
-              {result.quote.camReady ? "Board checks complete" : "Board checks pending"}
+              {result.quote.camReady
+                ? resolveMessage(msg("Board checks complete"))
+                : resolveMessage(msg("Board checks pending"))}
             </span>
           ) : null}
         </div>
         {result?.quote.pendingQuantities?.length ? (
           <p role="status" className="border-b bg-warning/10 px-5 py-3 text-xs">
-            Saved revision {result.quote.revisionId}. Prices still needed for{" "}
-            {result.quote.pendingQuantities.join(", ")} boards. Set these quantities and use Refresh
-            prices to continue without uploading again.
+            <T>Saved revision </T>
+            {result.quote.revisionId}
+            <T>. Prices still needed for</T> {result.quote.pendingQuantities.join(", ")}
+            <T>
+              {" "}
+              boards. Set these quantities and use Refresh prices to continue without uploading
+              again.
+            </T>
           </p>
         ) : null}
         {stale ? (
@@ -895,8 +978,10 @@ export function CircuithubQuotePanel(props: {
             role="status"
             className="border-b bg-warning/10 px-5 py-3 text-xs text-warning-foreground"
           >
-            Quote is for an earlier version of this board. Quote a new revision to include your
-            latest changes.
+            <T>
+              Quote is for an earlier version of this board. Quote a new revision to include your
+              latest changes.
+            </T>
           </div>
         ) : null}
         {result &&
@@ -907,42 +992,46 @@ export function CircuithubQuotePanel(props: {
               !isCircuithubPriceReady(result.quote.camReady, quote.status),
           )) ? (
           <p role="status" className="border-b bg-muted/30 px-5 py-3 text-xs text-muted-foreground">
-            Preliminary prices: CircuitHub has not confirmed completed checks and pricing for all
-            quotes. Prices may change. Refresh for updated prices.
+            <T>
+              Preliminary prices: CircuitHub has not confirmed completed checks and pricing for all
+              quotes. Prices may change. Refresh for updated prices.
+            </T>
           </p>
         ) : null}
         <div
           className="overflow-x-auto"
           role="region"
-          aria-label="Manufacturing quote comparison"
+          aria-label={resolveMessage(msg("Manufacturing quote comparison"))}
           tabIndex={0}
         >
           <table className="w-full min-w-[720px] text-left text-sm">
             <caption className="sr-only">
-              CircuitHub manufacturing quotes by quantity and service
+              <T>CircuitHub manufacturing quotes by quantity and service</T>
             </caption>
             <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="px-5 py-3 font-medium">
-                  Quantity
+                  <T>Quantity</T>
                 </th>
                 <th scope="col" className="px-4 py-3 font-medium">
-                  Service
+                  <T>Service</T>
                 </th>
                 <th scope="col" className="px-4 py-3 text-right font-medium">
-                  Unit price
+                  <T>Unit price</T>
                 </th>
                 <th scope="col" className="px-4 py-3 text-right font-medium">
-                  Total
+                  <T>Total</T>
                 </th>
                 <th scope="col" className="px-4 py-3 font-medium">
-                  Ships
+                  <T>Ships</T>
                 </th>
                 <th scope="col" className="px-4 py-3 font-medium">
-                  Status
+                  <T>Status</T>
                 </th>
                 <th scope="col" className="px-5 py-3 font-medium">
-                  <span className="sr-only">Review quote</span>
+                  <span className="sr-only">
+                    <T>Review quote</T>
+                  </span>
                 </th>
               </tr>
             </thead>
@@ -957,10 +1046,14 @@ export function CircuithubQuotePanel(props: {
                       <td colSpan={6} className="px-4 py-4 text-xs text-muted-foreground">
                         {quote.status === "manual_quote_required" ? (
                           <div className="space-y-2">
-                            <p className="font-medium text-foreground">Manual quote required</p>
+                            <p className="font-medium text-foreground">
+                              <T>Manual quote required</T>
+                            </p>
                             <p>
-                              Contact CircuitHub for manual review. Requesting this quote again will
-                              not resolve the review.
+                              <T>
+                                Contact CircuitHub for manual review. Requesting this quote again
+                                will not resolve the review.
+                              </T>
                             </p>
                             {(quote.manualQuoteReasons ?? []).map((reason) => (
                               <p key={reason.code}>{reason.message || reason.code}</p>
@@ -968,8 +1061,9 @@ export function CircuithubQuotePanel(props: {
                           </div>
                         ) : (
                           <>
-                            No offers available yet · {quote.status || "Pending"}. Refresh after
-                            CircuitHub finishes processing.
+                            <T>No offers available yet · </T>
+                            {quote.status || resolveMessage(msg("Pending"))}
+                            <T>. Refresh after CircuitHub finishes processing.</T>
                           </>
                         )}
                       </td>
@@ -989,26 +1083,29 @@ export function CircuithubQuotePanel(props: {
                           <td className="px-4 py-4">
                             <div className="font-medium">{offer.service}</div>
                             <div className="mt-1 text-xs text-muted-foreground">
-                              {quoteOrigin(offer.fabricationCountry)}
+                              {quoteOrigin(offer.fabricationCountry, resolveMessage)}
                             </div>
                             <div className="text-xs text-muted-foreground">
-                              {offer.assemblyLine ?? "Assembly line not provided"}
+                              {offer.assemblyLine ??
+                                resolveMessage(msg("Assembly line not provided"))}
                             </div>
                           </td>
                           <td className="whitespace-nowrap px-4 py-4 text-right tabular-nums">
                             {offer.unitPrice
                               ? quotePrice(offer.unitPrice, quote.currency)
-                              : "Not available"}
+                              : resolveMessage(msg("Not available"))}
                           </td>
                           <td className="whitespace-nowrap px-4 py-4 text-right font-semibold tabular-nums">
                             {quotePrice(offer.total, quote.currency)}
                           </td>
                           <td className="whitespace-nowrap px-4 py-4 text-xs text-muted-foreground">
-                            {quoteShipDates(offer)}
+                            {quoteShipDates(offer, resolveMessage)}
                           </td>
                           <td className="px-4 py-4">
                             <span
-                              aria-label={`Quote status: ${quote.status || "unknown"}`}
+                              aria-label={resolveMessage(
+                                msg`Quote status: ${{ value0: String(quote.status || "unknown") }}`,
+                              )}
                               className={cn(
                                 "inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs",
                                 ready
@@ -1017,10 +1114,10 @@ export function CircuithubQuotePanel(props: {
                               )}
                             >
                               {state != null && state !== "current"
-                                ? `Quote ${state}`
+                                ? resolveMessage(msg`Quote ${{ state: String(state) }}`)
                                 : ready
-                                  ? "Prices ready"
-                                  : "Preliminary"}
+                                  ? resolveMessage(msg("Prices ready"))
+                                  : resolveMessage(msg("Preliminary"))}
                             </span>
                           </td>
                           <td className="whitespace-nowrap px-5 py-4 text-right">
@@ -1034,18 +1131,18 @@ export function CircuithubQuotePanel(props: {
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
                               >
-                                Review in CircuitHub
+                                <T>Review in CircuitHub</T>
                                 <ExternalLinkIcon aria-hidden className="size-3" />
                               </a>
                             ) : (
                               <span className="text-xs text-muted-foreground">
                                 {state != null && state !== "current"
-                                  ? `Quote ${state}`
+                                  ? resolveMessage(msg`Quote ${{ state: String(state) }}`)
                                   : !ready
-                                    ? "Awaiting checks"
+                                    ? resolveMessage(msg("Awaiting checks"))
                                     : !quote.orderable
-                                      ? "Not orderable"
-                                      : "No review link"}
+                                      ? resolveMessage(msg("Not orderable"))
+                                      : resolveMessage(msg("No review link"))}
                               </span>
                             )}
                           </td>
@@ -1063,15 +1160,21 @@ export function CircuithubQuotePanel(props: {
                     />
                     <p className="text-sm font-medium">
                       {busy
-                        ? "Preparing your manufacturing quote"
+                        ? resolveMessage(msg("Preparing your manufacturing quote"))
                         : result
-                          ? "Your board is being processed"
-                          : "Your quotes will appear here"}
+                          ? resolveMessage(msg("Your board is being processed"))
+                          : resolveMessage(msg("Your quotes will appear here"))}
                     </p>
                     <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
                       {result
-                        ? "Refresh prices after CircuitHub finishes checking the design."
-                        : "Choose your workspace and quantities, then request a quote to compare manufacturing options."}
+                        ? resolveMessage(
+                            msg("Refresh prices after CircuitHub finishes checking the design."),
+                          )
+                        : resolveMessage(
+                            msg(
+                              "Choose your workspace and quantities, then request a quote to compare manufacturing options.",
+                            ),
+                          )}
                     </p>
                   </td>
                 </tr>
@@ -1086,22 +1189,31 @@ export function CircuithubQuotePanel(props: {
         (result.quote.unresolvedParts.length > 0 ||
           result.quote.quotes.some((quote) => quote.blockers.length > 0)) ? (
           <div className="space-y-2 border-t bg-warning/5 px-5 py-4 text-xs">
-            <h4 className="font-medium">Design needs attention</h4>
+            <h4 className="font-medium">
+              <T>Design needs attention</T>
+            </h4>
             {result.quote.unresolvedParts.length > 0 ? (
-              <p>Parts needing attention: {result.quote.unresolvedParts.join(", ")}</p>
+              <p>
+                <T>Parts needing attention: </T>
+                {result.quote.unresolvedParts.join(", ")}
+              </p>
             ) : null}
             {result.quote.quotes
               .filter((quote) => quote.blockers.length > 0)
               .map((quote) => (
                 <p key={quote.id}>
-                  {quote.quantity} boards · Cannot order yet: {quote.blockers.join(", ")}
+                  {quote.quantity}
+                  <T> boards · Cannot order yet: </T>
+                  {quote.blockers.join(", ")}
                 </p>
               ))}
           </div>
         ) : null}
         <p className="border-t px-5 py-3 text-xs text-muted-foreground">
-          Manufacturing totals exclude shipping and tax. Ship dates are dispatch dates, not delivery
-          dates. Review final availability and pricing in CircuitHub before ordering.
+          <T>
+            Manufacturing totals exclude shipping and tax. Ship dates are dispatch dates, not
+            delivery dates. Review final availability and pricing in CircuitHub before ordering.
+          </T>
         </p>
       </section>
     </section>

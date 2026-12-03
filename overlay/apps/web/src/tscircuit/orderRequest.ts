@@ -1,3 +1,5 @@
+import { m } from "~/i18n/messages";
+import { msg } from "gt-react";
 /**
  * tscircuit desktop: how the Order pane asks the viewer frame for something
  * made from the circuit it last rendered (public/tscircuit-viewer/frame.html).
@@ -53,7 +55,7 @@ export function parseOrderResponse(data: unknown, requestId: string): OrderRespo
   if (data.ok === true) return { ok: true, payload: data };
   return {
     ok: false,
-    message: typeof data.error_message === "string" ? data.error_message : "Unknown error",
+    message: typeof data.error_message === "string" ? data.error_message : m(msg("Unknown error")),
   };
 }
 
