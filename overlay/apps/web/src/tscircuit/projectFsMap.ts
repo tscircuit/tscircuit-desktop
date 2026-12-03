@@ -144,8 +144,15 @@ export function loadProjectFsMap(
 ): Promise<LoadedProject> {
   const query = { ...QUERY_OPTIONS, signal };
   return readProject({
-    list: (directoryPath) =>
-      readWorkspacePreviewDirectory(environmentId, cwd, directoryPath, signal),
+    list: async (directoryPath) => {
+      const listing = await executeAtomQuery(
+        appAtomRegistry,
+        // Always pass a path: without one the server lists the whole indexed tree.
+        projectEnvironment.listEntries({ environmentId, input: { cwd, directoryPath } }),
+        query,
+      );
+      return listing._tag === "Success" ? listing.value : null;
+    },
     read: async (relativePath) => {
       const file = await executeAtomQuery(
         appAtomRegistry,
@@ -289,21 +296,6 @@ export async function readWorkspacePreviewFile(
       environmentId,
       input: { cwd, relativePath, allowMissing: true },
     }),
-    { ...QUERY_OPTIONS, signal },
-  );
-  return result._tag === "Success" ? result.value : null;
-}
-
-export async function readWorkspacePreviewDirectory(
-  environmentId: EnvironmentId,
-  cwd: string,
-  directoryPath: string,
-  signal: AbortSignal,
-): ReturnType<ProjectReader["list"]> {
-  const result = await executeAtomQuery(
-    appAtomRegistry,
-    // Always pass a path: without one the server lists the whole indexed tree.
-    projectEnvironment.listEntries({ environmentId, input: { cwd, directoryPath } }),
     { ...QUERY_OPTIONS, signal },
   );
   return result._tag === "Success" ? result.value : null;

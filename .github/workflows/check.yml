@@ -86,22 +86,6 @@ jobs:
         if: github.event_name == 'pull_request'
         run: node scripts/run.ts --dir apps/web vp test run --project browser tests/tscircuit/CircuithubQuotePanel.browser.test.tsx
 
-      - name: Capture Altium reference casing before and after
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: node scripts/capture-altium-reference-case.ts "$BASE_SHA"
-
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'pull_request'
-        with:
-          name: altium-reference-case-before-after
-          path: |
-            .t3code/apps/web/tests/tscircuit/__screenshots__/altium-reference-case/before.png
-            .t3code/apps/web/tests/tscircuit/__screenshots__/altium-reference-case/after.png
-          if-no-files-found: error
-          retention-days: 14
-
       - name: Capture CircuitHub before and after
         if: github.event_name == 'pull_request'
         run: |

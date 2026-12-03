@@ -1,9 +1,24 @@
 import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
 import { executeAtomQuery, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectListEntriesResult } from "@t3tools/contracts";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { assetEnvironment } from "~/state/assets";
 import { readPreparedConnection } from "~/state/session";
+import { projectEnvironment } from "~/state/projects";
+
+export async function readAltiumDirectory(
+  environmentId: EnvironmentId,
+  cwd: string,
+  directoryPath: string,
+  signal: AbortSignal,
+): Promise<ProjectListEntriesResult | null> {
+  const result = await executeAtomQuery(
+    appAtomRegistry,
+    projectEnvironment.listEntries({ environmentId, input: { cwd, directoryPath } }),
+    { refresh: true, reportFailure: false, reportDefect: false, signal },
+  );
+  return result._tag === "Success" ? result.value : null;
+}
 
 export async function readAltiumFile(
   environmentId: EnvironmentId,

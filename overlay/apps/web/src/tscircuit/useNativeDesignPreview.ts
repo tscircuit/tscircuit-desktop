@@ -2,19 +2,14 @@ import { md5 } from "@noble/hashes/legacy";
 import { altiumExtension } from "@t3tools/shared/altium";
 import type { AltiumDocumentLink } from "./convertAltium";
 import type { AltiumResult } from "./altium.worker";
-import { readAltiumFile } from "./readAltiumFile";
+import { readAltiumDirectory, readAltiumFile } from "./readAltiumFile";
 import { resolveAltiumDocuments } from "./resolveAltiumDocuments";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useEffect, useState } from "react";
 
 import { readKiCadFiles } from "./kiCadFiles";
 import type { KiCadResult } from "./kiCad.worker";
-import {
-  type LoadedProject,
-  type ProjectFsMap,
-  readWorkspacePreviewDirectory,
-  readWorkspacePreviewFile,
-} from "./projectFsMap";
+import { type LoadedProject, type ProjectFsMap, readWorkspacePreviewFile } from "./projectFsMap";
 
 interface Preview {
   readonly documents: AltiumDocumentLink[] | null;
@@ -121,7 +116,7 @@ export function useNativeDesignPreview(input: {
             reply = {
               ...reply,
               documents: await resolveAltiumDocuments(reply.documents, (directory) =>
-                readWorkspacePreviewDirectory(environmentId, cwd, directory, abort.signal),
+                readAltiumDirectory(environmentId, cwd, directory, abort.signal),
               ),
             };
           } catch (error) {
