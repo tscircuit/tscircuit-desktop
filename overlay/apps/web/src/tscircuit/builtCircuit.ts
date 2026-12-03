@@ -84,7 +84,7 @@ function compareAsWalked(a: string, b: string): number {
 /** Hashing megabytes of source is not work to repeat on every render of the same files. */
 const knownHashes = new WeakMap<Files, Map<string, string>>();
 
-function sourceFilesystemHash(files: Files, projectDir: string): string {
+export function sourceFilesystemHash(files: Files, projectDir = ""): string {
   const known = knownHashes.get(files) ?? new Map<string, string>();
   knownHashes.set(files, known);
   const hash = known.get(projectDir) ?? hashSources(files, projectDir);

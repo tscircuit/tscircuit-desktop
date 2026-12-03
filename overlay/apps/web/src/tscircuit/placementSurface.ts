@@ -2,7 +2,7 @@ import type { CircuitJson3dPlacementViewerProps } from "@tscircuit/3d-viewer-pla
 
 import { isRecord } from "./orderRequest";
 import type { CompletedViewerRun } from "./runframeMessages";
-import { requestViewerFrame } from "./viewerRequest";
+import { readViewerCircuit } from "./readViewerCircuit";
 
 type PlacementCircuit = CircuitJson3dPlacementViewerProps["circuitJson"];
 
@@ -45,25 +45,5 @@ export async function loadPlacementCircuit(
   }
   if (!viewer) throw new Error("The circuit viewer is currently unavailable.");
 
-  const response = await requestViewerFrame({
-    viewer,
-    targetOrigin,
-    timeoutMs: 10_000,
-    signal,
-    message: (requestId) => ({ tscircuit_desktop_type: "get_circuit_json", request_id: requestId }),
-    parse: (data, requestId) =>
-      isRecord(data) &&
-      data.tscircuit_desktop_type === "circuit_json" &&
-      data.request_id === requestId
-        ? data
-        : null,
-  });
-  if (response.ok !== true) {
-    throw new Error(
-      typeof response.error_message === "string"
-        ? response.error_message
-        : "The circuit viewer could not read this board.",
-    );
-  }
-  return readCircuit(response.circuit_json);
+  return readCircuit(await readViewerCircuit(viewer, targetOrigin, signal));
 }

@@ -41,14 +41,16 @@ jobs:
           package_json_file: .t3code/package.json
       - run: node scripts/setup.ts
 
+      - name: Install Chromium for browser checks
+        if: github.event_name == 'pull_request'
+        run: node .t3code/apps/web/node_modules/playwright/cli.js install --with-deps --only-shell chromium
+
       - name: Capture the PR preview
         id: preview
         if: github.event_name == 'pull_request'
         continue-on-error: true
         timeout-minutes: 5
-        run: |
-          node .t3code/apps/web/node_modules/playwright/cli.js install --with-deps --only-shell chromium
-          node scripts/review-preview.ts --screenshots "$RUNNER_TEMP/ui-preview"
+        run: node scripts/review-preview.ts --screenshots "$RUNNER_TEMP/ui-preview"
 
       - uses: actions/upload-artifact@v4
         id: upload-preview
@@ -75,6 +77,10 @@ jobs:
               echo "Screenshots are unavailable for this run. See the preview steps for details."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Circuit viewer toolbar and timeline browser tests
+        if: github.event_name == 'pull_request'
+        run: node scripts/run.ts --dir apps/web vp test run --project browser tests/tscircuit/CircuitPanel.browser.test.tsx
 
       - name: CircuitHub account-linking browser tests
         if: github.event_name == 'pull_request'
