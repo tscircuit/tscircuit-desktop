@@ -128,7 +128,8 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
     .element(screen.getByRole("button", { name: "Placement", exact: true }))
     .not.toBeInTheDocument();
   await screen.getByRole("button", { name: "Schematic", exact: true }).click();
-  await expect.element(tools).not.toBeInTheDocument();
+  await expect.element(timeline).toBeDisabled();
+  expect(tools.element().textContent).toBe("Timeline");
   expect(frame.getBoundingClientRect().toJSON()).toEqual(pcbBounds);
   await screen.getByRole("button", { name: "3D", exact: true }).click();
   await expect.element(timeline).not.toBeInTheDocument();
