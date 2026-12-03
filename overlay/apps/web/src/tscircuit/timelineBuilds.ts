@@ -61,7 +61,6 @@ let sequence = 0;
 const MAX_CHARS = 16 * 1024 * 1024;
 
 export function rememberBuild(scope: string, text: string, sourceHash?: string): TimelineBuild | null {
-  if (text.length > MAX_CHARS) return null;
   let recorded: TimelineBuild | null = null;
   useTimelineStore.setState((state) => {
     const latest = state.builds.findLast((build) => build.scope === scope);
@@ -125,9 +124,7 @@ export function saveTimelineBuild(input: DesktopHistory & { build: TimelineBuild
     const latest = (await listDesktopBuilds(input)).sort((a, b) => b.at - a.at)[0];
     if (latest) {
       const text = await readBuiltCircuitJson(environmentId, cwd, latest.id, new AbortController().signal);
-      const fingerprints = text === null ? null : fingerprintsFor(text);
-      if (fingerprints && fingerprints.pcb === build.fingerprints.pcb &&
-          fingerprints.schematic === build.fingerprints.schematic) return;
+      if (text === build.text) return;
     }
     const at = Math.max(build.at, latest ? latest.at + 1 : build.at);
     const timestamp = new Date(at).toISOString().replaceAll(":", "-");
