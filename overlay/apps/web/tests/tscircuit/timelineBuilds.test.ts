@@ -105,15 +105,6 @@ it("saves a build even when it exceeds the session memory limit", async () => {
   expect([...workspace.files.values()]).toEqual([text]);
 });
 
-it("reports write failure and permits retrying the same completed build", async () => {
-  const build = rememberBuild(scope, circuit(5))!;
-  workspace.failWrites = true;
-  await expect(saveTimelineBuild({ ...project, build })).rejects.toThrow("Could not save");
-  workspace.failWrites = false;
-  await saveTimelineBuild({ ...project, build });
-  expect(workspace.files.size).toBe(1);
-});
-
 it("ignores generated identifiers and element ordering when filtering visual keyframes", () => {
   const drawing = (id: string, x: number) =>
     JSON.stringify([

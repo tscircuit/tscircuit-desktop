@@ -102,9 +102,14 @@ export function rememberBuild(
   useTimelineStore.setState((state) => {
     const latest = state.builds.findLast((build) => build.scope === scope);
     if (latest?.text === text) {
-      if (sourceHash === undefined) return state;
+      const repeated =
+        sourceHash !== undefined && sourceHash !== latest.sourceHash
+          ? { ...latest, sourceHash }
+          : latest;
+      recorded = repeated;
+      if (repeated === latest) return state;
       return {
-        builds: state.builds.map((build) => (build === latest ? { ...build, sourceHash } : build)),
+        builds: state.builds.map((build) => (build === latest ? repeated : build)),
       };
     }
     const fingerprints = fingerprintsFor(text);
