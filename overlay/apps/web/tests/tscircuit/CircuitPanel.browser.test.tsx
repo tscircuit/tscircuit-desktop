@@ -13,7 +13,10 @@ const fixture = vi.hoisted(() => ({ source: "export default () => null" }));
 
 vi.mock(import("../../src/tscircuit/projectFsMap"), () => ({
   loadProjectFsMap: async () => ({
-    fsMap: { "index.tsx": "export default () => null", "power/regulator.circuit.tsx": fixture.source },
+    fsMap: {
+      "index.tsx": "export default () => null",
+      "power/regulator.circuit.tsx": fixture.source,
+    },
     hashedFiles: null,
     truncated: false,
   }),
@@ -22,7 +25,11 @@ vi.mock(import("../../src/tscircuit/projectFsMap"), () => ({
   readWorkspacePreviewFile: async () => null,
 }));
 vi.mock(import("../../src/tscircuit/viewerFrame"), () => ({
-  viewerFrame: () => ({ src: "about:blank", sandbox: "allow-scripts allow-same-origin", targetOrigin: "*" }),
+  viewerFrame: () => ({
+    src: "about:blank",
+    sandbox: "allow-scripts allow-same-origin",
+    targetOrigin: "*",
+  }),
 }));
 
 // Keep the dialog boundary observable without opening external report destinations.
@@ -125,10 +132,11 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
   await expect.element(timeline).toHaveAttribute("aria-expanded", "false");
   await expect.element(timeline).toBeDisabled();
   await page.getByTestId("timeline-tooltip-trigger").hover();
-  await expect.element(page.getByText("Available after this view has two different completed builds.", { exact: true }))
-    .toBeVisible();
+  await expect.element(page.getByText("Needs two different builds", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "PCB", exact: true }).hover();
-  await expect.element(screen.getByRole("button", { name: "Build timeline" })).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: "Build timeline" }))
+    .not.toBeInTheDocument();
   await expect
     .element(screen.getByRole("button", { name: "Placement", exact: true }))
     .not.toBeInTheDocument();
@@ -253,8 +261,9 @@ it("records completed preview builds under the opened circuit path and scrubs be
     threadRef: { environmentId: "test", threadId: "thread" } as ScopedThreadRef,
   };
   const file = "power/regulator.circuit.tsx";
-  const panel = (relativePath: string, revision: string) =>
-    <CircuitPanel {...props} relativePath={relativePath} workspaceMutationId={revision} />;
+  const panel = (relativePath: string, revision: string) => (
+    <CircuitPanel {...props} relativePath={relativePath} workspaceMutationId={revision} />
+  );
   await using screen = await render(panel(file, "initial"), { router: false });
   const frame = document.querySelector("iframe")!;
   using posted = vi.spyOn(frame.contentWindow!, "postMessage");
@@ -264,13 +273,31 @@ it("records completed preview builds under the opened circuit path and scrubs be
       rendered(frame);
       send(frame, { runframe_type: "runframe_event", runframe_event: { type: "run_completed" } });
     });
-    await vi.waitFor(() => expect(posted.mock.calls.some(([m]) => m.tscircuit_desktop_type === "get_circuit_json")).toBe(true));
-    const request = posted.mock.calls.findLast(([m]) => m.tscircuit_desktop_type === "get_circuit_json")![0];
-    await act(() => send(frame, { tscircuit_desktop_type: "circuit_json", request_id: request.request_id,
-      ok: true, circuit_json: [{ type: "pcb_board", pcb_board_id: "board", center: { x: 0, y: 0 }, width, height: 4 }] }));
+    await vi.waitFor(() =>
+      expect(posted.mock.calls.some(([m]) => m.tscircuit_desktop_type === "get_circuit_json")).toBe(
+        true,
+      ),
+    );
+    const request = posted.mock.calls.findLast(
+      ([m]) => m.tscircuit_desktop_type === "get_circuit_json",
+    )![0];
+    await act(() =>
+      send(frame, {
+        tscircuit_desktop_type: "circuit_json",
+        request_id: request.request_id,
+        ok: true,
+        circuit_json: [
+          { type: "pcb_board", pcb_board_id: "board", center: { x: 0, y: 0 }, width, height: 4 },
+        ],
+      }),
+    );
     posted.mockClear();
   }
-  await vi.waitFor(() => expect(posted.mock.calls.some(([m]) => m.runframe_props?.mainComponentPath === file)).toBe(true));
+  await vi.waitFor(() =>
+    expect(posted.mock.calls.some(([m]) => m.runframe_props?.mainComponentPath === file)).toBe(
+      true,
+    ),
+  );
   await act(() => rendered(frame));
   await screen.getByRole("button", { name: "PCB", exact: true }).click();
   const liveHeight = frame.getBoundingClientRect().height;
@@ -281,17 +308,29 @@ it("records completed preview builds under the opened circuit path and scrubs be
   await expect.element(toolbarButton).toHaveAttribute("aria-expanded", "false");
   fixture.source += " // revised";
   await screen.rerender(panel(file, "edit"));
-  await vi.waitFor(() => expect(posted.mock.calls.some(([m]) => m.runframe_props?.fsMap?.[file] === fixture.source)).toBe(true));
+  await vi.waitFor(() =>
+    expect(
+      posted.mock.calls.some(([m]) => m.runframe_props?.fsMap?.[file] === fixture.source),
+    ).toBe(true),
+  );
   await finishBuild(7);
   fixture.source += " // revised again";
   await screen.rerender(panel(file, "second-edit"));
-  await vi.waitFor(() => expect(posted.mock.calls.some(([m]) => m.runframe_props?.fsMap?.[file] === fixture.source)).toBe(true));
+  await vi.waitFor(() =>
+    expect(
+      posted.mock.calls.some(([m]) => m.runframe_props?.fsMap?.[file] === fixture.source),
+    ).toBe(true),
+  );
   await finishBuild(9);
   const scope = JSON.stringify([props.environmentId, props.cwd, file]);
   const timestamps = [1_000, 35_000, 130_000];
-  await act(() => useTimelineStore.setState(({ builds }) => ({
-    builds: builds.map((build) => build.scope === scope ? { ...build, at: timestamps.shift()! } : build),
-  })));
+  await act(() =>
+    useTimelineStore.setState(({ builds }) => ({
+      builds: builds.map((build) =>
+        build.scope === scope ? { ...build, at: timestamps.shift()! } : build,
+      ),
+    })),
+  );
   await expect.element(toolbarButton).toBeEnabled();
   await toolbarButton.click();
   await expect.element(toolbarButton).toHaveAttribute("aria-expanded", "true");
@@ -308,19 +347,27 @@ it("records completed preview builds under the opened circuit path and scrubs be
   const [first, middle, last] = markers.map((marker) => marker.getBBox().x);
   expect(middle).toBeCloseTo((first! + last!) / 2);
   expect(input.valueAsNumber).toBe(Number(input.max));
-  const scrub = (value: string) => act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  const scrub = (value: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
   await scrub("0.64");
   await expect.element(slider).toHaveValue("0.64");
-  const savedFrame = document.querySelector<HTMLIFrameElement>('iframe[title="Saved build preview"]')!;
+  const savedFrame = document.querySelector<HTMLIFrameElement>(
+    'iframe[title="Saved build preview"]',
+  )!;
   const savedLayer = savedFrame.parentElement!;
   expect(savedLayer.inert).toBe(true);
   using savedPosts = vi.spyOn(savedFrame.contentWindow!, "postMessage");
   await act(() => ready(savedFrame));
-  await vi.waitFor(() => expect(savedPosts.mock.calls.some(([m]) =>
-    m.runframe_props?.mainComponentPath === "timeline.circuit.json")).toBe(true));
+  await vi.waitFor(() =>
+    expect(
+      savedPosts.mock.calls.some(
+        ([m]) => m.runframe_props?.mainComponentPath === "timeline.circuit.json",
+      ),
+    ).toBe(true),
+  );
   expect(savedLayer.inert).toBe(true);
   await act(() => rendered(savedFrame));
   await vi.waitFor(() => expect(savedLayer.inert).toBe(false));
@@ -334,18 +381,24 @@ it("records completed preview builds under the opened circuit path and scrubs be
   expect(selectedTime).toMatch(/^\d{2}:\d{2}:\d{2}$/);
   expect(selectedTime).toBe(labels[0]);
   await screen.rerender(panel("index.tsx", "other"));
-  await expect.element(screen.getByRole("button", { name: "PCB", exact: true })).toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: "PCB", exact: true }))
+    .toBeInTheDocument();
   await act(() => ready(document.querySelector("iframe")!));
   await act(() => rendered(document.querySelector("iframe")!));
   await screen.getByRole("button", { name: "PCB", exact: true }).click();
   await expect.element(toolbarButton).toBeDisabled();
   await screen.rerender(panel(file, "return"));
-  await expect.element(screen.getByRole("button", { name: "PCB", exact: true })).toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: "PCB", exact: true }))
+    .toBeInTheDocument();
   await act(() => ready(document.querySelector("iframe")!));
   await act(() => rendered(document.querySelector("iframe")!));
   await screen.getByRole("button", { name: "PCB", exact: true }).click();
   await screen.getByRole("button", { name: "Timeline", exact: true }).click();
-  await expect.element(screen.getByRole("slider", { name: "Scrub builds" })).toHaveAttribute("max", "2");
+  await expect
+    .element(screen.getByRole("slider", { name: "Scrub builds" }))
+    .toHaveAttribute("max", "2");
 });
 
 it("returns from Placement and Order without rebuilding until file contents change", async () => {
@@ -356,16 +409,35 @@ it("returns from Placement and Order without rebuilding until file contents chan
   const circuit = { id: "circuit", kind: "circuit", relativePath: file } as const;
   const order = { id: "order", kind: "order" } as const;
   const placement: RightPanelSurface = {
-    id: "placement:round-trip", kind: "placement", workspaceRoot: "/round-trip",
-    relativePath: file, circuitJson: [], canUsePrompt: false,
+    id: "placement:round-trip",
+    kind: "placement",
+    workspaceRoot: "/round-trip",
+    relativePath: file,
+    circuitJson: [],
+    canUsePrompt: false,
   };
   const panel = (active: RightPanelSurface, revision: string) => (
-    <PersistentQuoteSurface surface={active} surfaces={[circuit, placement, order]} scopeKey={scope} visible>
-      {(surface, visible) => surface.kind === "circuit" ? (
-        <CircuitPanel environmentId={environmentId} threadRef={threadRef} cwd="/round-trip"
-          relativePath={file} visible={visible} workspaceMutationId={revision}
-          composerDraftTarget={threadRef} />
-      ) : <div>{surface.kind}</div>}
+    <PersistentQuoteSurface
+      surface={active}
+      surfaces={[circuit, placement, order]}
+      scopeKey={scope}
+      visible
+    >
+      {(surface, visible) =>
+        surface.kind === "circuit" ? (
+          <CircuitPanel
+            environmentId={environmentId}
+            threadRef={threadRef}
+            cwd="/round-trip"
+            relativePath={file}
+            visible={visible}
+            workspaceMutationId={revision}
+            composerDraftTarget={threadRef}
+          />
+        ) : (
+          <div>{surface.kind}</div>
+        )
+      }
     </PersistentQuoteSurface>
   );
   await using screen = await render(panel(circuit, "initial"), { router: false });
@@ -379,10 +451,19 @@ it("returns from Placement and Order without rebuilding until file contents chan
       rendered(frame);
       send(frame, { runframe_type: "runframe_event", runframe_event: { type: "run_completed" } });
     });
-    const request = () => posts.mock.calls.slice(start).find(([m]) => m.tscircuit_desktop_type === "get_circuit_json")?.[0];
+    const request = () =>
+      posts.mock.calls
+        .slice(start)
+        .find(([m]) => m.tscircuit_desktop_type === "get_circuit_json")?.[0];
     await vi.waitFor(() => expect(request()).toBeDefined());
-    await act(() => send(frame, { tscircuit_desktop_type: "circuit_json", request_id: request().request_id,
-      ok: true, circuit_json: [{ type: "pcb_board", width, height: 10 }] }));
+    await act(() =>
+      send(frame, {
+        tscircuit_desktop_type: "circuit_json",
+        request_id: request().request_id,
+        ok: true,
+        circuit_json: [{ type: "pcb_board", width, height: 10 }],
+      }),
+    );
   }
   await act(() => ready(frame));
   await vi.waitFor(() => expect(runs()).toHaveLength(1));

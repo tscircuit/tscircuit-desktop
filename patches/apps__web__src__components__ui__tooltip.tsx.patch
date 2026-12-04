@@ -1,0 +1,36 @@
+Add an opt-in compact tooltip for circuit toolbar hints, with tighter padding and line height while preserving existing tooltip styles.
+
+diff --git a/apps/web/src/components/ui/tooltip.tsx b/apps/web/src/components/ui/tooltip.tsx
+index 614943364b1e1170d514ef2987856f00dff327b6..0fb524d8c9898e9fcd2872f1e8b55e3475af51b6 100644
+--- a/apps/web/src/components/ui/tooltip.tsx
++++ b/apps/web/src/components/ui/tooltip.tsx
+@@ -132,7 +132,7 @@ function TooltipPopup({
+   align?: TooltipPrimitive.Positioner.Props["align"];
+   side?: TooltipPrimitive.Positioner.Props["side"];
+   sideOffset?: TooltipPrimitive.Positioner.Props["sideOffset"];
+-  variant?: "default" | "glass" | "code";
++  variant?: "default" | "glass" | "code" | "compact";
+   anchor?: TooltipPrimitive.Positioner.Props["anchor"];
+ }) {
+   return (
+@@ -146,13 +146,18 @@ function TooltipPopup({
+               : "border bg-popover not-dark:bg-clip-padding shadow-md/5",
+             variant === "code"
+               ? "max-w-120 wrap-anywhere text-left font-mono text-[11px] leading-relaxed"
+-              : "max-w-80 wrap-anywhere whitespace-normal leading-snug",
++              : variant === "compact"
++                ? "max-w-60 wrap-anywhere whitespace-normal text-left leading-4"
++                : "max-w-80 wrap-anywhere whitespace-normal leading-snug",
+             className,
+           )}
+           data-slot="tooltip-popup"
+           {...props}
+         >
+-          <div className="min-w-0 px-2 py-1" data-slot="tooltip-viewport">
++          <div
++            className={cn("min-w-0", variant === "compact" ? "px-1.5 py-0.75" : "px-2 py-1")}
++            data-slot="tooltip-viewport"
++          >
+             {children}
+           </div>
+         </TooltipPrimitive.Popup>

@@ -395,10 +395,17 @@ function ProjectCircuitPanel(props: CircuitPanelProps) {
   }, [environmentId, cwd, workspaceMutationId, visible, pollForEdits]);
 
   const requested = relativePath?.replaceAll("\\", "/");
-  const entryFile = project === null ? null : requested === undefined ? pickEntryFile(project.fsMap)
-    : isCircuitJsonPath(requested) || Object.hasOwn(project.fsMap, requested) ? requested : null;
+  const entryFile =
+    project === null
+      ? null
+      : requested === undefined
+        ? pickEntryFile(project.fsMap)
+        : isCircuitJsonPath(requested) || Object.hasOwn(project.fsMap, requested)
+          ? requested
+          : null;
 
-  const output = entryFile && project?.hashedFiles ? expectedBuild(entryFile, project.hashedFiles) : null;
+  const output =
+    entryFile && project?.hashedFiles ? expectedBuild(entryFile, project.hashedFiles) : null;
   const built = useBuiltCircuit({
     environmentId,
     cwd,
@@ -628,11 +635,15 @@ function CircuitPane(props: CircuitPaneProps) {
   const timelineId = useId();
   const [timelineOpen, setTimelineOpen] = useState(false);
   const showTimeline = view.screen === "pcb";
-  const timelineVisible = showTimeline && notice === null && !props.reporting && !!cwd && !!entryFile;
+  const timelineVisible =
+    showTimeline && notice === null && !props.reporting && !!cwd && !!entryFile;
   const timelineScope = JSON.stringify([props.environmentId, cwd, entryFile]);
   const steps = useTimelineSteps({
-    environmentId: props.environmentId, cwd, scope: timelineScope,
-    outputPath: props.timelineOutput, visible: timelineVisible,
+    environmentId: props.environmentId,
+    cwd,
+    scope: timelineScope,
+    outputPath: props.timelineOutput,
+    visible: timelineVisible,
   });
   const canOpenTimeline = timelineVisible && steps.length >= 2;
   if (!canOpenTimeline && timelineOpen) setTimelineOpen(false);
@@ -644,19 +655,32 @@ function CircuitPane(props: CircuitPaneProps) {
     view.counts?.pcb_board === 1 &&
     !view.counts.pcb_panel;
 
-  const timelineHint = !cwd ? "Open a project folder to use the timeline." :
-    notice !== null ? "Wait for the circuit to load." :
-    props.reporting ? "Close the report to use the timeline." :
-    steps.length < 2 ? "Available after this view has two different completed builds." :
-    timelineOpen ? "Hide build timeline" : "Show build timeline";
-  const placementHint = !cwd ? "Open a project folder to edit placement." :
-    notice !== null ? "Wait for the circuit to load." :
-    viewerFailed ? "Reload the circuit viewer before editing placement." :
-    openingPlacement ? "Opening the placement editor…" :
-    view.counts?.pcb_panel ? "Placement editing is available for individual boards." :
-    view.counts?.pcb_board !== 1 ? "Placement editing needs exactly one PCB board." :
-    placementSource === null ? "Wait for the circuit build to finish." :
-    "Opens in a Placement tab";
+  const timelineHint = !cwd
+    ? "Open a project folder"
+    : notice !== null
+      ? "Circuit is loading"
+      : props.reporting
+        ? "Close the report first"
+        : steps.length < 2
+          ? "Needs two different builds"
+          : timelineOpen
+            ? "Hide timeline"
+            : "Show timeline";
+  const placementHint = !cwd
+    ? "Open a project folder"
+    : notice !== null
+      ? "Circuit is loading"
+      : viewerFailed
+        ? "Reload the circuit viewer"
+        : openingPlacement
+          ? "Opening placement…"
+          : view.counts?.pcb_panel
+            ? "Select an individual board"
+            : view.counts?.pcb_board !== 1
+              ? "Requires one PCB board"
+              : placementSource === null
+                ? "Waiting for the first build"
+                : "Open placement editor";
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the iframe request when its board or viewer changes
   useEffect(() => {
@@ -772,31 +796,51 @@ function CircuitPane(props: CircuitPaneProps) {
         >
           {showPlacementAction ? (
             <Tooltip>
-              <TooltipTrigger render={<span className={timelineStyles.toolbarToggle} />}
-                tabIndex={supportsPlacement && placementSource !== null && !openingPlacement ? undefined : 0}>
-                <Button type="button" size="xs" variant="ghost"
+              <TooltipTrigger
+                render={<span className={timelineStyles.toolbarToggle} />}
+                tabIndex={
+                  supportsPlacement && placementSource !== null && !openingPlacement ? undefined : 0
+                }
+              >
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
                   disabled={!supportsPlacement || placementSource === null || openingPlacement}
-                  onClick={() => void openPlacement()}>
+                  onClick={() => void openPlacement()}
+                >
                   <PencilIcon aria-hidden="true" className="size-3" />
                   {openingPlacement ? "Opening Placement…" : "Edit Placement"}
                 </Button>
               </TooltipTrigger>
-              <TooltipPopup side="bottom">{placementHint}</TooltipPopup>
+              <TooltipPopup side="bottom" variant="compact">
+                {placementHint}
+              </TooltipPopup>
             </Tooltip>
           ) : null}
           {showTimeline ? (
             <Tooltip>
-              <TooltipTrigger data-testid="timeline-tooltip-trigger" render={<span className={timelineStyles.toolbarToggle} />}
-                tabIndex={canOpenTimeline ? undefined : 0}>
-                <Button type="button" size="xs" variant={timelineOpen ? "secondary" : "ghost-muted"}
+              <TooltipTrigger
+                data-testid="timeline-tooltip-trigger"
+                render={<span className={timelineStyles.toolbarToggle} />}
+                tabIndex={canOpenTimeline ? undefined : 0}
+              >
+                <Button
+                  type="button"
+                  size="xs"
+                  variant={timelineOpen ? "secondary" : "ghost-muted"}
                   disabled={!canOpenTimeline}
-                  aria-expanded={timelineOpen} aria-controls={timelineId}
-                  onClick={() => setTimelineOpen((open) => !open)}>
+                  aria-expanded={timelineOpen}
+                  aria-controls={timelineId}
+                  onClick={() => setTimelineOpen((open) => !open)}
+                >
                   <HistoryIcon aria-hidden="true" className="size-3" />
                   Timeline
                 </Button>
               </TooltipTrigger>
-              <TooltipPopup side="bottom">{timelineHint}</TooltipPopup>
+              <TooltipPopup side="bottom" variant="compact">
+                {timelineHint}
+              </TooltipPopup>
             </Tooltip>
           ) : null}
         </div>
