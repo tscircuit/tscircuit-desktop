@@ -3,21 +3,29 @@ import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../test/render";
 
-const fixture = vi.hoisted(() => ({ circuit: "[]", openCircuithub: vi.fn() }));
+const fixture = vi.hoisted(() => ({
+  circuit: "[]",
+  storedBuild: true,
+  source: "export default () => null",
+  openCircuithub: vi.fn(),
+}));
 vi.mock(import("../../src/tscircuit/CircuitPanel"), async (original) => ({
   ...(await original()),
-  useBuiltCircuit: () => ({
-    status: "current" as const,
-    files: {
-      fsMap: { "board.circuit.json": fixture.circuit },
-      mainComponentPath: "board.circuit.json",
-    },
-  }),
+  useBuiltCircuit: () =>
+    fixture.storedBuild
+      ? {
+          status: "current" as const,
+          files: {
+            fsMap: { "board.circuit.json": fixture.circuit },
+            mainComponentPath: "board.circuit.json",
+          },
+        }
+      : { status: "none" as const },
 }));
 vi.mock(import("../../src/tscircuit/projectFsMap"), async (original) => ({
   ...(await original()),
   loadProjectFsMap: async () => ({
-    fsMap: { "index.tsx": "export default () => null" },
+    fsMap: { "index.tsx": fixture.source },
     hashedFiles: null,
     truncated: false,
   }),
@@ -88,6 +96,8 @@ const estimate = (total: number) => ({
 
 it("loads suppliers independently, shows five-board prices and rejects responses from an older design", async () => {
   fixture.circuit = JSON.stringify(board);
+  fixture.storedBuild = true;
+  fixture.source = "export default () => null";
   fixture.openCircuithub.mockReset();
   const props = {
     environmentId: "test" as EnvironmentId,
@@ -182,6 +192,86 @@ it("loads suppliers independently, shows five-board prices and rejects responses
     )
     .toBeVisible();
   await expect.element(screen.getByRole("button", { name: /JLCPCB.*\$57.41/ })).toBeVisible();
+});
+
+it("refreshes estimates after every completed source build and waits while the next board is routing", async () => {
+  fixture.storedBuild = false;
+  fixture.source = "export default () => <board width={18} height={12} />";
+  fixture.openCircuithub.mockReset();
+  const props = {
+    environmentId: "test" as EnvironmentId,
+    cwd: "/completed-builds",
+    visible: true,
+    threadRef: { environmentId: "test", threadId: "completed-builds" } as ScopedThreadRef,
+  };
+  // The source-to-viewer lifecycle supplies the completed board independently of routes.
+  await using screen = await render(<OrderPanel {...props} workspaceMutationId="first" />, {
+    router: false,
+  });
+  await vi.waitFor(() => expect(document.querySelector("iframe")).not.toBeNull());
+  const frame = document.querySelector("iframe")!;
+  using posts = vi.spyOn(frame.contentWindow!, "postMessage");
+  const send = (data: unknown) =>
+    act(() =>
+      window.dispatchEvent(new MessageEvent("message", { source: frame.contentWindow, data })),
+    );
+  const event = (detail: Record<string, unknown>) =>
+    send({ runframe_type: "runframe_event", runframe_event: detail });
+  const requests = (kind: string) =>
+    posts.mock.calls.flatMap(([data]) =>
+      data.tscircuit_desktop_type === "get_order_output" && data.kind === kind ? [data] : [],
+    );
+  await send({
+    runframe_type: "runframe_ready_to_receive",
+    runframe_capabilities: ["show_header", "active_tab", "render_events"],
+  });
+  await vi.waitFor(() =>
+    expect(
+      posts.mock.calls.some(([m]) => m.runframe_props?.fsMap?.["index.tsx"] === fixture.source),
+    ).toBe(true),
+  );
+  for (const [revision, price] of [
+    ["first", 150],
+    ["second", 175],
+  ] as const) {
+    const count = revision === "first" ? 1 : 2;
+    if (revision === "second") {
+      fixture.source = "export default () => <board width={24} height={12} />";
+      await screen.rerender(<OrderPanel {...props} workspaceMutationId={revision} />);
+      await vi.waitFor(() =>
+        expect(
+          posts.mock.calls.some(([m]) => m.runframe_props?.fsMap?.["index.tsx"] === fixture.source),
+        ).toBe(true),
+      );
+    }
+    await event({ type: "render_started" });
+    await event({
+      type: "render_finished",
+      circuit_json_element_counts: { pcb_board: 1, pcb_component: 2 },
+    });
+    expect(requests("circuithub_estimate")).toHaveLength(count - 1);
+    expect(requests("jlcpcb_quote")).toHaveLength(count - 1);
+    await event({ type: "run_completed", has_execution_error: false });
+    await vi.waitFor(() => expect(requests("circuithub_estimate")).toHaveLength(count));
+    await vi.waitFor(() => expect(requests("jlcpcb_quote")).toHaveLength(count));
+    const current = requests("circuithub_estimate").at(-1)!;
+    expect(current.circuit_json_text).toBeUndefined();
+    await send({
+      tscircuit_desktop_type: "order_output",
+      request_id: current.request_id,
+      ok: true,
+      ...estimate(price),
+    });
+    await expect
+      .element(screen.getByRole("button", { name: new RegExp(`CircuitHub.*\\$${price}.00`) }))
+      .toBeVisible();
+    await send({
+      tscircuit_desktop_type: "order_output",
+      request_id: requests("jlcpcb_quote").at(-1)!.request_id,
+      ok: false,
+      error_message: "No catalog price in this fixture",
+    });
+  }
 });
 
 it("calculates CircuitHub estimates inside the real sandboxed viewer without sign-in or a CircuitHub API", async () => {
