@@ -122,5 +122,7 @@ export const estimateServiceName = (service: Service): string =>
     grid_proto: "Grid Proto",
   })[service];
 
-export const lowestCircuithubOffer = (estimate: CircuithubEstimate) =>
-  estimate.offers.reduce((lowest, offer) => (offer.total < lowest.total ? offer : lowest));
+export const lowestRegularCircuithubOffer = (estimate: CircuithubEstimate) =>
+  estimate.offers
+    .filter((offer) => offer.service !== "grid_proto")
+    .reduce((lowest, offer) => (offer.total < lowest.total ? offer : lowest));

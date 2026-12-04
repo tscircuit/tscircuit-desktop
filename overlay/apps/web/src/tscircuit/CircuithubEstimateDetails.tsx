@@ -10,7 +10,7 @@ import {
 } from "~/components/ui/table";
 import {
   estimateServiceName,
-  lowestCircuithubOffer,
+  lowestRegularCircuithubOffer,
   type CircuithubEstimate,
 } from "./circuithubEstimate";
 import { formatUsd } from "./jlcpcbEstimate";
@@ -31,7 +31,7 @@ export function CircuithubEstimatePrice({
     return <span className="text-muted-foreground text-xs">no estimate</span>;
   return (
     <span className="text-sm tabular-nums">
-      ~{formatUsd(lowestCircuithubOffer(outcome.estimate).total)}
+      ~{formatUsd(lowestRegularCircuithubOffer(outcome.estimate).total)}
     </span>
   );
 }
@@ -98,7 +98,8 @@ export function CircuithubEstimateDetails({
             </TableBody>
           </Table>
           <p className="text-muted-foreground">
-            All offers use US assembly. The summary shows the lowest estimated batch total.
+            All offers use US assembly. The summary shows the lowest regular manufacturing total,
+            excluding Grid Proto discounts.
             {outcome.estimate.calibratedOn
               ? ` Calibrated on ${outcome.estimate.calibratedOn}.`
               : ""}

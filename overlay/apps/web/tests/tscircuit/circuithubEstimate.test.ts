@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import {
-  lowestCircuithubOffer,
+  lowestRegularCircuithubOffer,
   readCircuithubEstimate,
 } from "../../src/tscircuit/circuithubEstimate";
 
@@ -34,26 +34,26 @@ const payload = () => ({
     gridProto: {
       eligible: true,
       reasons: [],
-      boards: 50,
+      boards: 20,
       parts: 10,
-      assembly: 45,
-      total: 105,
-      perBoard: 21,
+      assembly: 20,
+      total: 50,
+      perBoard: 10,
     },
   },
 });
 
-it("reads all service breakdowns, eligibility and the lowest complete batch total", () => {
+it("uses the lowest regular batch price even when an eligible Grid Proto offer is cheaper", () => {
   const estimate = readCircuithubEstimate(payload())!;
   expect(estimate.quantity).toBe(5);
   expect(estimate.calibratedOn).toBe("2026-12-01");
   expect(estimate.offers).toHaveLength(3);
   expect(estimate.offers.at(-1)).toMatchObject({
     service: "grid_proto",
-    total: 105,
+    total: 50,
     leadTimeDays: [2, 4],
   });
-  expect(lowestCircuithubOffer(estimate)).toMatchObject({
+  expect(lowestRegularCircuithubOffer(estimate)).toMatchObject({
     fab: "overseas",
     service: "flexible",
     total: 100,
@@ -65,6 +65,7 @@ it("reads all service breakdowns, eligibility and the lowest complete batch tota
     },
   })!;
   expect(notEligible.offers).toHaveLength(2);
+  expect(lowestRegularCircuithubOffer(notEligible).total).toBe(100);
   expect(notEligible.gridProtoReasons).toEqual(["through-hole parts: J1"]);
 });
 
