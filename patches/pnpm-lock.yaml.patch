@@ -1,7 +1,7 @@
 Pins the preview's native design converters, Placement editor, and runtime dependencies.
 
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 744838ebefa9b571ab2bcd6bf696bf764546b22f..11057499b5546e0e4bbe93ab2bbdd79fe5a7fa44 100644
+index 744838ebefa9b571ab2bcd6bf696bf764546b22f..357a4d1dd184fedbdbc7cb3be4beda5abadd1965 100644
 --- a/pnpm-lock.yaml
 +++ b/pnpm-lock.yaml
 @@ -268,6 +268,15 @@ catalogs:
@@ -34,8 +34,8 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..11057499b5546e0e4bbe93ab2bbdd79f
          specifier: ^3.31.3
          version: 3.31.3
 +      '@tscircuit/3d-viewer-placement-editor':
-+        specifier: https://jscdn.tscircuit.com/@tscircuit/3d-viewer-placement-editor/0.0.3.tgz
-+        version: https://jscdn.tscircuit.com/@tscircuit/3d-viewer-placement-editor/0.0.3.tgz(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
++        specifier: https://jscdn.tscircuit.com/@tscircuit/3d-viewer-placement-editor/0.0.6.tgz
++        version: https://jscdn.tscircuit.com/@tscircuit/3d-viewer-placement-editor/0.0.6.tgz(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
 +      altium-to-circuit-json:
 +        specifier: 0.0.116
 +        version: 0.0.116
@@ -84,9 +84,9 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..11057499b5546e0e4bbe93ab2bbdd79f
    '@ts-morph/common@0.29.0':
      resolution: {integrity: sha512-35oUmphHbJvQ/+UTwFNme/t2p3FoKiGJ5auTjjpNTop2dyREspirjMy82PLSC1pnDJ8ah1GU98hwpVt64YXQsg==}
  
-+  '@tscircuit/3d-viewer-placement-editor@https://jscdn.tscircuit.com/@tscircuit/3d-viewer-placement-editor/0.0.3.tgz':
-+    resolution: {integrity: sha512-g1KLDOv80pOaUflszHPN5GKT8Oso0kWmDnY7epmO6ibFPNObhEwORLSA/8q3gaACV+MlaZ9q5MWqH8zghGX/9w==, tarball: https://jscdn.tscircuit.com/@tscircuit/3d-viewer-placement-editor/0.0.3.tgz}
-+    version: 0.0.3
++  '@tscircuit/3d-viewer-placement-editor@https://jscdn.tscircuit.com/@tscircuit/3d-viewer-placement-editor/0.0.6.tgz':
++    resolution: {integrity: sha512-ehXm6h0herhzuqeP1hvakMaS78G3wlrF9RmLAgkAO9YZnen5Wm/L/fnD3rVZgDn+4l47Y+a3/MMMxWrpIj05Pw==, tarball: https://jscdn.tscircuit.com/@tscircuit/3d-viewer-placement-editor/0.0.6.tgz}
++    version: 0.0.6
 +    peerDependencies:
 +      react: ^19.1.0
 +      react-dom: ^19.1.0
@@ -299,7 +299,7 @@ index 744838ebefa9b571ab2bcd6bf696bf764546b22f..11057499b5546e0e4bbe93ab2bbdd79f
        path-browserify: 1.0.1
        tinyglobby: 0.2.17
  
-+  '@tscircuit/3d-viewer-placement-editor@https://jscdn.tscircuit.com/@tscircuit/3d-viewer-placement-editor/0.0.3.tgz(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
++  '@tscircuit/3d-viewer-placement-editor@https://jscdn.tscircuit.com/@tscircuit/3d-viewer-placement-editor/0.0.6.tgz(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
 +    dependencies:
 +      react: 19.3.0
 +      react-dom: 19.3.0(react@19.3.0)
