@@ -53,7 +53,7 @@ for (const version of ["before", "after"] as const) {
       await page.getByTestId("timeline-tooltip-trigger").hover();
       const tooltip = page.getByText(version === "before"
         ? "Available after this view has two different completed builds."
-        : "Needs two different builds", { exact: true });
+        : "Timeline requires at least two different builds", { exact: true });
       await expect.element(tooltip).toBeVisible();
       await page.screenshot({ path: `__screenshots__/toolbar-tooltips/${version}.png` });
     } finally {

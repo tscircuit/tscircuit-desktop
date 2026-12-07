@@ -662,7 +662,7 @@ function CircuitPane(props: CircuitPaneProps) {
       : props.reporting
         ? "Close the report first"
         : steps.length < 2
-          ? "Needs two different builds"
+          ? "Timeline requires at least two different builds"
           : timelineOpen
             ? "Hide timeline"
             : "Show timeline";
