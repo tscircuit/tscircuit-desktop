@@ -92,7 +92,7 @@ function componentNamedPrompt(draft: PlacementDraft) {
       .map((change) => change.reference),
   );
 
-  // Match the placement editor 0.0.2 prompt format at the Desktop boundary.
+  // Adapt the placement editor prompt for the Desktop chat draft.
   return draft.prompt
     .replace(/^([^\n]+)\n {2}Circuit JSON IDs [^\n]+\n/gm, (_, heading: string) => {
       const partNumber = heading.indexOf(" (");
