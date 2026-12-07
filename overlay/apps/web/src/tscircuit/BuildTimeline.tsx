@@ -26,6 +26,12 @@ import styles from "./buildTimeline.module.css";
 
 type PreviewStatus = "loading" | "ready" | "failed";
 
+type PreviewReport = {
+  slot: number;
+  id: string;
+  status: PreviewStatus;
+};
+
 function HistoricalPreview({
   slot,
   build,
@@ -45,7 +51,7 @@ function HistoricalPreview({
   environmentId: EnvironmentId;
   screen: CircuitScreen;
   shown: boolean;
-  report: (slot: number, id: string, status: PreviewStatus) => void;
+  report: (update: PreviewReport) => void;
 }) {
   const path = `timeline-${encodeURIComponent(build.id)}.circuit.json`;
   const { id: buildId, text: buildText } = build;
@@ -72,14 +78,14 @@ function HistoricalPreview({
       paintFrame.current = requestAnimationFrame(() => {
         paintFrame.current = requestAnimationFrame(() => {
           paintFrame.current = null;
-          report(slot, build.id, "ready");
+          report({ slot, id: build.id, status: "ready" });
         });
       });
     }
     if (action.type === "run_failed" || (action.type === "run_completed" && action.failed)) {
       if (paintFrame.current !== null) cancelAnimationFrame(paintFrame.current);
       paintFrame.current = null;
-      report(slot, build.id, "failed");
+      report({ slot, id: build.id, status: "failed" });
     }
   };
   const { frameRef, frame, status } = useRunFrameController({
@@ -99,7 +105,7 @@ function HistoricalPreview({
           cache.get(buildId) ??
           (await readBuiltCircuitJson(environmentId, cwd, buildId, abort.signal));
         if (!text || !Array.isArray(JSON.parse(text))) {
-          if (!abort.signal.aborted) reportLoad(slot, buildId, "failed");
+          if (!abort.signal.aborted) reportLoad({ slot, id: buildId, status: "failed" });
           return;
         }
         if (!abort.signal.aborted) {
@@ -107,7 +113,7 @@ function HistoricalPreview({
           setFiles({ id: buildId, fsMap: { [path]: text } });
         }
       } catch {
-        if (!abort.signal.aborted) reportLoad(slot, buildId, "failed");
+        if (!abort.signal.aborted) reportLoad({ slot, id: buildId, status: "failed" });
       }
     };
     void load();
@@ -116,7 +122,7 @@ function HistoricalPreview({
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- forward the frame's handshake timeout to the timeline
   useEffect(() => {
-    if (status === "failed") report(slot, build.id, "failed");
+    if (status === "failed") report({ slot, id: build.id, status: "failed" });
   }, [status, build.id, slot, report]);
 
   return (
@@ -273,7 +279,7 @@ export function BuildTimeline(props: {
   >([]);
   const [cache] = useState(() => new LRUCache<string>(32, 16 * 1024 * 1024));
   const [shown, setShown] = useState<number | null>(null);
-  const report = (slot: number, id: string, status: PreviewStatus) => {
+  const report = ({ slot, id, status }: PreviewReport) => {
     setPreviews((current) =>
       current.map((preview) =>
         preview.slot === slot &&
