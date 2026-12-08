@@ -3,6 +3,7 @@ import {
   CircuithubEstimateDetails,
   CircuithubEstimatePrice,
   CircuithubEstimateSummary,
+  CircuithubGridProtoSummary,
 } from "./CircuithubEstimateDetails";
 import { readCircuithubEstimate } from "./circuithubEstimate";
 import { useOrderEstimate, type EstimateOutcome } from "./useOrderEstimate";
@@ -594,6 +595,7 @@ function OrderPage(props: {
                           <TooltipPopup>Get live CircuitHub quotes</TooltipPopup>
                         </Tooltip>
                       </div>
+                      {quotable ? <CircuithubGridProtoSummary outcome={circuithubOutcome} /> : null}
                       {showingCircuithubEstimate && quotable ? (
                         <div id={circuithubDetailsId} className="border-t px-3.5 py-3 text-xs">
                           <CircuithubEstimateSummary

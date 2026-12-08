@@ -40,6 +40,23 @@ export function CircuithubEstimatePrice({ outcome }: { readonly outcome: Outcome
   );
 }
 
+export function CircuithubGridProtoSummary({ outcome }: { readonly outcome: Outcome }) {
+  if (outcome?.status !== "ready") return null;
+  const grid = outcome.estimate.offers.find((offer) => offer.service === "grid_proto");
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3.5 pb-3 text-xs">
+      <span className="text-muted-foreground">
+        Grid Proto · {grid ? "Eligible" : "Not eligible"}
+      </span>
+      {grid ? (
+        <span className="tabular-nums">
+          ~{formatUsd(grid.total)} · {leadTime(grid)}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 function EstimateStatus({ outcome }: { readonly outcome: Outcome }) {
   return outcome?.status === "failed" ? (
     <p role="alert">CircuitHub's price could not be estimated: {outcome.message}</p>

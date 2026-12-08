@@ -42,7 +42,7 @@ export function serveHostedReview({
   reviewToken,
 }: {
   target: string
-  ready: Promise<void>
+  ready: Promise<string>
   reviewToken: string
 }) {
   const accessKey = process.env.REVIEW_SANDBOX_KEY
@@ -64,9 +64,13 @@ export function serveHostedReview({
       return
     }
     restoreReviewForwardedOrigin(request.headers, publicOrigin)
-    void ready.then(async () => {
+    void ready.then(async (landingPath) => {
       if (request.method === "GET" && request.url === sandboxHealthPath) {
         response.writeHead(204).end()
+        return
+      }
+      if (request.method === "GET" && request.url === "/") {
+        response.writeHead(303, { Location: landingPath, "Cache-Control": "no-store" }).end()
         return
       }
       if (request.method === "GET" && request.url?.split("?")[0] === viewerFramePath) {

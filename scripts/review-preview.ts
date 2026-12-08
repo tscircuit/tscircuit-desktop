@@ -9,6 +9,7 @@ import { createInterface } from "node:readline"
 import { setTimeout as delay } from "node:timers/promises"
 import { parseArgs, promisify } from "node:util"
 import { checkoutDir } from "./lib/paths.ts"
+import { reviewProjectPath } from "./lib/review-project.ts"
 
 const { values } = parseArgs({
   options: {
@@ -60,7 +61,7 @@ if (reviewToken) {
   delete env.TSCIRCUIT_DESKTOP_DEV_AUTH_TOKEN
 }
 const exec = promisify(execFile)
-const ready = Promise.withResolvers<void>()
+const ready = Promise.withResolvers<string>()
 const gateway = hostedReview && reviewToken
   ? hostedReview.serveHostedReview({
       target: `http://127.0.0.1:${backendPort}`,
@@ -147,7 +148,15 @@ try {
       stopped.then(([code]) => { throw new Error(`Preview exited before pairing (code ${code}).`) }),
     ])
     if (!sandbox) await seedThread()
-    ready.resolve()
+    const [descriptor, threads] = await Promise.all([
+      fetch(`http://127.0.0.1:${backendPort}/.well-known/t3/environment`).then((response) => {
+        if (!response.ok) throw new Error("The review environment is unavailable.")
+        return response.json()
+      }),
+      cli("thread", "list", "--project", project, "--json").then(({ stdout }) => JSON.parse(stdout)),
+    ])
+    const landingPath = reviewProjectPath({ descriptor, threads, threadTitle })
+    ready.resolve(landingPath)
 
     if (seedHosted) {
       stop()
@@ -157,7 +166,7 @@ try {
     } else if (screenshots) {
       await mkdir(screenshots, { recursive: true })
       const { captureReviewPreview } = await import("./capture-review-preview.ts")
-      await captureReviewPreview({ url, screenshots, threadTitle })
+      await captureReviewPreview({ url, screenshots, threadTitle, landingPath })
     } else if (gateway) {
       const [code] = await stopped
       process.exitCode = code ?? 0

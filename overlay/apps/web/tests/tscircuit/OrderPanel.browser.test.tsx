@@ -146,6 +146,10 @@ it("loads suppliers independently, shows five-board prices and rejects responses
     request_id: requests("circuithub_estimate")[0].request_id,
     ok: true,
     ...pricing,
+    estimate: {
+      ...pricing.estimate,
+      gridProto: { eligible: true, boards: 5, parts: 10, assembly: 15, total: 30, perBoard: 6 },
+    },
   });
   await expect
     .element(screen.getByRole("button", { name: /CircuitHub.*5 assembled.*\$100.00/ }))
@@ -167,6 +171,7 @@ it("loads suppliers independently, shows five-board prices and rejects responses
     kind: "circuithub-estimate",
     relativePath: "index.tsx",
   });
+  await expect.element(screen.getByText("Grid Proto · Eligible", { exact: true })).toBeVisible();
   const jlcpcbRequests = requests("jlcpcb_quote").length;
   await screen.rerender(
     <OrderPanel {...props} mode="circuithub-estimate" workspaceMutationId="first" />,
@@ -179,6 +184,8 @@ it("loads suppliers independently, shows five-board prices and rejects responses
   await screen.getByText("Estimate information", { exact: true }).click();
   await expect.element(screen.getByText(/All offers use US assembly/)).toBeVisible();
   await screen.rerender(<OrderPanel {...props} workspaceMutationId="first" />);
+  await expect.element(screen.getByText("Grid Proto · Eligible", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("~$30.00 · 5–8 days", { exact: true })).toBeVisible();
   await screen
     .getByRole("button", { name: "Get CircuitHub manufacturing quotes", exact: true })
     .click();
@@ -309,6 +316,9 @@ it("refreshes estimates after every completed source build and waits while the n
     });
     await expect
       .element(screen.getByRole("button", { name: new RegExp(`CircuitHub.*\\$${price}.00`) }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByText("Grid Proto · Not eligible", { exact: true }))
       .toBeVisible();
     await send({
       tscircuit_desktop_type: "order_output",
