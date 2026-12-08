@@ -5,13 +5,7 @@ import type {
   CircuithubRequest,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import {
-  ExternalLinkIcon,
-  CheckCircle2Icon,
-  CircuitBoardIcon,
-  PackageIcon,
-  ShieldCheckIcon,
-} from "lucide-react";
+import { ExternalLinkIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
@@ -433,72 +427,82 @@ export function CircuithubQuotePanel(props: {
   };
 
   return (
-    <section aria-label="CircuitHub manufacturing" className="flex min-w-0 flex-col gap-6">
+    <section aria-label="CircuitHub manufacturing" className="flex min-w-0 flex-col gap-4">
       {props.history ? (
-        <section
-          className="space-y-3 rounded-xl border bg-card p-5"
+        <details
+          open={historyError !== null || unsavedQuote !== null}
+          className="rounded-lg border bg-card p-4"
           aria-label="Saved CircuitHub quotes"
         >
-          <label className="block text-sm font-medium" htmlFor={`${id}-history`}>
+          <summary className="cursor-pointer text-sm font-medium">
             Saved quotes
-          </label>
-          <Select
-            value={selectedSavedId}
-            disabled={busy || loadingHistory || unsavedQuote !== null}
-            items={savedQuotes.map((record) => ({
-              value: record.id,
-              label: `${record.sourceFile} · ${record.sourceFile} · {record.savedAt} · Project ${record.result.projectId} · Revision ${record.result.revisionId} · ${record.result.quotes.map((quote) => quote.quantity).join(", ")} boards`,
-            }))}
-            onValueChange={(value) => {
-              const record = savedQuotes.find((saved) => saved.id === value);
-              if (record) restoreQuote(record);
-            }}
-          >
-            <SelectTrigger id={`${id}-history`} aria-label="Saved quotes">
-              <SelectValue
-                placeholder={loadingHistory ? "Loading saved quotes…" : "No saved quotes yet"}
-              />
-            </SelectTrigger>
-            <SelectPopup>
-              {savedQuotes.map((record) => (
-                <SelectItem key={record.id} value={record.id}>
-                  {record.sourceFile} · {record.savedAt} · Project {record.result.projectId} ·
-                  Revision {record.result.revisionId} ·{" "}
-                  {record.result.quotes.map((quote) => quote.quantity).join(", ")} boards
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
-          <p className="text-xs text-muted-foreground">
-            Saved with this project in .circuithub-quotes/. Refresh prices for the selected
-            revision, or quote a new revision to upload the current design. Account credentials are
-            never saved here.
-          </p>
-          {historyError ? (
-            <p role="alert" className="text-xs text-destructive">
-              {historyError}
-            </p>
-          ) : null}
-          {unsavedQuote ? (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => void persistQuote(unsavedQuote)}
+            {loadingHistory ? " · Loading…" : savedQuotes.length ? ` (${savedQuotes.length})` : ""}
+          </summary>
+          <div className="mt-3 space-y-3">
+            <label className="sr-only" htmlFor={`${id}-history`}>
+              Saved quotes
+            </label>
+            <Select
+              value={selectedSavedId}
+              disabled={busy || loadingHistory || unsavedQuote !== null}
+              items={savedQuotes.map((record) => ({
+                value: record.id,
+                label: `${record.sourceFile} · ${record.savedAt} · Project ${record.result.projectId} · Revision ${record.result.revisionId} · ${record.result.quotes.map((quote) => quote.quantity).join(", ")} boards`,
+              }))}
+              onValueChange={(value) => {
+                const record = savedQuotes.find((saved) => saved.id === value);
+                if (record) restoreQuote(record);
+              }}
             >
-              Retry saving quote
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={busy || loadingHistory}
-              onClick={() => setHistoryRefresh((value) => value + 1)}
-            >
-              Reload saved quotes
-            </Button>
-          )}
-        </section>
+              <SelectTrigger id={`${id}-history`} aria-label="Saved quotes">
+                <SelectValue
+                  placeholder={loadingHistory ? "Loading saved quotes…" : "No saved quotes yet"}
+                />
+              </SelectTrigger>
+              <SelectPopup>
+                {savedQuotes.map((record) => (
+                  <SelectItem key={record.id} value={record.id}>
+                    {record.sourceFile} · {record.savedAt} · Project {record.result.projectId} ·
+                    Revision {record.result.revisionId} ·{" "}
+                    {record.result.quotes.map((quote) => quote.quantity).join(", ")} boards
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+            <details className="text-xs text-muted-foreground">
+              <summary className="cursor-pointer">About saved quotes</summary>
+              <p className="mt-2">
+                Saved with this project in .circuithub-quotes/. Refresh prices for the selected
+                revision, or quote a new revision to upload the current design. Account credentials
+                are never saved here.
+              </p>
+            </details>
+            {historyError ? (
+              <p role="alert" className="text-xs text-destructive">
+                {historyError}
+              </p>
+            ) : null}
+            {unsavedQuote ? (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void persistQuote(unsavedQuote)}
+              >
+                Retry saving quote
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy || loadingHistory}
+                onClick={() => setHistoryRefresh((value) => value + 1)}
+              >
+                Reload saved quotes
+              </Button>
+            )}
+          </div>
+        </details>
       ) : null}
       <Dialog open={active && namingProject} onOpenChange={setNamingProject}>
         <DialogContent>
@@ -550,45 +554,22 @@ export function CircuithubQuotePanel(props: {
         </DialogContent>
       </Dialog>
 
-      <section
-        aria-labelledby={`${id}-account-title`}
-        className="rounded-xl border bg-card shadow-sm"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-4 p-5">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-muted/40">
-              <ShieldCheckIcon aria-hidden className="size-5 text-muted-foreground" />
-            </div>
-            <div>
-              <h3 id={`${id}-account-title`} className="font-medium text-sm">
-                CircuitHub account
-              </h3>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {account.connected
-                  ? `Signed in${account.displayName ? ` as ${account.displayName}` : ""}`
-                  : account.loginPending
-                    ? "Waiting for authorization in your browser"
-                    : "Connect your account to get manufacturing quotes"}
-              </p>
-            </div>
+      <section aria-labelledby={`${id}-account-title`} className="rounded-lg border bg-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <h3 id={`${id}-account-title`} className="text-sm font-medium">
+              CircuitHub account
+            </h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {account.connected
+                ? `Signed in${account.displayName ? ` as ${account.displayName}` : ""}`
+                : account.loginPending
+                  ? "Waiting for browser authorization"
+                  : "Sign in to request live prices"}
+            </p>
           </div>
-          <div className="flex items-center gap-3">
-            {account.connected ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-success/20 bg-success/10 px-2.5 py-1 text-xs text-success-foreground">
-                <CheckCircle2Icon aria-hidden className="size-3" />
-                Connected
-              </span>
-            ) : null}
-            {account.connected ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy || account.progress !== null}
-                onClick={() => void accountAction("logout")}
-              >
-                Disconnect
-              </Button>
-            ) : account.loginPending ? (
+          {!account.connected ? (
+            account.loginPending ? (
               <Button variant="outline" size="sm" onClick={() => void accountAction("cancel")}>
                 Cancel sign-in
               </Button>
@@ -596,14 +577,13 @@ export function CircuithubQuotePanel(props: {
               <Button size="sm" onClick={() => void accountAction("login")}>
                 Sign in to CircuitHub
               </Button>
-            )}
-          </div>
+            )
+          ) : null}
         </div>
         {browserMode && account.loginPending && authorizationUrl ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/20 px-5 py-4">
-            <p className="max-w-md text-xs text-muted-foreground">
-              Approve access in your browser. This tab connects automatically when authorization is
-              complete.
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
+            <p className="text-xs text-muted-foreground">
+              Approve access in your browser to connect automatically.
             </p>
             <a
               href={authorizationUrl}
@@ -617,241 +597,268 @@ export function CircuithubQuotePanel(props: {
           </div>
         ) : null}
         {account.connected ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3 text-xs text-muted-foreground">
-            <span>
-              {readOnly
-                ? "Read-only access · Engineering access is needed for quotes"
-                : "Engineering access · Quotes only; no orders are placed"}
-            </span>
-            <a
-              href="https://app.circuithub.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 hover:text-foreground"
-            >
-              Open CircuitHub dashboard
-              <ExternalLinkIcon aria-hidden className="size-3" />
-            </a>
-            {!account.persistent ? (
-              <p className="w-full text-xs">
-                {browserMode
-                  ? "Connected for this workspace session. Sign in again if the workspace restarts."
-                  : "Your OS keychain is unavailable. This connection lasts until you close the app."}
-              </p>
-            ) : null}
+          <>
             {readOnly ? (
-              <p className="w-full">
-                Enable Engineering access under CircuitHub Settings → Connected apps, then reconnect
-                to request quotes.
+              <p className="border-t px-4 py-3 text-xs text-warning-foreground">
+                Engineering access is required to request quotes. See Account details to reconnect.
               </p>
             ) : null}
-          </div>
+            <details className="border-t p-4 text-xs">
+              <summary className="cursor-pointer font-medium">Account details</summary>
+              <div className="mt-3 space-y-3 text-muted-foreground">
+                <p>
+                  {readOnly
+                    ? "Read-only access · Engineering access is needed for quotes"
+                    : "Engineering access · Quotes only; no orders are placed"}
+                </p>
+                <a
+                  href="https://app.circuithub.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-primary hover:underline"
+                >
+                  Open CircuitHub dashboard
+                  <ExternalLinkIcon aria-hidden className="size-3" />
+                </a>
+                {!account.persistent ? (
+                  <p>
+                    {browserMode
+                      ? "Connected for this workspace session. Sign in again if the workspace restarts."
+                      : "Your OS keychain is unavailable. This connection lasts until you close the app."}
+                  </p>
+                ) : null}
+                {readOnly ? (
+                  <p>
+                    Enable Engineering access under CircuitHub Settings → Connected apps, then
+                    reconnect to request quotes.
+                  </p>
+                ) : null}
+                <div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={busy || account.progress !== null}
+                    onClick={() => void accountAction("logout")}
+                  >
+                    Disconnect
+                  </Button>
+                </div>
+              </div>
+            </details>
+          </>
         ) : null}
       </section>
 
-      <section
-        aria-labelledby={`${id}-settings-title`}
-        className="rounded-xl border bg-card shadow-sm"
-      >
-        <div className="flex items-center gap-3 border-b px-5 py-4">
-          <CircuitBoardIcon aria-hidden className="size-4 text-muted-foreground" />
-          <div>
-            <h3 id={`${id}-settings-title`} className="font-medium text-sm">
-              Quote details
-            </h3>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Choose where to upload your board and compare production quantities.
-            </p>
+      {account.connected ? (
+        <section aria-labelledby={`${id}-settings-title`} className="rounded-lg border bg-card">
+          <div className="border-b px-4 py-3">
+            <div>
+              <h3 id={`${id}-settings-title`} className="font-medium text-sm">
+                Quote setup
+              </h3>
+            </div>
           </div>
-        </div>
-        <div className="flex flex-col gap-5 p-5">
-          {account.connected ? (
-            <>
-              {" "}
-              <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
-                <div className="flex flex-col gap-2">
-                  <label htmlFor={`${id}-workspace`}>Workspace</label>
-                  <Select
-                    value={
-                      workspaces.some((choice) => choice.slug === workspace) ? workspace : null
-                    }
-                    disabled={busy || loadingWorkspaces || workspaces.length === 0}
-                    items={workspaces.map((choice) => ({
-                      value: choice.slug,
-                      label:
-                        choice.name === choice.slug
-                          ? choice.slug
-                          : `${choice.name} (${choice.slug})`,
-                    }))}
-                    onValueChange={(value) => setWorkspace(value ?? "")}
-                  >
-                    <SelectTrigger id={`${id}-workspace`} aria-label="Workspace">
-                      <SelectValue
-                        placeholder={
-                          loadingWorkspaces
-                            ? "Loading workspaces…"
-                            : workspaceError
-                              ? "Couldn't load workspaces"
-                              : workspaces.length === 0
-                                ? "No workspaces available"
-                                : "Choose a workspace"
-                        }
-                      />
-                    </SelectTrigger>
-                    <SelectPopup>
-                      {workspaces.map((choice) => (
-                        <SelectItem key={choice.slug} value={choice.slug}>
-                          {choice.name === choice.slug
+          <div className="flex flex-col gap-4 p-4">
+            {account.connected ? (
+              <>
+                {" "}
+                <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+                  <div className="flex flex-col gap-2">
+                    <label htmlFor={`${id}-workspace`}>Workspace</label>
+                    <Select
+                      value={
+                        workspaces.some((choice) => choice.slug === workspace) ? workspace : null
+                      }
+                      disabled={busy || loadingWorkspaces || workspaces.length === 0}
+                      items={workspaces.map((choice) => ({
+                        value: choice.slug,
+                        label:
+                          choice.name === choice.slug
                             ? choice.slug
-                            : `${choice.name} (${choice.slug})`}
-                        </SelectItem>
-                      ))}
-                    </SelectPopup>
-                  </Select>
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    disabled={busy || loadingWorkspaces}
-                    onClick={() => setWorkspaceRefresh((value) => value + 1)}
-                  >
-                    {workspaceError ? "Retry loading workspaces" : "Refresh workspaces"}
-                  </Button>
-                  {workspaceError ? (
-                    <p role="alert" className="text-xs">
-                      {workspaceError}
-                    </p>
-                  ) : !loadingWorkspaces && workspaces.length === 0 ? (
-                    <p className="text-muted-foreground text-xs">
-                      Create or join a workspace in CircuitHub, then refresh this list.
-                    </p>
-                  ) : null}
-                </div>
-                <label className="flex flex-col gap-2" htmlFor={`${id}-quantities`}>
-                  Board quantities
-                  <Input
-                    id={`${id}-quantities`}
-                    value={quantities}
-                    onChange={(event) => setQuantities(event.target.value)}
-                    placeholder="1,5,10"
-                    disabled={busy}
-                  />
-                </label>
-                <label className="flex flex-col gap-2" htmlFor={`${id}-project`}>
-                  Existing project ID (optional)
-                  <Input
-                    id={`${id}-project`}
-                    value={projectId}
-                    onChange={(event) => setProjectId(event.target.value)}
-                    inputMode="numeric"
-                    disabled={busy}
-                  />
-                </label>
-                <div className="flex flex-col gap-2">
-                  <label htmlFor={`${id}-classification`}>Export classification</label>
-                  <Select
-                    value={classificationChoice}
-                    items={CLASSIFICATIONS}
-                    disabled={busy}
-                    onValueChange={(value) => {
-                      if (value !== null) setClassificationChoice(value);
-                    }}
-                  >
-                    <SelectTrigger id={`${id}-classification`} aria-label="Export classification">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectPopup>
-                      {CLASSIFICATIONS.map((choice) => (
-                        <SelectItem key={choice.value} value={choice.value}>
-                          {choice.label}
-                        </SelectItem>
-                      ))}
-                    </SelectPopup>
-                  </Select>
-                  {classificationChoice === "other" ? (
-                    <>
-                      <label htmlFor={`${id}-custom-classification`}>
-                        Custom export classification
+                            : `${choice.name} (${choice.slug})`,
+                      }))}
+                      onValueChange={(value) => setWorkspace(value ?? "")}
+                    >
+                      <SelectTrigger id={`${id}-workspace`} aria-label="Workspace">
+                        <SelectValue
+                          placeholder={
+                            loadingWorkspaces
+                              ? "Loading workspaces…"
+                              : workspaceError
+                                ? "Couldn't load workspaces"
+                                : workspaces.length === 0
+                                  ? "No workspaces available"
+                                  : "Choose a workspace"
+                          }
+                        />
+                      </SelectTrigger>
+                      <SelectPopup>
+                        {workspaces.map((choice) => (
+                          <SelectItem key={choice.slug} value={choice.slug}>
+                            {choice.name === choice.slug
+                              ? choice.slug
+                              : `${choice.name} (${choice.slug})`}
+                          </SelectItem>
+                        ))}
+                      </SelectPopup>
+                    </Select>
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      disabled={busy || loadingWorkspaces}
+                      onClick={() => setWorkspaceRefresh((value) => value + 1)}
+                    >
+                      {workspaceError ? "Retry loading workspaces" : "Refresh workspaces"}
+                    </Button>
+                    {workspaceError ? (
+                      <p role="alert" className="text-xs">
+                        {workspaceError}
+                      </p>
+                    ) : !loadingWorkspaces && workspaces.length === 0 ? (
+                      <p className="text-muted-foreground text-xs">
+                        Create or join a workspace in CircuitHub, then refresh this list.
+                      </p>
+                    ) : null}
+                  </div>
+                  <label className="flex flex-col gap-2" htmlFor={`${id}-quantities`}>
+                    Board quantities
+                    <Input
+                      id={`${id}-quantities`}
+                      value={quantities}
+                      onChange={(event) => setQuantities(event.target.value)}
+                      placeholder="1,5,10"
+                      disabled={busy}
+                    />
+                  </label>
+                  <details className="sm:col-span-2">
+                    <summary className="cursor-pointer text-xs text-muted-foreground">
+                      Project &amp; export settings
+                    </summary>
+                    <div className="mt-4 grid gap-x-6 gap-y-5 sm:grid-cols-2">
+                      <label className="flex flex-col gap-2" htmlFor={`${id}-project`}>
+                        Existing project ID (optional)
+                        <Input
+                          id={`${id}-project`}
+                          value={projectId}
+                          onChange={(event) => setProjectId(event.target.value)}
+                          inputMode="numeric"
+                          disabled={busy}
+                        />
                       </label>
-                      <Input
-                        id={`${id}-custom-classification`}
-                        value={customClassification}
-                        onChange={(event) => setCustomClassification(event.target.value)}
-                        placeholder="ECCN, for example 3A001"
-                        disabled={busy}
-                      />
-                    </>
-                  ) : null}
+                      <div className="flex flex-col gap-2">
+                        <label htmlFor={`${id}-classification`}>Export classification</label>
+                        <Select
+                          value={classificationChoice}
+                          items={CLASSIFICATIONS}
+                          disabled={busy}
+                          onValueChange={(value) => {
+                            if (value !== null) setClassificationChoice(value);
+                          }}
+                        >
+                          <SelectTrigger
+                            id={`${id}-classification`}
+                            aria-label="Export classification"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectPopup>
+                            {CLASSIFICATIONS.map((choice) => (
+                              <SelectItem key={choice.value} value={choice.value}>
+                                {choice.label}
+                              </SelectItem>
+                            ))}
+                          </SelectPopup>
+                        </Select>
+                        {classificationChoice === "other" ? (
+                          <>
+                            <label htmlFor={`${id}-custom-classification`}>
+                              Custom export classification
+                            </label>
+                            <Input
+                              id={`${id}-custom-classification`}
+                              value={customClassification}
+                              onChange={(event) => setCustomClassification(event.target.value)}
+                              placeholder="ECCN, for example 3A001"
+                              disabled={busy}
+                            />
+                          </>
+                        ) : null}
+                      </div>
+                    </div>
+                  </details>
                 </div>
-              </div>
-              <p className="text-muted-foreground text-xs leading-relaxed">
-                Your complete KiCad design is uploaded to the selected workspace. Requesting a quote
-                does not place an order.
-              </p>
-              {!props.ready ? (
-                <p className="text-muted-foreground text-xs">
-                  Wait for the board to finish building and resolve its errors before requesting a
-                  quote.
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  Uploads the KiCad design to your workspace. No order is placed.
                 </p>
-              ) : null}
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  disabled={
-                    busy ||
-                    loadingHistory ||
-                    unsavedQuote !== null ||
-                    account.progress !== null ||
-                    !props.ready ||
-                    loadingWorkspaces ||
-                    !workspaces.some((choice) => choice.slug === workspace) ||
-                    readOnly ||
-                    (!projectId.trim() && !classification.trim())
-                  }
-                  onClick={() => {
-                    if (!projectId.trim()) {
-                      setNameError(null);
-                      setNamingProject(true);
-                    } else void getQuote(false);
-                  }}
-                >
-                  {projectId ? "Quote new revision" : "Get quote"}
-                </Button>
-                {result ? (
+                {!props.ready ? (
+                  <p className="text-muted-foreground text-xs">
+                    Complete the build and resolve errors to request a quote.
+                  </p>
+                ) : null}
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
-                    variant="outline"
                     disabled={
                       busy ||
                       loadingHistory ||
                       unsavedQuote !== null ||
                       account.progress !== null ||
-                      readOnly
+                      !props.ready ||
+                      loadingWorkspaces ||
+                      !workspaces.some((choice) => choice.slug === workspace) ||
+                      readOnly ||
+                      (!projectId.trim() && !classification.trim())
                     }
-                    onClick={() => void getQuote(true)}
+                    onClick={() => {
+                      if (!projectId.trim()) {
+                        setNameError(null);
+                        setNamingProject(true);
+                      } else void getQuote(false);
+                    }}
                   >
-                    Refresh prices
+                    {projectId ? "Quote new revision" : "Get quote"}
                   </Button>
-                ) : null}
-                {busy || account.progress !== null ? (
-                  <>
-                    <Spinner className="size-4" />
-                    <span className="text-muted-foreground text-xs">
-                      {account.progress ?? "Preparing quote"}
-                    </span>
-                    <Button size="sm" variant="ghost" onClick={() => void accountAction("cancel")}>
-                      Cancel
+                  {result ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={
+                        busy ||
+                        loadingHistory ||
+                        unsavedQuote !== null ||
+                        account.progress !== null ||
+                        readOnly
+                      }
+                      onClick={() => void getQuote(true)}
+                    >
+                      Refresh prices
                     </Button>
-                  </>
-                ) : null}
-              </div>
-            </>
-          ) : (
-            <p className="py-3 text-sm text-muted-foreground">
-              Sign in to select a workspace and prepare your quote.
-            </p>
-          )}
-        </div>
-      </section>
+                  ) : null}
+                  {busy || account.progress !== null ? (
+                    <>
+                      <Spinner className="size-4" />
+                      <span className="text-muted-foreground text-xs">
+                        {account.progress ?? "Preparing quote"}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => void accountAction("cancel")}
+                      >
+                        Cancel
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
+              </>
+            ) : (
+              <p className="py-3 text-sm text-muted-foreground">
+                Sign in to select a workspace and prepare your quote.
+              </p>
+            )}
+          </div>
+        </section>
+      ) : null}
       {error ? (
         <Alert variant="error">
           <AlertTitle>CircuitHub needs attention</AlertTitle>
@@ -859,251 +866,261 @@ export function CircuithubQuotePanel(props: {
         </Alert>
       ) : null}
 
-      <section
-        aria-labelledby={`${id}-results-title`}
-        className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
-          <div className="flex items-center gap-3">
-            <PackageIcon aria-hidden className="size-4 text-muted-foreground" />
-            <div>
-              <h3 id={`${id}-results-title`} className="font-medium text-sm">
-                Manufacturing quotes
-              </h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {result
-                  ? `Project ${result.quote.projectId} · revision ${result.quote.revisionId}`
-                  : "Compare pricing, production services, and ship dates"}
-              </p>
-            </div>
-          </div>
-          {result ? (
-            <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
-              {result.quote.camReady ? "Board checks complete" : "Board checks pending"}
-            </span>
-          ) : null}
-        </div>
-        {result?.quote.pendingQuantities?.length ? (
-          <p role="status" className="border-b bg-warning/10 px-5 py-3 text-xs">
-            Saved revision {result.quote.revisionId}. Prices still needed for{" "}
-            {result.quote.pendingQuantities.join(", ")} boards. Set these quantities and use Refresh
-            prices to continue without uploading again.
-          </p>
-        ) : null}
-        {stale ? (
-          <div
-            role="status"
-            className="border-b bg-warning/10 px-5 py-3 text-xs text-warning-foreground"
-          >
-            Quote is for an earlier version of this board. Quote a new revision to include your
-            latest changes.
-          </div>
-        ) : null}
-        {result &&
-        ((result.quote.quotes.length === 0 && !result.quote.camReady) ||
-          result.quote.quotes.some(
-            (quote) =>
-              quote.status !== "manual_quote_required" &&
-              !isCircuithubPriceReady(result.quote.camReady, quote.status),
-          )) ? (
-          <p role="status" className="border-b bg-muted/30 px-5 py-3 text-xs text-muted-foreground">
-            Preliminary prices: CircuitHub has not confirmed completed checks and pricing for all
-            quotes. Prices may change. Refresh for updated prices.
-          </p>
-        ) : null}
-        <div
-          className="overflow-x-auto"
-          role="region"
-          aria-label="Manufacturing quote comparison"
-          tabIndex={0}
+      {result ? (
+        <section
+          aria-labelledby={`${id}-results-title`}
+          className="min-w-0 overflow-hidden rounded-lg border bg-card"
         >
-          <table className="w-full min-w-[720px] text-left text-sm">
-            <caption className="sr-only">
-              CircuitHub manufacturing quotes by quantity and service
-            </caption>
-            <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-5 py-3 font-medium">
-                  Quantity
-                </th>
-                <th scope="col" className="px-4 py-3 font-medium">
-                  Service
-                </th>
-                <th scope="col" className="px-4 py-3 text-right font-medium">
-                  Unit price
-                </th>
-                <th scope="col" className="px-4 py-3 text-right font-medium">
-                  Total
-                </th>
-                <th scope="col" className="px-4 py-3 font-medium">
-                  Ships
-                </th>
-                <th scope="col" className="px-4 py-3 font-medium">
-                  Status
-                </th>
-                <th scope="col" className="px-5 py-3 font-medium">
-                  <span className="sr-only">Review quote</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {result && result.quote.quotes.length > 0 ? (
-                result.quote.quotes.map((quote) =>
-                  quote.offers.length === 0 ? (
-                    <tr key={quote.id}>
-                      <th scope="row" className="px-5 py-4 font-medium tabular-nums">
-                        {quote.quantity} boards
-                      </th>
-                      <td colSpan={6} className="px-4 py-4 text-xs text-muted-foreground">
-                        {quote.status === "manual_quote_required" ? (
-                          <div className="space-y-2">
-                            <p className="font-medium text-foreground">Manual quote required</p>
-                            <p>
-                              Contact CircuitHub for manual review. Requesting this quote again will
-                              not resolve the review.
-                            </p>
-                            {(quote.manualQuoteReasons ?? []).map((reason) => (
-                              <p key={reason.code}>{reason.message || reason.code}</p>
-                            ))}
-                          </div>
-                        ) : (
-                          <>
-                            No offers available yet · {quote.status || "Pending"}. Refresh after
-                            CircuitHub finishes processing.
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  ) : (
-                    quote.offers.map((offer) => {
-                      const ready = isCircuithubPriceReady(result.quote.camReady, quote.status);
-                      const state = effectiveQuoteState(quote, now);
-                      return (
-                        <tr key={`${quote.id}:${offer.id}`} className="hover:bg-muted/20">
-                          <th
-                            scope="row"
-                            className="whitespace-nowrap px-5 py-4 font-medium tabular-nums"
-                          >
-                            {quote.quantity} boards
-                          </th>
-                          <td className="px-4 py-4">
-                            <div className="font-medium">{offer.service}</div>
-                            <div className="mt-1 text-xs text-muted-foreground">
-                              {quoteOrigin(offer.fabricationCountry)}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
+            <div className="flex items-center gap-3">
+              <div>
+                <h3 id={`${id}-results-title`} className="font-medium text-sm">
+                  Manufacturing quotes
+                </h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {result
+                    ? `Project ${result.quote.projectId} · revision ${result.quote.revisionId}`
+                    : "Manufacturing quotes"}
+                </p>
+              </div>
+            </div>
+            {result ? (
+              <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
+                {result.quote.camReady ? "Board checks complete" : "Board checks pending"}
+              </span>
+            ) : null}
+          </div>
+          {result?.quote.pendingQuantities?.length ? (
+            <p role="status" className="border-b bg-warning/10 px-5 py-3 text-xs">
+              Saved revision {result.quote.revisionId}. Prices still needed for{" "}
+              {result.quote.pendingQuantities.join(", ")} boards. Set these quantities and use
+              Refresh prices to continue without uploading again.
+            </p>
+          ) : null}
+          {stale ? (
+            <div
+              role="status"
+              className="border-b bg-warning/10 px-5 py-3 text-xs text-warning-foreground"
+            >
+              Design changed. Quote a new revision for current prices.
+            </div>
+          ) : null}
+          {result &&
+          ((result.quote.quotes.length === 0 && !result.quote.camReady) ||
+            result.quote.quotes.some(
+              (quote) =>
+                quote.status !== "manual_quote_required" &&
+                !isCircuithubPriceReady(result.quote.camReady, quote.status),
+            )) ? (
+            <p
+              role="status"
+              className="border-b bg-muted/30 px-5 py-3 text-xs text-muted-foreground"
+            >
+              Preliminary prices: checks and pricing are still pending. Refresh prices to check
+              again.
+            </p>
+          ) : null}
+          <div
+            className="overflow-x-auto"
+            role="region"
+            aria-label="Manufacturing quote comparison"
+            tabIndex={0}
+          >
+            <table className="w-full min-w-[720px] text-left text-sm">
+              <caption className="sr-only">
+                CircuitHub manufacturing quotes by quantity and service
+              </caption>
+              <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
+                <tr>
+                  <th scope="col" className="px-5 py-3 font-medium">
+                    Quantity
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Service
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-right font-medium">
+                    Unit price
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-right font-medium">
+                    Total
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Dispatch
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Status
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-medium">
+                    <span className="sr-only">Review quote</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {result && result.quote.quotes.length > 0 ? (
+                  result.quote.quotes.map((quote) =>
+                    quote.offers.length === 0 ? (
+                      <tr key={quote.id}>
+                        <th scope="row" className="px-5 py-4 font-medium tabular-nums">
+                          {quote.quantity} {quote.quantity === 1 ? "board" : "boards"}
+                        </th>
+                        <td colSpan={6} className="px-4 py-4 text-xs text-muted-foreground">
+                          {quote.status === "manual_quote_required" ? (
+                            <div className="space-y-2">
+                              <p className="font-medium text-foreground">Manual quote required</p>
+                              <p>Contact CircuitHub for manual review.</p>
+                              <details>
+                                <summary className="cursor-pointer">About manual review</summary>
+                                <p className="mt-2">
+                                  Requesting this quote again will not resolve the review.
+                                </p>
+                              </details>
+                              {(quote.manualQuoteReasons ?? []).map((reason) => (
+                                <p key={reason.code}>{reason.message || reason.code}</p>
+                              ))}
                             </div>
-                            <div className="text-xs text-muted-foreground">
-                              {offer.assemblyLine ?? "Assembly line not provided"}
-                            </div>
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-4 text-right tabular-nums">
-                            {offer.unitPrice
-                              ? quotePrice(offer.unitPrice, quote.currency)
-                              : "Not available"}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-4 text-right font-semibold tabular-nums">
-                            {quotePrice(offer.total, quote.currency)}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-4 text-xs text-muted-foreground">
-                            {quoteShipDates(offer)}
-                          </td>
-                          <td className="px-4 py-4">
-                            <span
-                              aria-label={`Quote status: ${quote.status || "unknown"}`}
-                              className={cn(
-                                "inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs",
-                                ready
-                                  ? "bg-success/10 text-success-foreground"
-                                  : "bg-warning/10 text-warning-foreground",
-                              )}
+                          ) : (
+                            <>
+                              No offers available yet · {quote.status || "Pending"}. Refresh after
+                              CircuitHub finishes processing.
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    ) : (
+                      quote.offers.map((offer) => {
+                        const ready = isCircuithubPriceReady(result.quote.camReady, quote.status);
+                        const state = effectiveQuoteState(quote, now);
+                        return (
+                          <tr key={`${quote.id}:${offer.id}`} className="hover:bg-muted/20">
+                            <th
+                              scope="row"
+                              className="whitespace-nowrap px-5 py-4 font-medium tabular-nums"
                             >
-                              {state != null && state !== "current"
-                                ? `Quote ${state}`
-                                : ready
-                                  ? "Prices ready"
-                                  : "Preliminary"}
-                            </span>
-                          </td>
-                          <td className="whitespace-nowrap px-5 py-4 text-right">
-                            {safeCircuithubLink(offer.checkoutUrl) &&
-                            quote.orderable &&
-                            ready &&
-                            (state == null || state === "current") ? (
-                              <a
-                                href={safeCircuithubLink(offer.checkoutUrl) ?? undefined}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                              {quote.quantity} {quote.quantity === 1 ? "board" : "boards"}
+                            </th>
+                            <td className="px-4 py-4">
+                              <div className="font-medium">{offer.service}</div>
+                              {offer.fabricationCountry !== undefined ? (
+                                <div className="mt-1 text-xs text-muted-foreground">
+                                  {quoteOrigin(offer.fabricationCountry)}
+                                </div>
+                              ) : null}
+                              {offer.assemblyLine ? (
+                                <div className="text-xs text-muted-foreground">
+                                  {offer.assemblyLine}
+                                </div>
+                              ) : null}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-4 text-right tabular-nums">
+                              {offer.unitPrice
+                                ? quotePrice(offer.unitPrice, quote.currency)
+                                : "Not available"}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-4 text-right font-semibold tabular-nums">
+                              {quotePrice(offer.total, quote.currency)}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-4 text-xs text-muted-foreground">
+                              {quoteShipDates(offer)}
+                            </td>
+                            <td className="px-4 py-4">
+                              <span
+                                aria-label={`Quote status: ${quote.status || "unknown"}`}
+                                className={cn(
+                                  "inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs",
+                                  ready
+                                    ? "bg-success/10 text-success-foreground"
+                                    : "bg-warning/10 text-warning-foreground",
+                                )}
                               >
-                                Review in CircuitHub
-                                <ExternalLinkIcon aria-hidden className="size-3" />
-                              </a>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">
                                 {state != null && state !== "current"
                                   ? `Quote ${state}`
-                                  : !ready
-                                    ? "Awaiting checks"
-                                    : !quote.orderable
-                                      ? "Not orderable"
-                                      : "No review link"}
+                                  : ready
+                                    ? "Prices ready"
+                                    : "Preliminary"}
                               </span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  ),
-                )
-              ) : (
-                <tr>
-                  <td colSpan={7} className="px-5 py-12 text-center">
-                    <PackageIcon
-                      aria-hidden
-                      className="mx-auto mb-3 size-7 text-muted-foreground/50"
-                    />
-                    <p className="text-sm font-medium">
-                      {busy
-                        ? "Preparing your manufacturing quote"
-                        : result
-                          ? "Your board is being processed"
-                          : "Your quotes will appear here"}
-                    </p>
-                    <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
-                      {result
-                        ? "Refresh prices after CircuitHub finishes checking the design."
-                        : "Choose your workspace and quantities, then request a quote to compare manufacturing options."}
-                    </p>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        {result?.quote.quotes.map((quote) => (
-          <CircuithubQuoteDetails key={quote.id} quote={quote} now={now} />
-        ))}
-        {result &&
-        (result.quote.unresolvedParts.length > 0 ||
-          result.quote.quotes.some((quote) => quote.blockers.length > 0)) ? (
-          <div className="space-y-2 border-t bg-warning/5 px-5 py-4 text-xs">
-            <h4 className="font-medium">Design needs attention</h4>
-            {result.quote.unresolvedParts.length > 0 ? (
-              <p>Parts needing attention: {result.quote.unresolvedParts.join(", ")}</p>
-            ) : null}
-            {result.quote.quotes
-              .filter((quote) => quote.blockers.length > 0)
-              .map((quote) => (
-                <p key={quote.id}>
-                  {quote.quantity} boards · Cannot order yet: {quote.blockers.join(", ")}
-                </p>
-              ))}
+                            </td>
+                            <td className="whitespace-nowrap px-5 py-4 text-right">
+                              {safeCircuithubLink(offer.checkoutUrl) &&
+                              quote.orderable &&
+                              ready &&
+                              (state == null || state === "current") ? (
+                                <a
+                                  href={safeCircuithubLink(offer.checkoutUrl) ?? undefined}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                                >
+                                  Review in CircuitHub
+                                  <ExternalLinkIcon aria-hidden className="size-3" />
+                                </a>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">
+                                  {state != null && state !== "current"
+                                    ? `Quote ${state}`
+                                    : !ready
+                                      ? "Awaiting checks"
+                                      : !quote.orderable
+                                        ? "Not orderable"
+                                        : "No review link"}
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    ),
+                  )
+                ) : (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-6 text-center">
+                      <p className="text-sm font-medium">
+                        {busy
+                          ? "Preparing your manufacturing quote"
+                          : result
+                            ? "Your board is being processed"
+                            : "Your quotes will appear here"}
+                      </p>
+                      <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
+                        {result
+                          ? "Refresh prices after CircuitHub finishes checking the design."
+                          : "Choose your workspace and quantities, then request a quote to compare manufacturing options."}
+                      </p>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
-        ) : null}
-        <p className="border-t px-5 py-3 text-xs text-muted-foreground">
-          Manufacturing totals exclude shipping and tax. Ship dates are dispatch dates, not delivery
-          dates. Review final availability and pricing in CircuitHub before ordering.
-        </p>
-      </section>
+          {result?.quote.quotes.map((quote) => (
+            <CircuithubQuoteDetails key={quote.id} quote={quote} now={now} />
+          ))}
+          {result &&
+          (result.quote.unresolvedParts.length > 0 ||
+            result.quote.quotes.some((quote) => quote.blockers.length > 0)) ? (
+            <div className="space-y-2 border-t bg-warning/5 px-5 py-4 text-xs">
+              <h4 className="font-medium">Design needs attention</h4>
+              {result.quote.unresolvedParts.length > 0 ? (
+                <p>Parts needing attention: {result.quote.unresolvedParts.join(", ")}</p>
+              ) : null}
+              {result.quote.quotes
+                .filter((quote) => quote.blockers.length > 0)
+                .map((quote) => (
+                  <p key={quote.id}>
+                    {quote.quantity} {quote.quantity === 1 ? "board" : "boards"} · Cannot order yet:{" "}
+                    {quote.blockers.join(", ")}
+                  </p>
+                ))}
+            </div>
+          ) : null}
+          <details className="border-t px-4 py-3 text-xs text-muted-foreground">
+            <summary className="cursor-pointer">Shipping &amp; tax excluded</summary>
+            <p className="mt-2">
+              Manufacturing totals exclude shipping and tax. Ship dates are dispatch dates, not
+              delivery dates. Review final availability and pricing in CircuitHub before ordering.
+            </p>
+          </details>
+        </section>
+      ) : null}
     </section>
   );
 }

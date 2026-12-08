@@ -93,16 +93,16 @@ jobs:
       - name: Capture manufacturing estimates before and after
         if: github.event_name == 'pull_request'
         run: |
-          git fetch --depth=1 origin ae404c2e1022173cf13ac04aadccde36a59e7d0b
-          git show ae404c2e1022173cf13ac04aadccde36a59e7d0b:overlay/apps/web/src/tscircuit/OrderPanel.tsx > .t3code/apps/web/src/tscircuit/OrderPanelBefore.tsx
-          git show ae404c2e1022173cf13ac04aadccde36a59e7d0b:overlay/apps/web/src/tscircuit/jlcpcbEstimate.ts > .t3code/apps/web/src/tscircuit/jlcpcbEstimateBefore.ts
-          python3 - <<'PY'
+          git fetch --depth=1 origin 7d255efc05ac064f5490b0911f8b12cca00f2198
+          git show 7d255efc05ac064f5490b0911f8b12cca00f2198:overlay/apps/web/src/tscircuit/OrderPanel.tsx > .t3code/apps/web/src/tscircuit/OrderPanelBefore.tsx
+          git show 7d255efc05ac064f5490b0911f8b12cca00f2198:overlay/apps/web/src/tscircuit/CircuithubEstimateDetails.tsx > .t3code/apps/web/src/tscircuit/CircuithubEstimateDetailsBefore.tsx
+          python3 - <<'PYCODE'
           from pathlib import Path
           path = Path('.t3code/apps/web/src/tscircuit/OrderPanelBefore.tsx')
-          path.write_text(path.read_text().replace('"./jlcpcbEstimate"', '"./jlcpcbEstimateBefore"'))
-          PY
+          path.write_text(path.read_text().replace('"./CircuithubEstimateDetails"', '"./CircuithubEstimateDetailsBefore"'))
+          PYCODE
           cp scripts/fixtures/order-estimates-ui/preview.browser.test.tsx .t3code/apps/web/tests/tscircuit/order-estimates-evidence.browser.test.tsx
-          trap 'rm -f .t3code/apps/web/src/tscircuit/OrderPanelBefore.tsx .t3code/apps/web/src/tscircuit/jlcpcbEstimateBefore.ts .t3code/apps/web/tests/tscircuit/order-estimates-evidence.browser.test.tsx' EXIT
+          trap 'rm -f .t3code/apps/web/src/tscircuit/OrderPanelBefore.tsx .t3code/apps/web/src/tscircuit/CircuithubEstimateDetailsBefore.tsx .t3code/apps/web/tests/tscircuit/order-estimates-evidence.browser.test.tsx' EXIT
           node scripts/run.ts --dir apps/web vp test run --project browser tests/tscircuit/order-estimates-evidence.browser.test.tsx
 
       - uses: actions/upload-artifact@v4
@@ -116,11 +116,16 @@ jobs:
       - name: Capture CircuitHub before and after
         if: github.event_name == 'pull_request'
         run: |
-          # The last working inline quote UI is the baseline for this redesign.
-          git fetch --depth=1 origin 88bebf7f5ff04bdef927f044b48cfd6e38c1e4f2
-          git show 88bebf7f5ff04bdef927f044b48cfd6e38c1e4f2:overlay/apps/web/src/tscircuit/CircuithubQuotePanel.tsx > .t3code/apps/web/src/tscircuit/CircuithubQuotePanelBefore.tsx
+          git fetch --depth=1 origin 7d255efc05ac064f5490b0911f8b12cca00f2198
+          git show 7d255efc05ac064f5490b0911f8b12cca00f2198:overlay/apps/web/src/tscircuit/CircuithubQuotePanel.tsx > .t3code/apps/web/src/tscircuit/CircuithubQuotePanelBefore.tsx
+          git show 7d255efc05ac064f5490b0911f8b12cca00f2198:overlay/apps/web/src/tscircuit/CircuithubQuoteDetails.tsx > .t3code/apps/web/src/tscircuit/CircuithubQuoteDetailsBefore.tsx
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          path = Path('.t3code/apps/web/src/tscircuit/CircuithubQuotePanelBefore.tsx')
+          path.write_text(path.read_text().replace('"./CircuithubQuoteDetails"', '"./CircuithubQuoteDetailsBefore"'))
+          PYCODE
           cp scripts/fixtures/circuithub-ui/preview.browser.test.tsx .t3code/apps/web/tests/tscircuit/circuithub-evidence.browser.test.tsx
-          trap 'rm -f .t3code/apps/web/src/tscircuit/CircuithubQuotePanelBefore.tsx .t3code/apps/web/tests/tscircuit/circuithub-evidence.browser.test.tsx' EXIT
+          trap 'rm -f .t3code/apps/web/src/tscircuit/CircuithubQuotePanelBefore.tsx .t3code/apps/web/src/tscircuit/CircuithubQuoteDetailsBefore.tsx .t3code/apps/web/tests/tscircuit/circuithub-evidence.browser.test.tsx' EXIT
           node scripts/run.ts --dir apps/web vp test run --project browser tests/tscircuit/circuithub-evidence.browser.test.tsx
 
       - uses: actions/upload-artifact@v4

@@ -123,6 +123,21 @@ export const estimateServiceName = (service: Service): string =>
   })[service];
 
 export const lowestRegularCircuithubOffer = (estimate: CircuithubEstimate) =>
-  estimate.offers
-    .filter((offer) => offer.service !== "grid_proto")
-    .reduce((lowest, offer) => (offer.total < lowest.total ? offer : lowest));
+  lowestCircuithubOffersByOrigin(estimate).toSorted(compareOffer)[0]!;
+
+const compareOffer = (a: CircuithubEstimateOffer, b: CircuithubEstimateOffer) =>
+  a.total - b.total ||
+  a.leadTimeDays[1] - b.leadTimeDays[1] ||
+  a.leadTimeDays[0] - b.leadTimeDays[0];
+
+export function lowestCircuithubOffersByOrigin(estimate: CircuithubEstimate) {
+  return (["us", "overseas"] as const).flatMap((fab) => {
+    const lowest = estimate.offers
+      .filter((offer) => offer.fab === fab && offer.service !== "grid_proto")
+      .toSorted(compareOffer)[0];
+    return lowest ? [lowest] : [];
+  });
+}
+
+export const estimateOrigin = (fab: CircuithubEstimateOffer["fab"]) =>
+  fab === "us" ? "United States" : "Overseas";

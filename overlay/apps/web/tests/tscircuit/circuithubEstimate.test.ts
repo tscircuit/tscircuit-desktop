@@ -1,6 +1,7 @@
 import { expect, it } from "vite-plus/test";
 import {
   lowestRegularCircuithubOffer,
+  lowestCircuithubOffersByOrigin,
   readCircuithubEstimate,
 } from "../../src/tscircuit/circuithubEstimate";
 
@@ -58,6 +59,32 @@ it("uses the lowest regular batch price even when an eligible Grid Proto offer i
     service: "flexible",
     total: 100,
   });
+  const grouped = lowestCircuithubOffersByOrigin({
+    ...estimate,
+    offers: [
+      ...estimate.offers,
+      {
+        ...estimate.offers[0]!,
+        service: "flexible",
+        total: 75,
+        perBoard: 15,
+        leadTimeDays: [10, 15],
+      },
+      {
+        ...estimate.offers[0]!,
+        service: "priority",
+        total: 75,
+        perBoard: 15,
+        leadTimeDays: [5, 8],
+      },
+    ],
+  });
+  expect(
+    grouped.map(({ fab, service, total, leadTimeDays }) => ({ fab, service, total, leadTimeDays })),
+  ).toEqual([
+    { fab: "us", service: "priority", total: 75, leadTimeDays: [5, 8] },
+    { fab: "overseas", service: "flexible", total: 100, leadTimeDays: [15, 25] },
+  ]);
   const notEligible = readCircuithubEstimate({
     estimate: {
       ...payload().estimate,

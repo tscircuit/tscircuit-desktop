@@ -1,15 +1,13 @@
 import { CircuithubQuotePanel } from "./CircuithubQuotePanel";
-import { CircuithubEstimateDetails, CircuithubEstimatePrice } from "./CircuithubEstimateDetails";
+import {
+  CircuithubEstimateDetails,
+  CircuithubEstimatePrice,
+  CircuithubEstimateSummary,
+} from "./CircuithubEstimateDetails";
 import { readCircuithubEstimate } from "./circuithubEstimate";
 import { useOrderEstimate, type EstimateOutcome } from "./useOrderEstimate";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  DownloadIcon,
-  ExternalLinkIcon,
-  ArrowUpRightIcon,
-} from "lucide-react";
+import { CheckIcon, ChevronDownIcon, DownloadIcon, ExternalLinkIcon } from "lucide-react";
 import { Fragment, useId, useReducer, useState } from "react";
 
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "~/components/ui/alert";
@@ -50,7 +48,7 @@ import {
   readOrderFiles,
   saveBlob,
 } from "./orderFiles";
-import { setOrderFile, openCircuithubPane } from "./orderActions";
+import { setOrderFile, openCircuithubPane, openCircuithubEstimatePane } from "./orderActions";
 import { circuitFileCandidates, pickFileToOrder } from "./projectFsMap";
 import { useProjectFiles } from "./useProjectFiles";
 import { useRunFrameController } from "./useRunFrameController";
@@ -90,7 +88,7 @@ const MANUFACTURERS = [
 ] as const;
 
 export default function OrderPanel(props: {
-  readonly mode?: "order" | "circuithub";
+  readonly mode?: "order" | "circuithub" | "circuithub-estimate";
   readonly environmentId: EnvironmentId;
   readonly cwd: string | undefined;
   /** The thread whose panel this tab is in: its file choice is kept there, beside the Circuit tab's. */
@@ -106,7 +104,9 @@ export default function OrderPanel(props: {
     const surface = selectThreadRightPanelState(state.byThreadKey, threadRef).surfaces.find(
       (surface) => surface.kind === mode,
     );
-    return surface?.kind === "order" || surface?.kind === "circuithub"
+    return surface?.kind === "order" ||
+      surface?.kind === "circuithub" ||
+      surface?.kind === "circuithub-estimate"
       ? (surface.relativePath ?? null)
       : null;
   });
@@ -194,6 +194,7 @@ export default function OrderPanel(props: {
       }
       visible={visible}
       onOpenCircuithub={() => openCircuithubPane(threadRef, entryFile)}
+      onOpenCircuithubEstimate={() => openCircuithubEstimatePane(threadRef, entryFile)}
       key={viewerAttempt}
       fsMap={project.fsMap}
       lookingForBuild={built.status === "checking"}
@@ -274,9 +275,10 @@ type Readiness =
 function OrderPage(props: {
   readonly quoteHistory: QuoteHistoryStore | undefined;
   readonly sourceHash: string | null;
-  readonly mode: "order" | "circuithub";
+  readonly mode: "order" | "circuithub" | "circuithub-estimate";
   readonly visible: boolean;
   readonly onOpenCircuithub: () => void;
+  readonly onOpenCircuithubEstimate: () => void;
   readonly fsMap: Record<string, string>;
   readonly entryFile: string;
   /** True until it is known whether there is a build to order instead of running the file. */
@@ -334,7 +336,6 @@ function OrderPage(props: {
   const quotable = needsMet?.has("board") === true;
   const run = view.completedRuns;
   const estimateInput = {
-    enabled: quotable && props.mode !== "circuithub",
     file: entryFile,
     run,
     circuitJsonText,
@@ -343,11 +344,13 @@ function OrderPage(props: {
   };
   const outcome = useOrderEstimate({
     ...estimateInput,
+    enabled: quotable && props.mode === "order",
     kind: "jlcpcb_quote",
     read: readJlcpcbEstimate,
   });
   const circuithubOutcome = useOrderEstimate({
     ...estimateInput,
+    enabled: quotable && props.mode !== "circuithub",
     kind: "circuithub_estimate",
     read: readCircuithubEstimate,
   });
@@ -388,17 +391,20 @@ function OrderPage(props: {
         <div
           className={cn(
             "mx-auto flex w-full flex-col gap-6 px-5 py-6",
-            props.mode === "circuithub" ? "max-w-5xl" : "max-w-2xl",
+            props.mode !== "order" ? "max-w-5xl" : "max-w-2xl",
           )}
         >
           <header className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
               <h2 className="truncate font-semibold text-xl tracking-tight">
-                {props.mode === "circuithub" ? "CircuitHub" : `Order ${entryFile}`}
+                {props.mode === "circuithub"
+                  ? "CircuitHub quotes"
+                  : props.mode === "circuithub-estimate"
+                    ? "CircuitHub estimate"
+                    : `Order ${entryFile}`}
               </h2>
-              {props.mode === "circuithub" ? (
+              {props.mode !== "order" ? (
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Manufacturing quotes <span aria-hidden>·</span>{" "}
                   <span className="font-mono text-xs">{entryFile}</span>
                 </p>
               ) : null}
@@ -450,7 +456,12 @@ function OrderPage(props: {
             </Alert>
           ) : null}
 
-          {props.mode === "circuithub" ? (
+          {props.mode === "circuithub-estimate" ? (
+            <CircuithubEstimateDetails
+              outcome={circuithubOutcome}
+              onGetQuote={props.onOpenCircuithub}
+            />
+          ) : props.mode === "circuithub" ? (
             <CircuithubQuotePanel
               key={`${entryFile}:circuithub`}
               projectName={projectName}
@@ -532,7 +543,7 @@ function OrderPage(props: {
                           type="button"
                           aria-expanded={quotable ? showingCircuithubEstimate : undefined}
                           aria-controls={quotable ? circuithubDetailsId : undefined}
-                          className={cn(ROW_CLASS_NAME, "min-w-0 flex-1")}
+                          className={cn(ROW_CLASS_NAME, "min-w-0 flex-1 pr-1")}
                           onClick={
                             quotable
                               ? () => setShowingCircuithubEstimate((showing) => !showing)
@@ -543,7 +554,10 @@ function OrderPage(props: {
                             <span className="block font-medium text-sm">CircuitHub</span>
                             {quotable ? (
                               <span className="block text-xs text-muted-foreground">
-                                5 assembled · Offline estimate
+                                {circuithubOutcome?.status === "ready"
+                                  ? circuithubOutcome.estimate.quantity
+                                  : 5}{" "}
+                                assembled · Shipping &amp; tax extra
                               </span>
                             ) : null}
                           </span>
@@ -570,21 +584,21 @@ function OrderPage(props: {
                               <button
                                 type="button"
                                 aria-label="Get CircuitHub manufacturing quotes"
-                                className="flex items-center self-stretch px-3.5 text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                                className="flex items-center self-stretch pr-3.5 pl-2.5 text-muted-foreground outline-none hover:bg-accent/50 hover:text-foreground focus-visible:bg-accent/50 focus-visible:text-foreground"
                                 onClick={props.onOpenCircuithub}
                               />
                             }
                           >
-                            <ArrowUpRightIcon aria-hidden className="size-4" />
+                            <ExternalLinkIcon aria-hidden className="size-4" />
                           </TooltipTrigger>
                           <TooltipPopup>Get live CircuitHub quotes</TooltipPopup>
                         </Tooltip>
                       </div>
                       {showingCircuithubEstimate && quotable ? (
                         <div id={circuithubDetailsId} className="border-t px-3.5 py-3 text-xs">
-                          <CircuithubEstimateDetails
+                          <CircuithubEstimateSummary
                             outcome={circuithubOutcome}
-                            onGetQuote={props.onOpenCircuithub}
+                            onViewDetails={props.onOpenCircuithubEstimate}
                           />
                         </div>
                       ) : null}

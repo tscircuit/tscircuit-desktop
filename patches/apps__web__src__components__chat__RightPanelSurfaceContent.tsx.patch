@@ -1,7 +1,7 @@
 Renders the content of the Circuit, Order and CircuitHub tabs (CircuitPanel.tsx and OrderPanel.tsx in apps/web/src/tscircuit/, loaded lazily). The Circuit tab gets the thread's composer target so its "Add to prompt" can write to the prompt. Both get the thread: the Circuit tab opens the Order tab in its panel, and the Order tab keeps its choice of file there. Keeps the CircuitHub surface mounted while its tab is open so file preparation, uploads, quote results, and form state survive selection of another panel tab. Hidden surfaces receive visible=false; other tab content retains its normal lifetime.
 
 diff --git a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
-index 358be56d994f24b11a0aea722830db5881877deb..fda15c2b435db957ee5c62cca75434308404517a 100644
+index 358be56d994f24b11a0aea722830db5881877deb..ac9d193c3a75f42003a05ee21ed4187d1072935c 100644
 --- a/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
 +++ b/apps/web/src/components/chat/RightPanelSurfaceContent.tsx
 @@ -9,7 +9,8 @@ import type {
@@ -52,7 +52,7 @@ index 358be56d994f24b11a0aea722830db5881877deb..fda15c2b435db957ee5c62cca7543430
    readonly surface: RightPanelSurface | null;
    readonly activeSurfaceId: string | null;
    readonly threadRef: ScopedThreadRef;
-@@ -200,6 +223,44 @@ export function RightPanelSurfaceContent(props: {
+@@ -200,6 +223,45 @@ export function RightPanelSurfaceContent(props: {
            />
          </Suspense>
        );
@@ -74,6 +74,7 @@ index 358be56d994f24b11a0aea722830db5881877deb..fda15c2b435db957ee5c62cca7543430
 +      );
 +    case "order":
 +    case "circuithub":
++    case "circuithub-estimate":
 +      return (
 +        <Suspense fallback={null}>
 +          <OrderPanel

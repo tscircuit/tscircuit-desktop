@@ -42,6 +42,8 @@ vi.mock(import("../../src/tscircuit/orderActions"), async (original) => ({
   openCircuithubPane: fixture.openCircuithub,
 }));
 
+import { useRightPanelStore } from "~/rightPanelStore";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import OrderPanel from "../../src/tscircuit/OrderPanel";
 import { readCircuithubEstimate } from "../../src/tscircuit/circuithubEstimate";
 import { requestFromViewer } from "../../src/tscircuit/orderRequest";
@@ -128,26 +130,63 @@ it("loads suppliers independently, shows five-board prices and rejects responses
   await vi.waitFor(() => expect(requests("jlcpcb_quote")).toHaveLength(1));
   const oldJlcpcb = requests("jlcpcb_quote")[0]!;
   expect(requests("circuithub_estimate")[0].circuit_json_text).toBe(fixture.circuit);
+  const pricing = estimate(150);
+  pricing.estimate.offers.push(
+    { ...pricing.estimate.offers[0]!, service: "priority_express", total: 200, perBoard: 40 },
+    {
+      ...pricing.estimate.offers[0]!,
+      fab: "overseas",
+      service: "flexible",
+      total: 100,
+      perBoard: 20,
+    },
+  );
   await send({
     tscircuit_desktop_type: "order_output",
     request_id: requests("circuithub_estimate")[0].request_id,
     ok: true,
-    ...estimate(150),
+    ...pricing,
   });
   await expect
-    .element(screen.getByRole("button", { name: /CircuitHub.*5 assembled.*\$150.00/ }))
+    .element(screen.getByRole("button", { name: /CircuitHub.*5 assembled.*\$100.00/ }))
     .toBeVisible();
   expect(screen.getByRole("button", { name: /^JLCPCB/ }).element().textContent).toContain(
     "Estimating",
   );
   await screen.getByRole("button", { name: /CircuitHub.*5 assembled/ }).click();
   await expect.element(screen.getByRole("table")).toBeVisible();
-  await expect.element(screen.getByText("US fabrication", { exact: true })).toBeVisible();
-  await screen.getByRole("button", { name: "Get live CircuitHub quote", exact: true }).click();
+  expect(screen.getByRole("table").element().querySelectorAll("tbody tr")).toHaveLength(2);
+  await expect.element(screen.getByText("United States", { exact: true })).toBeVisible();
+  await screen
+    .getByRole("button", { name: "View CircuitHub estimate details", exact: true })
+    .click();
+  expect(
+    useRightPanelStore.getState().byThreadKey[scopedThreadKey(props.threadRef)]?.surfaces,
+  ).toContainEqual({
+    id: "circuithub-estimate",
+    kind: "circuithub-estimate",
+    relativePath: "index.tsx",
+  });
+  const jlcpcbRequests = requests("jlcpcb_quote").length;
+  await screen.rerender(
+    <OrderPanel {...props} mode="circuithub-estimate" workspaceMutationId="first" />,
+  );
+  await expect
+    .element(screen.getByRole("heading", { name: "CircuitHub estimate", exact: true }))
+    .toBeVisible();
+  expect(screen.getByRole("table").element().querySelectorAll("tbody tr")).toHaveLength(3);
+  expect(requests("jlcpcb_quote")).toHaveLength(jlcpcbRequests);
+  await screen.getByText("Estimate information", { exact: true }).click();
+  await expect.element(screen.getByText(/All offers use US assembly/)).toBeVisible();
+  await screen.rerender(<OrderPanel {...props} workspaceMutationId="first" />);
+  await screen
+    .getByRole("button", { name: "Get CircuitHub manufacturing quotes", exact: true })
+    .click();
   expect(fixture.openCircuithub).toHaveBeenCalledWith(props.threadRef, "index.tsx");
+  const jlcpcbBeforeChange = requests("jlcpcb_quote").length;
   fixture.circuit = JSON.stringify([{ ...board[0], width: 40 }, ...board.slice(1)]);
   await screen.rerender(<OrderPanel {...props} workspaceMutationId="second" />);
-  await vi.waitFor(() => expect(requests("jlcpcb_quote")).toHaveLength(2));
+  await vi.waitFor(() => expect(requests("jlcpcb_quote")).toHaveLength(jlcpcbBeforeChange + 1));
   await send({
     tscircuit_desktop_type: "order_output",
     request_id: oldJlcpcb.request_id,
@@ -192,6 +231,12 @@ it("loads suppliers independently, shows five-board prices and rejects responses
     )
     .toBeVisible();
   await expect.element(screen.getByRole("button", { name: /JLCPCB.*\$57.41/ })).toBeVisible();
+  await screen.rerender(
+    <OrderPanel {...props} mode="circuithub-estimate" workspaceMutationId="second" />,
+  );
+  await expect
+    .element(screen.getByRole("button", { name: "Get live quote", exact: true }))
+    .toBeVisible();
 });
 
 it("refreshes estimates after every completed source build and waits while the next board is routing", async () => {

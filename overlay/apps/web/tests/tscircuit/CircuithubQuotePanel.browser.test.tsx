@@ -64,6 +64,7 @@ it("connects automatically after browser authorization without asking for a call
     .toHaveAttribute("href", authorizationUrl);
   expect(screen.container.querySelector('input[type="password"]')).toBeNull();
   connected = true;
+  await screen.getByText("Account details", { exact: true }).click();
   await expect
     .element(screen.getByRole("button", { name: "Disconnect", exact: true }))
     .toBeVisible();
@@ -132,6 +133,7 @@ it("selects an account workspace and submits EAR99 by default or a custom classi
   );
   await screen.getByRole("combobox", { name: "Workspace", exact: true }).click();
   await page.getByRole("option", { name: "Seve's team (seveibar)", exact: true }).click();
+  await screen.getByText("Project & export settings", { exact: true }).click();
   await expect
     .element(screen.getByRole("combobox", { name: "Export classification", exact: true }))
     .toHaveTextContent("EAR99");
@@ -289,8 +291,9 @@ it("asks for a new project name, supports cancel and duplicate recovery, then re
     revisionId: 24,
     quantities: [5],
   });
-  await expect.element(serviceCell).toMatchTextContent("Origin not provided");
-  await expect.element(serviceCell).toMatchTextContent("Assembly line not provided");
+  await screen.getByText("5 boards · Details", { exact: true }).click();
+  await expect.element(screen.getByText("Origin not provided", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Not provided", { exact: true })).toBeVisible();
   await expect
     .element(screen.getByRole("link", { name: "Review in CircuitHub" }))
     .not.toBeInTheDocument();
@@ -395,11 +398,14 @@ it.each([
     );
     if (manual) {
       await expect
+        .element(screen.getByText("Contact CircuitHub for manual review.", { exact: true }))
+        .toBeVisible();
+      await screen.getByText("About manual review", { exact: true }).click();
+      await expect
         .element(
-          screen.getByText(
-            "Contact CircuitHub for manual review. Requesting this quote again will not resolve the review.",
-            { exact: true },
-          ),
+          screen.getByText("Requesting this quote again will not resolve the review.", {
+            exact: true,
+          }),
         )
         .toBeVisible();
       await expect

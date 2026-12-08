@@ -33,12 +33,16 @@ export function CircuithubQuoteDetails({
   const state = effectiveQuoteState(quote, now);
   const price = (amount: string) => quotePrice(amount, quote.currency);
   return (
-    <details className="border-t px-5 py-4 text-xs">
+    <details aria-label={`Quote ${quote.id} details`} className="border-t px-5 py-4 text-xs">
       <summary className="cursor-pointer font-medium">
-        {quote.quantity} boards · Quote #{quote.id} · {state ?? "State unavailable"} · View details
+        {quote.quantity} {quote.quantity === 1 ? "board" : "boards"} · Details
       </summary>
       <div className="mt-4 space-y-5">
         <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
+          <dt>Quote ID</dt>
+          <dd>{quote.id}</dd>
+          <dt>Quote state</dt>
+          <dd>{state ?? "State unavailable"}</dd>
           <dt>Quote status</dt>
           <dd>{quote.status || "Unknown"}</dd>
           <dt>Manufacturing type</dt>

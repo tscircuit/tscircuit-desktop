@@ -24,7 +24,7 @@ vi.mock(import("../../src/tscircuit/useRunFrameController"), () => ({
 for (const version of ["before", "after"] as const) {
   it(`captures ${version} manufacturing estimates`, async () => {
     fixture.request.mockImplementation(async (request: { kind: string }) => request.kind === "jlcpcb_quote" ? {
-      quote: { order: { quantity: 5, assembledQuantity: version === "before" ? 2 : 5 },
+      quote: { order: { quantity: 5, assembledQuantity: 5 },
         excluded_designators: ["U1"], destination_note: "Shipping and taxes assume delivery to the United States.",
         summary: { rows: [
           { label: "PCB fabrication", total: 4.05 }, { label: "Parts", total: 12.55 },
@@ -48,8 +48,23 @@ for (const version of ["before", "after"] as const) {
         threadRef={{ environmentId: "test", threadId: version } as ScopedThreadRef} />
     </div>, { router: false });
     await expect.element(screen.getByRole("button", { name: /JLCPCB.*\$/ })).toBeVisible();
-    await screen.getByRole("button", { name: /JLCPCB.*\$/ }).click();
-    if (version === "after") await screen.getByRole("button", { name: /CircuitHub.*5 assembled/ }).click();
-    await page.screenshot({ element: screen.container, path: `__screenshots__/order-estimates-ui/${version}.png` });
+    await expect.element(screen.getByRole("button", { name: /CircuitHub.*5 assembled.*\$/ })).toBeVisible();
+    await page.screenshot({ element: screen.container, path: `__screenshots__/order-estimates-ui/${version}-collapsed.png` });
+    await screen.getByRole("button", { name: /CircuitHub.*5 assembled/ }).click();
+    await page.screenshot({ element: screen.container, path: `__screenshots__/order-estimates-ui/${version}-expanded.png` });
+    if (version === "after") {
+      await screen.rerender(<div className="flex h-[1200px] w-[800px] bg-background text-foreground">
+        <After mode="circuithub-estimate" environmentId={"test" as EnvironmentId} cwd="/demo" visible workspaceMutationId={null}
+          threadRef={{ environmentId: "test", threadId: version } as ScopedThreadRef} />
+      </div>);
+      await expect.element(screen.getByRole("heading", { name: "CircuitHub estimate", exact: true })).toBeVisible();
+      await page.screenshot({ element: screen.container, path: "__screenshots__/order-estimates-ui/after-details.png" });
+      await page.viewport(420, 1000);
+      await screen.rerender(<div className="flex h-[1000px] w-[420px] bg-background text-foreground">
+        <After mode="circuithub-estimate" environmentId={"test" as EnvironmentId} cwd="/demo" visible workspaceMutationId={null}
+          threadRef={{ environmentId: "test", threadId: version } as ScopedThreadRef} />
+      </div>);
+      await page.screenshot({ element: screen.container, path: "__screenshots__/order-estimates-ui/after-details-narrow.png" });
+    }
   });
 }

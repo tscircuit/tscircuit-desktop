@@ -1,3 +1,4 @@
+import { ArrowUpRightIcon } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
 import {
@@ -9,18 +10,21 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import {
+  estimateOrigin,
   estimateServiceName,
   lowestRegularCircuithubOffer,
+  lowestCircuithubOffersByOrigin,
   type CircuithubEstimate,
+  type CircuithubEstimateOffer,
 } from "./circuithubEstimate";
 import { formatUsd } from "./jlcpcbEstimate";
 import type { EstimateOutcome } from "./useOrderEstimate";
 
-export function CircuithubEstimatePrice({
-  outcome,
-}: {
-  readonly outcome: EstimateOutcome<CircuithubEstimate> | null;
-}) {
+type Outcome = EstimateOutcome<CircuithubEstimate> | null;
+const leadTime = (offer: CircuithubEstimateOffer) =>
+  `${offer.leadTimeDays[0]}–${offer.leadTimeDays[1]} days`;
+
+export function CircuithubEstimatePrice({ outcome }: { readonly outcome: Outcome }) {
   if (outcome === null)
     return (
       <span className="flex items-center gap-1.5 text-muted-foreground text-xs" role="status">
@@ -36,89 +40,197 @@ export function CircuithubEstimatePrice({
   );
 }
 
+function EstimateStatus({ outcome }: { readonly outcome: Outcome }) {
+  return outcome?.status === "failed" ? (
+    <p role="alert">CircuitHub's price could not be estimated: {outcome.message}</p>
+  ) : (
+    <p className="flex items-center gap-2 text-muted-foreground" role="status">
+      <Spinner className="size-3" /> Estimating CircuitHub prices
+    </p>
+  );
+}
+
+export function CircuithubEstimateSummary({
+  outcome,
+  onViewDetails,
+}: {
+  readonly outcome: Outcome;
+  readonly onViewDetails: () => void;
+}) {
+  if (outcome === null || outcome.status === "failed") return <EstimateStatus outcome={outcome} />;
+  return (
+    <div className="space-y-2">
+      <table
+        className="w-full text-left"
+        aria-label="Lowest CircuitHub estimates by fabrication origin"
+      >
+        <thead className="text-muted-foreground">
+          <tr>
+            <th scope="col" className="pb-2 font-normal">
+              Country / region
+            </th>
+            <th scope="col" className="pb-2 font-normal">
+              Lead time
+            </th>
+            <th scope="col" className="pb-2 text-right font-normal">
+              Total
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {lowestCircuithubOffersByOrigin(outcome.estimate).map((offer) => (
+            <tr key={offer.fab}>
+              <th scope="row" className="py-1.5 font-medium">
+                {estimateOrigin(offer.fab)}
+              </th>
+              <td className="py-1.5 text-muted-foreground tabular-nums">{leadTime(offer)}</td>
+              <td className="py-1.5 text-right tabular-nums">~{formatUsd(offer.total)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="flex justify-end border-t pt-2">
+        <Button
+          size="xs"
+          variant="ghost"
+          aria-label="View CircuitHub estimate details"
+          onClick={onViewDetails}
+        >
+          View details
+          <ArrowUpRightIcon aria-hidden className="size-3" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function CostBreakdown({ offer }: { readonly offer: CircuithubEstimateOffer }) {
+  return (
+    <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 pt-2 text-xs">
+      <dt>Boards</dt>
+      <dd className="text-right tabular-nums">{formatUsd(offer.boards)}</dd>
+      <dt>Parts</dt>
+      <dd className="text-right tabular-nums">{formatUsd(offer.parts)}</dd>
+      <dt>Assembly</dt>
+      <dd className="text-right tabular-nums">{formatUsd(offer.assembly)}</dd>
+    </dl>
+  );
+}
+
 export function CircuithubEstimateDetails({
   outcome,
   onGetQuote,
 }: {
-  readonly outcome: EstimateOutcome<CircuithubEstimate> | null;
+  readonly outcome: Outcome;
   readonly onGetQuote: () => void;
 }) {
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="text-muted-foreground">
-        Offline estimate for {outcome?.status === "ready" ? outcome.estimate.quantity : 5} assembled
-        boards. Shipping and tax are excluded. Get a live quote to confirm parts, availability and
-        pricing.
-      </p>
-      {outcome === null ? (
-        <p role="status">Estimating CircuitHub prices.</p>
-      ) : outcome.status === "failed" ? (
-        <p role="alert">CircuitHub's price could not be estimated: {outcome.message}</p>
-      ) : (
-        <>
-          <Table>
-            <caption className="sr-only">
-              CircuitHub estimates for {outcome.estimate.quantity} assembled boards, in USD
-            </caption>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Service / fabrication</TableHead>
-                <TableHead>Lead time</TableHead>
-                <TableHead>Total</TableHead>
-                <TableHead>Each</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {outcome.estimate.offers.map((offer) => (
-                <TableRow key={`${offer.fab}:${offer.service}`}>
-                  <TableCell>
-                    <span className="font-medium">{estimateServiceName(offer.service)}</span>
-                    <span className="block text-muted-foreground">
-                      {offer.fab === "us" ? "US fabrication" : "Overseas fabrication"}
-                    </span>
-                    <details>
-                      <summary>Cost breakdown</summary>
-                      <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 pt-2">
-                        <dt>Boards</dt>
-                        <dd>{formatUsd(offer.boards)}</dd>
-                        <dt>Parts</dt>
-                        <dd>{formatUsd(offer.parts)}</dd>
-                        <dt>Assembly</dt>
-                        <dd>{formatUsd(offer.assembly)}</dd>
-                      </dl>
-                    </details>
-                  </TableCell>
-                  <TableCell>
-                    {offer.leadTimeDays[0]}–{offer.leadTimeDays[1]} days
-                  </TableCell>
-                  <TableCell>{formatUsd(offer.total)}</TableCell>
-                  <TableCell>{formatUsd(offer.perBoard)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <p className="text-muted-foreground">
-            All offers use US assembly. The summary shows the lowest regular manufacturing total,
-            excluding Grid Proto discounts.
-            {outcome.estimate.calibratedOn
-              ? ` Calibrated on ${outcome.estimate.calibratedOn}.`
-              : ""}
-          </p>
-          {outcome.estimate.gridProtoReasons.length ? (
-            <p>Grid Proto is unavailable: {outcome.estimate.gridProtoReasons.join("; ")}.</p>
-          ) : null}
-          {outcome.estimate.notes.map((note) => (
-            <p key={note} className="text-muted-foreground">
-              {note}
-            </p>
-          ))}
-        </>
-      )}
-      <div>
+  if (outcome === null || outcome.status === "failed")
+    return (
+      <section className="space-y-4 rounded-xl border p-4">
+        <EstimateStatus outcome={outcome} />
         <Button size="sm" variant="outline" onClick={onGetQuote}>
-          Get live CircuitHub quote
+          Get live quote
         </Button>
-      </div>
-    </div>
+      </section>
+    );
+  const { estimate } = outcome;
+  const lowest = lowestRegularCircuithubOffer(estimate);
+  const grid = estimate.offers.find((offer) => offer.service === "grid_proto");
+  return (
+    <section
+      className="min-w-0 overflow-hidden rounded-xl border"
+      aria-label="CircuitHub estimate details"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b p-4">
+        <div>
+          <p className="text-2xl font-semibold tabular-nums">~{formatUsd(lowest.total)}</p>
+          <p className="mt-1 text-sm">
+            {estimate.quantity} assembled boards · {estimateOrigin(lowest.fab)} · {leadTime(lowest)}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">USD · Shipping and tax excluded</p>
+        </div>
+        <Button size="sm" onClick={onGetQuote}>
+          Get live quote
+          <ArrowUpRightIcon aria-hidden className="size-3.5" />
+        </Button>
+      </header>
+      <Table>
+        <caption className="sr-only">
+          CircuitHub manufacturing estimates for {estimate.quantity} assembled boards
+        </caption>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Fabrication / service</TableHead>
+            <TableHead>Lead time</TableHead>
+            <TableHead className="text-right">Each</TableHead>
+            <TableHead className="text-right">Total</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {estimate.offers
+            .filter((offer) => offer.service !== "grid_proto")
+            .map((offer) => (
+              <TableRow key={`${offer.fab}:${offer.service}`}>
+                <TableCell>
+                  <span className="font-medium">{estimateOrigin(offer.fab)}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {estimateServiceName(offer.service)}
+                  </span>
+                  <details className="mt-2 text-xs">
+                    <summary className="cursor-pointer text-muted-foreground">
+                      Cost breakdown
+                    </summary>
+                    <CostBreakdown offer={offer} />
+                  </details>
+                </TableCell>
+                <TableCell>{leadTime(offer)}</TableCell>
+                <TableCell className="text-right">
+                  <span className="tabular-nums">{formatUsd(offer.perBoard)}</span>
+                </TableCell>
+                <TableCell className="text-right">
+                  <span className="tabular-nums">{formatUsd(offer.total)}</span>
+                </TableCell>
+              </TableRow>
+            ))}
+        </TableBody>
+      </Table>
+      <details className="border-t p-4 text-xs">
+        <summary className="cursor-pointer font-medium">Grid Proto eligibility</summary>
+        <div className="mt-3 space-y-2">
+          {grid ? (
+            <>
+              <p>Fabrication: {estimateOrigin(grid.fab)}</p>
+              <p>
+                Optional Grid Proto estimate: {formatUsd(grid.total)} total ·{" "}
+                {formatUsd(grid.perBoard)} each · {leadTime(grid)}
+              </p>
+              <CostBreakdown offer={grid} />
+            </>
+          ) : (
+            <p>
+              Not eligible
+              {estimate.gridProtoReasons.length ? `: ${estimate.gridProtoReasons.join("; ")}` : ""}.
+            </p>
+          )}
+        </div>
+      </details>
+      <details className="border-t p-4 text-xs">
+        <summary className="cursor-pointer font-medium">Estimate information</summary>
+        <div className="mt-3 space-y-2 text-muted-foreground">
+          <p>
+            Offline estimate for {estimate.quantity} assembled boards. All offers use US assembly.
+            Overseas fabrication does not specify a country.
+          </p>
+          <p>
+            Prices exclude shipping and tax. Regular manufacturing prices are shown by default,
+            without Grid Proto discounts. A live quote confirms parts, availability and pricing.
+          </p>
+          {estimate.calibratedOn ? <p>Calibrated on {estimate.calibratedOn}.</p> : null}
+          {estimate.notes.map((note) => (
+            <p key={note}>{note}</p>
+          ))}
+        </div>
+      </details>
+    </section>
   );
 }

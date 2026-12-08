@@ -219,7 +219,9 @@ it.each([
       expect(container.textContent).toContain("United States");
       expect(container.textContent).toContain("us_grid");
       expect(container.textContent).toContain("2026-12-08 – 2026-12-10");
-      const details = container.querySelector("details")!;
+      const details = container.querySelector<HTMLDetailsElement>(
+        'details[aria-label="Quote 1 details"]',
+      )!;
       await act(async () => details.querySelector("summary")!.click());
       expect(details.open).toBe(true);
       expect(details.textContent).toContain("Special handling");
@@ -340,7 +342,7 @@ it.each(["browser", "native"])(
     await act(async () => root.render(null));
     await act(async () => renderPanel("hash-b"));
     expect(container.textContent).toContain("Project 12 · revision 24");
-    expect(container.textContent).toContain("Quote is for an earlier version");
+    expect(container.textContent).toContain("Design changed.");
     expect(container.querySelector<HTMLInputElement>('input[inputmode="numeric"]')?.value).toBe(
       "12",
     );
@@ -356,14 +358,14 @@ it.each(["browser", "native"])(
     expect(records[0]?.sourceHash).toBe("hash-a");
     expect(records[0]?.result.quotes[0]?.id).toBe(2);
     expect(records[1]?.result.quotes[0]?.id).toBe(1);
-    expect(container.textContent).toContain("Quote is for an earlier version");
+    expect(container.textContent).toContain("Design changed.");
     await act(async () => button("Quote new revision").click());
     expect(prepare).toHaveBeenCalledTimes(2);
     expect(records).toHaveLength(3);
     expect(records[0]).toMatchObject({ sourceHash: "hash-b", result: { revisionId: 25 } });
     expect(records[1]?.result.revisionId).toBe(24);
     expect(container.textContent).toContain("Project 12 · revision 25");
-    expect(container.textContent).not.toContain("Quote is for an earlier version");
+    expect(container.textContent).not.toContain("Design changed.");
     await act(async () =>
       container
         .querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Saved quotes"]')!
@@ -375,7 +377,7 @@ it.each(["browser", "native"])(
     expect(oldQuote).toBeDefined();
     await act(async () => oldQuote!.click());
     expect(container.textContent).toContain("Project 12 · revision 24");
-    expect(container.textContent).toContain("Quote is for an earlier version");
+    expect(container.textContent).toContain("Design changed.");
   },
 );
 

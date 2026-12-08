@@ -27,13 +27,12 @@ for (const version of ["before", "after"] as const) {
     }));
     await page.viewport(1120, 1300);
     await using screen = await render(
-      <main className={`bg-background p-6 text-foreground ${version === "before" ? "max-w-2xl" : "max-w-5xl"}`}>
-        <h1 className="mb-1 text-xl font-semibold">{version === "before" ? "Order index.tsx" : "CircuitHub"}</h1>
+      <main className={`bg-background p-6 text-foreground max-w-5xl`}>
+        <h1 className="mb-1 text-xl font-semibold">CircuitHub quotes</h1>
         <p className="mb-6 text-sm text-muted-foreground">{version === "before" ? "" : "Manufacturing quotes · index.tsx"}</p>
-        {version === "before" ? <ul className="rounded-xl border"><Panel projectName="board" run={1} circuitJsonText={null} ready files={async () => ({})} /></ul> : <Panel projectName="board" run={1} circuitJsonText={null} ready files={async () => ({})} />}
+        <Panel projectName="board" run={1} circuitJsonText={null} ready files={async () => ({})} />
       </main>, { router: false },
     );
-    if (version === "before") await screen.getByRole("button", { name: /Connect CircuitHub/ }).click();
     await screen.getByRole("button", { name: "Get quote", exact: true }).click();
     await page.getByRole("textbox", { name: "CircuitHub project name" }).fill("Motor controller v2");
     await page.getByRole("button", { name: "Create project and get quote" }).click();
