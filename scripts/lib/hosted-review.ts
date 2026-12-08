@@ -42,7 +42,7 @@ export function serveHostedReview({
   reviewToken,
 }: {
   target: string
-  ready: Promise<string>
+  ready: Promise<string | null>
   reviewToken: string
 }) {
   const accessKey = process.env.REVIEW_SANDBOX_KEY
@@ -69,7 +69,7 @@ export function serveHostedReview({
         response.writeHead(204).end()
         return
       }
-      if (request.method === "GET" && request.url === "/") {
+      if (landingPath && request.method === "GET" && request.url === "/") {
         response.writeHead(303, { Location: landingPath, "Cache-Control": "no-store" }).end()
         return
       }

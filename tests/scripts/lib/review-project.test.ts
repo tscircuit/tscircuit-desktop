@@ -12,8 +12,10 @@ test("review previews open the seeded circuit thread in the current runtime", ()
   for (const descriptor of [null, {}, { environmentId: "../other" }]) {
     assert.throws(() => reviewProjectPath({ ...input, descriptor }))
   }
-  for (const threads of [null, [], [{ title: "Another thread", threadId: "other" }],
-    [{ title: "Circuit review", threadId: "//other" }]]) {
+  for (const threads of [null, [{ title: "Circuit review", threadId: "//other" }]]) {
     assert.throws(() => reviewProjectPath({ ...input, threads }))
+  }
+  for (const threads of [[], [{ title: "Renamed thread", threadId: "mcp:seeded-thread" }]]) {
+    assert.equal(reviewProjectPath({ ...input, threads }), null)
   }
 })

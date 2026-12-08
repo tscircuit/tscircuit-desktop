@@ -61,7 +61,7 @@ if (reviewToken) {
   delete env.TSCIRCUIT_DESKTOP_DEV_AUTH_TOKEN
 }
 const exec = promisify(execFile)
-const ready = Promise.withResolvers<string>()
+const ready = Promise.withResolvers<string | null>()
 const gateway = hostedReview && reviewToken
   ? hostedReview.serveHostedReview({
       target: `http://127.0.0.1:${backendPort}`,
@@ -148,14 +148,18 @@ try {
       stopped.then(([code]) => { throw new Error(`Preview exited before pairing (code ${code}).`) }),
     ])
     if (!sandbox) await seedThread()
-    const [descriptor, threads] = await Promise.all([
+    const landingPath = await Promise.all([
       fetch(`http://127.0.0.1:${backendPort}/.well-known/t3/environment`).then((response) => {
         if (!response.ok) throw new Error("The review environment is unavailable.")
         return response.json()
       }),
       cli("thread", "list", "--project", project, "--json").then(({ stdout }) => JSON.parse(stdout)),
-    ])
-    const landingPath = reviewProjectPath({ descriptor, threads, threadTitle })
+    ]).then(([descriptor, threads]) => reviewProjectPath({ descriptor, threads, threadTitle }))
+      .catch((error) => {
+        if (!sandbox) throw error
+        // Reviewers can rename or delete the seeded project in a persistent sandbox.
+        return null
+      })
     ready.resolve(landingPath)
 
     if (seedHosted) {
@@ -166,7 +170,7 @@ try {
     } else if (screenshots) {
       await mkdir(screenshots, { recursive: true })
       const { captureReviewPreview } = await import("./capture-review-preview.ts")
-      await captureReviewPreview({ url, screenshots, threadTitle, landingPath })
+      await captureReviewPreview({ url, screenshots, threadTitle, landingPath: landingPath ?? "/" })
     } else if (gateway) {
       const [code] = await stopped
       process.exitCode = code ?? 0
