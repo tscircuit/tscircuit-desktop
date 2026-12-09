@@ -58,6 +58,9 @@ export async function captureReviewPreview({
     await page.getByRole("heading", { name: "CircuitHub quotes", exact: true }).waitFor()
     await page.screenshot({ path: join(screenshots, "07-circuithub-quotes.png"), animations: "disabled" })
   } catch (error) {
+    const estimate = page.getByRole("button", { name: /^CircuitHub.*assembled/ }).first()
+    if (await estimate.isVisible().catch(() => false)) await estimate.click().catch(() => {})
+    console.error("Preview capture failed. Visible page:", await page.locator("body").innerText().catch(() => "(unavailable)"))
     await page.screenshot({ path: join(screenshots, "capture-failed.png") }).catch(() => {})
     throw error
   } finally {
