@@ -37,7 +37,7 @@ import type { OrderFileContents } from "./orderFiles";
 import {
   chooseCircuithubWorkspace,
   isCircuithubPriceReady,
-  parseCircuithubQuantities,
+  readCircuithubQuantity,
   mergeCircuithubResults,
   quotePrice,
   effectiveQuoteState,
@@ -48,6 +48,24 @@ const CLASSIFICATIONS = [
   { value: "EAR99", label: "EAR99" },
   { value: "NotExportControlled", label: "Not export controlled" },
   { value: "other", label: "Other classification (ECCN)" },
+];
+const QUANTITIES = [
+  "1",
+  "5",
+  "10",
+  "25",
+  "50",
+  "100",
+  "250",
+  "500",
+  "1000",
+  "2500",
+  "5000",
+  "10000",
+];
+const QUANTITY_OPTIONS = [
+  ...QUANTITIES.map((value) => ({ value, label: Number(value).toLocaleString() })),
+  { value: "custom", label: "Custom quantity" },
 ];
 const WORKSPACE_KEY = "tscircuit-desktop:circuithub-workspace";
 const ACCOUNT: CircuithubAccount = {
@@ -83,8 +101,10 @@ export function CircuithubQuotePanel(props: {
   const [workspace, setWorkspace] = useState(
     () => getLocalStorageItem(WORKSPACE_KEY, Schema.String) ?? "",
   );
-  const [quantities, setQuantities] = useState("1,5,10");
-  const [classificationChoice, setClassificationChoice] = useState("EAR99");
+  const [quantity, setQuantity] = useState("5");
+  const [usingCustomQuantity, setUsingCustomQuantity] = useState(false);
+  const boardQuantity = readCircuithubQuantity(quantity);
+  const [classificationChoice, setClassificationChoice] = useState("");
   const [customClassification, setCustomClassification] = useState("");
   const classification =
     classificationChoice === "other" ? customClassification : classificationChoice;
@@ -109,6 +129,11 @@ export function CircuithubQuotePanel(props: {
   const [unsavedQuote, setUnsavedQuote] = useState<SavedQuote | null>(null);
   const [historyRefresh, setHistoryRefresh] = useState(0);
   const sourceFile = props.sourceFile ?? props.projectName;
+  const selectQuantity = useStableCallback((value: number) => {
+    const text = String(value);
+    setQuantity(text);
+    setUsingCustomQuantity(!QUANTITIES.includes(text));
+  });
   const restoreQuote = useStableCallback((record: SavedQuote) => {
     setSelectedSavedId(record.id);
     setResult({
@@ -131,11 +156,11 @@ export function CircuithubQuotePanel(props: {
       setClassificationChoice("other");
       setCustomClassification(record.exportClassification);
     }
-    setQuantities(
-      (record.result.pendingQuantities?.length
-        ? record.result.pendingQuantities
-        : (record.result.requestedQuantities ?? record.result.quotes.map((quote) => quote.quantity))
-      ).join(","),
+    const pending = record.result.pendingQuantities ?? [];
+    const requested =
+      record.result.requestedQuantities ?? record.result.quotes.map((quote) => quote.quantity);
+    selectQuantity(
+      requested.find((value) => pending.length === 0 || pending.includes(value)) ?? pending[0] ?? 5,
     );
     setError(record.result.recoveryError ?? null);
   });
@@ -332,7 +357,9 @@ export function CircuithubQuotePanel(props: {
           };
     let current = refresh && result ? result.quote : null;
     const requestPrices = async () => {
-      const counts = parseCircuithubQuantities(quantities);
+      if (boardQuantity === null)
+        throw new Error("Enter a whole board quantity between 1 and 100000.");
+      const counts = [boardQuantity];
       const pending = new Set(counts);
       const receive = async (response: Awaited<ReturnType<typeof api>>) => {
         if (attempt !== quoteAttempt.current && attempt !== cancelledAttempt.current) return false;
@@ -364,8 +391,6 @@ export function CircuithubQuotePanel(props: {
             );
         }
         if (!response.ok) {
-          if (current?.pendingQuantities?.length)
-            setQuantities(current.pendingQuantities.join(","));
           throw new Error(
             response.error ??
               "CircuitHub could not complete this quote. Refresh the saved revision to continue.",
@@ -381,10 +406,8 @@ export function CircuithubQuotePanel(props: {
         )
           throw new Error("Enter a valid CircuitHub project ID.");
         if (!workspace.trim()) throw new Error("Enter your CircuitHub workspace slug.");
-        if (existingProject === null && !classification.trim())
-          throw new Error(
-            "Enter the board's export classification, or use an existing CircuitHub project.",
-          );
+        if (!classification.trim())
+          throw new Error("Choose an export classification before uploading this design.");
         const files = await props.files();
         if (attempt !== quoteAttempt.current) return;
         const response = await invoke({
@@ -720,72 +743,100 @@ export function CircuithubQuotePanel(props: {
                       </p>
                     ) : null}
                   </div>
-                  <label className="flex flex-col gap-2" htmlFor={`${id}-quantities`}>
-                    Board quantities
+                  <div className="flex flex-col gap-2">
+                    <label htmlFor={`${id}-quantity`}>Board quantity</label>
+                    <Select
+                      value={usingCustomQuantity ? "custom" : quantity}
+                      items={QUANTITY_OPTIONS}
+                      disabled={busy}
+                      onValueChange={(value) => {
+                        if (value === null) return;
+                        setUsingCustomQuantity(value === "custom");
+                        if (value !== "custom") setQuantity(value);
+                      }}
+                    >
+                      <SelectTrigger id={`${id}-quantity`} aria-label="Board quantity">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectPopup>
+                        {QUANTITY_OPTIONS.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectPopup>
+                    </Select>
+                    {usingCustomQuantity ? (
+                      <>
+                        <label htmlFor={`${id}-custom-quantity`}>Custom board quantity</label>
+                        <Input
+                          id={`${id}-custom-quantity`}
+                          type="number"
+                          min={1}
+                          max={100000}
+                          step={1}
+                          required
+                          value={quantity}
+                          onChange={(event) => setQuantity(event.target.value)}
+                          disabled={busy}
+                        />
+                      </>
+                    ) : null}
+                  </div>
+                  <label className="flex flex-col gap-2" htmlFor={`${id}-project`}>
+                    Existing project ID (optional)
                     <Input
-                      id={`${id}-quantities`}
-                      value={quantities}
-                      onChange={(event) => setQuantities(event.target.value)}
-                      placeholder="1,5,10"
+                      id={`${id}-project`}
+                      value={projectId}
+                      onChange={(event) => setProjectId(event.target.value)}
+                      inputMode="numeric"
                       disabled={busy}
                     />
                   </label>
-                  <details className="sm:col-span-2">
-                    <summary className="cursor-pointer text-xs text-muted-foreground">
-                      Project &amp; export settings
-                    </summary>
-                    <div className="mt-4 grid gap-x-6 gap-y-5 sm:grid-cols-2">
-                      <label className="flex flex-col gap-2" htmlFor={`${id}-project`}>
-                        Existing project ID (optional)
+                  <div className="flex flex-col gap-2">
+                    <label htmlFor={`${id}-classification`}>
+                      Export classification <span aria-hidden>*</span>
+                    </label>
+                    <Select
+                      value={classificationChoice || null}
+                      required
+                      items={CLASSIFICATIONS}
+                      disabled={busy}
+                      onValueChange={(value) => {
+                        if (value !== null) setClassificationChoice(value);
+                      }}
+                    >
+                      <SelectTrigger
+                        id={`${id}-classification`}
+                        aria-label="Export classification"
+                        aria-required="true"
+                      >
+                        <SelectValue placeholder="Choose a classification" />
+                      </SelectTrigger>
+                      <SelectPopup>
+                        {CLASSIFICATIONS.map((choice) => (
+                          <SelectItem key={choice.value} value={choice.value}>
+                            {choice.label}
+                          </SelectItem>
+                        ))}
+                      </SelectPopup>
+                    </Select>
+                    {classificationChoice === "other" ? (
+                      <>
+                        <label htmlFor={`${id}-custom-classification`}>
+                          Custom export classification
+                        </label>
                         <Input
-                          id={`${id}-project`}
-                          value={projectId}
-                          onChange={(event) => setProjectId(event.target.value)}
-                          inputMode="numeric"
+                          id={`${id}-custom-classification`}
+                          value={customClassification}
+                          onChange={(event) => setCustomClassification(event.target.value)}
+                          placeholder="ECCN, for example 3A001"
+                          required
                           disabled={busy}
                         />
-                      </label>
-                      <div className="flex flex-col gap-2">
-                        <label htmlFor={`${id}-classification`}>Export classification</label>
-                        <Select
-                          value={classificationChoice}
-                          items={CLASSIFICATIONS}
-                          disabled={busy}
-                          onValueChange={(value) => {
-                            if (value !== null) setClassificationChoice(value);
-                          }}
-                        >
-                          <SelectTrigger
-                            id={`${id}-classification`}
-                            aria-label="Export classification"
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectPopup>
-                            {CLASSIFICATIONS.map((choice) => (
-                              <SelectItem key={choice.value} value={choice.value}>
-                                {choice.label}
-                              </SelectItem>
-                            ))}
-                          </SelectPopup>
-                        </Select>
-                        {classificationChoice === "other" ? (
-                          <>
-                            <label htmlFor={`${id}-custom-classification`}>
-                              Custom export classification
-                            </label>
-                            <Input
-                              id={`${id}-custom-classification`}
-                              value={customClassification}
-                              onChange={(event) => setCustomClassification(event.target.value)}
-                              placeholder="ECCN, for example 3A001"
-                              disabled={busy}
-                            />
-                          </>
-                        ) : null}
-                      </div>
-                    </div>
-                  </details>
+                      </>
+                    ) : null}
+                  </div>
                 </div>
                 <p className="text-muted-foreground text-xs leading-relaxed">
                   Uploads the KiCad design to your workspace. No order is placed.
@@ -807,7 +858,8 @@ export function CircuithubQuotePanel(props: {
                       loadingWorkspaces ||
                       !workspaces.some((choice) => choice.slug === workspace) ||
                       readOnly ||
-                      (!projectId.trim() && !classification.trim())
+                      boardQuantity === null ||
+                      !classification.trim()
                     }
                     onClick={() => {
                       if (!projectId.trim()) {
@@ -827,6 +879,7 @@ export function CircuithubQuotePanel(props: {
                         loadingHistory ||
                         unsavedQuote !== null ||
                         account.progress !== null ||
+                        boardQuantity === null ||
                         readOnly
                       }
                       onClick={() => void getQuote(true)}
@@ -893,7 +946,7 @@ export function CircuithubQuotePanel(props: {
           {result?.quote.pendingQuantities?.length ? (
             <p role="status" className="border-b bg-warning/10 px-5 py-3 text-xs">
               Saved revision {result.quote.revisionId}. Prices still needed for{" "}
-              {result.quote.pendingQuantities.join(", ")} boards. Set these quantities and use
+              {result.quote.pendingQuantities.join(", ")} boards. Select a pending quantity and use
               Refresh prices to continue without uploading again.
             </p>
           ) : null}
@@ -1083,7 +1136,7 @@ export function CircuithubQuotePanel(props: {
                       <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
                         {result
                           ? "Refresh prices after CircuitHub finishes checking the design."
-                          : "Choose your workspace and quantities, then request a quote to compare manufacturing options."}
+                          : "Choose your workspace and quantity, then request a quote to compare manufacturing options."}
                       </p>
                     </td>
                   </tr>
