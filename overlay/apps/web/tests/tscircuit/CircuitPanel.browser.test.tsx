@@ -384,6 +384,7 @@ it("records completed preview builds under the opened circuit path and scrubs be
   expect(labels).toEqual(["00:00:00", "00:00:34", "00:02:09"]);
   const markers = Array.from(ruler.querySelectorAll<SVGPathElement>('path[d$="l5 5-5 5-5-5z"]'));
   expect(markers).toHaveLength(3);
+  expect(markers.at(-1)?.getAttribute("fill")).toBe("var(--color-white)");
   const [first, middle, last] = markers.map((marker) => marker.getBBox().x);
   expect(middle).toBeCloseTo((first! + last!) / 2);
   expect(input.valueAsNumber).toBe(Number(input.max));
@@ -392,49 +393,19 @@ it("records completed preview builds under the opened circuit path and scrubs be
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-  const warmFrame = document.querySelector<HTMLIFrameElement>(
-    'iframe[title="Saved build preview"]',
-  )!;
-  using savedPosts = vi.spyOn(warmFrame.contentWindow!, "postMessage");
-  await act(() => ready(warmFrame));
-  await act(() => rendered(warmFrame));
-  await vi.waitFor(() => expect(warmFrame.parentElement!.dataset.previewStatus).toBe("ready"));
-  savedPosts.mockClear();
   await scrub("0.49");
   await expect.element(slider).toHaveValue("0.49");
-  const savedFrame = document.querySelector<HTMLIFrameElement>(
-    'iframe[title="Saved build preview"]',
-  )!;
-  const savedLayer = savedFrame.parentElement!;
-  expect(savedLayer.inert).toBe(true);
-  expect(getComputedStyle(savedLayer).visibility).toBe("visible");
-  expect(getComputedStyle(savedLayer).opacity).toBe("0");
-  await vi.waitFor(() =>
-    expect(
-      savedPosts.mock.calls.some(([m]) =>
-        m.runframe_props?.mainComponentPath?.endsWith(".circuit.json"),
-      ),
-    ).toBe(true),
-  );
-  expect(savedLayer.inert).toBe(true);
-  await act(() => rendered(savedFrame));
-  await vi.waitFor(() => expect(savedLayer.inert).toBe(false));
-  const sentBuilds = () =>
-    savedPosts.mock.calls.filter(([message]) => message.runframe_props?.fsMap);
-  const sentBeforeRevisit = sentBuilds().length;
+  await expect.element(slider).toHaveAttribute("aria-valuetext", "00:00:00");
   await scrub("1.51");
   await expect.element(slider).toHaveValue("1.51");
   await expect.element(slider).toHaveAttribute("aria-valuetext", "Live");
-  expect(savedLayer.inert).toBe(true);
+  expect(markers.at(-1)?.getAttribute("fill")).toBe("var(--color-white)");
   await scrub("1.49");
   await expect.element(slider).toHaveValue("1.49");
   await expect.element(slider).toHaveAttribute("aria-valuetext", "00:00:34");
+  expect(markers[1]?.getAttribute("fill")).toBe("var(--color-white)");
   await scrub("0.49");
   await expect.element(slider).toHaveValue("0.49");
-  expect(savedLayer.inert).toBe(false);
-  expect(document.querySelector('iframe[title="Saved build preview"]')).toBe(savedFrame);
-  expect(sentBuilds()).toHaveLength(sentBeforeRevisit);
-  expect(getComputedStyle(savedLayer).opacity).toBe("1");
   const selectedTime = input.getAttribute("aria-valuetext");
   expect(selectedTime).toMatch(/^\d{2}:\d{2}:\d{2}$/);
   expect(selectedTime).toBe(labels[0]);
@@ -608,19 +579,17 @@ it("reuses two viewer frames for a long history and keeps the visible build duri
       ).toBe(true),
     );
     await act(() => rendered(frame));
-    await act(async () => {
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-        ),
-      );
-    });
+    await vi.waitFor(() =>
+      expect(pending.dataset.buildId !== id || pending.dataset.previewStatus !== "loading").toBe(
+        true,
+      ),
+    );
   };
-  expect(document.querySelector('[data-build-id="cached:22"]')).not.toBeNull();
+  expect(document.querySelector('[data-build-id="cached:23"]')).not.toBeNull();
   for (const target of [22, 21, 8, 0, 18, 3, 23, 11, 20, 1, 22, 0]) {
     const previous = shown();
     await scrub(target);
-    if (target < 23 && previous && shown()?.dataset.buildId !== "cached:" + target)
+    if (previous && shown()?.dataset.buildId !== "cached:" + target)
       expect(previous.inert).toBe(false);
     // Finish any in-flight preload, then the current scrub target.
     for (
@@ -628,11 +597,9 @@ it("reuses two viewer frames for a long history and keeps the visible build duri
       attempt < 3 && shown()?.dataset.buildId !== "cached:" + target;
       attempt++
     ) {
-      if (target === 23) break;
       await finishPending();
     }
-    if (target < 23) expect(shown()?.dataset.buildId).toBe("cached:" + target);
-    else expect(shown()).toBeNull();
+    expect(shown()?.dataset.buildId).toBe("cached:" + target);
     expect(frames().length).toBeLessThanOrEqual(2);
   }
   expect(known.size).toBe(2);

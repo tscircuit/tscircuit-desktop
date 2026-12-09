@@ -267,9 +267,10 @@ export function BuildTimeline(props: {
   const last = Math.max(0, steps.length - 1);
   const position = cursor === null ? last : Math.min(cursor, last);
   const nearest = Math.round(position);
-  const index = nearest < last ? nearest : -1;
+  const index = nearest;
+  const atLive = index === last;
   const selected = steps[index];
-  const selectedTime = selected ? elapsedTime(selected.at - steps[0]!.at) : "Live";
+  const selectedTime = selected && !atLive ? elapsedTime(selected.at - steps[0]!.at) : "Live";
   const [previews, setPreviews] = useState<
     readonly {
       slot: number;
@@ -291,22 +292,23 @@ export function BuildTimeline(props: {
       ),
     );
   };
+  // Live uses completed snapshots too, so rebuilding cannot clear the visible board.
   const selectedPreview = previews.find((preview) => preview.build.id === selected?.id);
   const selectedStatus = selectedPreview?.status;
   const nextShown =
-    !selected || !open ? null : selectedPreview?.status === "ready" ? selectedPreview.slot : shown;
+    !selected ? null : selectedPreview?.status === "ready" ? selectedPreview.slot : shown;
   if (nextShown !== shown) setShown(nextShown);
 
   // Fill the hidden buffer, never replacing the board currently on screen.
   // A running render finishes before this buffer accepts the newest scrub target.
-  const adjacentIndex = index < 0 ? last - 1 : index === 0 ? 1 : index - 1;
-  const targets = [selected, steps[adjacentIndex]].filter(
-    (build): build is TimelineBuild => build !== undefined && build !== steps[last],
+  const adjacentIndex = atLive ? last - 1 : index === 0 ? 1 : index - 1;
+  const targets = [selected, ...(open ? [steps[adjacentIndex]] : [])].filter(
+    (build): build is TimelineBuild => build !== undefined,
   );
   const target = targets.find(
     (build) => !previews.some((preview) => preview.build.id === build.id),
   );
-  if (open && target && !previews.some((preview) => preview.status === "loading")) {
+  if (target && !previews.some((preview) => preview.status === "loading")) {
     const reusable = previews.find((preview) => preview.slot !== nextShown);
     const slot = reusable?.slot ?? previews.length;
     setPreviews([
@@ -328,7 +330,7 @@ export function BuildTimeline(props: {
             cwd={cwd}
             environmentId={environmentId}
             screen={screen}
-            shown={open && nextShown === slot && status === "ready"}
+            shown={nextShown === slot && status === "ready"}
             previewStatus={status}
             cache={cache}
             report={report}
@@ -343,7 +345,7 @@ export function BuildTimeline(props: {
                 {selectedStatus === "failed" ? "Build unavailable" : "Loading build…"}
               </span>
             )}
-            <button type="button" disabled={!selected} onClick={() => setCursor(null)}>
+            <button type="button" disabled={atLive} onClick={() => setCursor(null)}>
               Back to live
             </button>
           </div>
