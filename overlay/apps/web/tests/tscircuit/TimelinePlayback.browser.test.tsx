@@ -109,22 +109,33 @@ it.each(["pcb", "schematic"] as const)(
       for (const frame of frames) seenFrames.add(frame);
     }
     expect(seenFrames.size).toBe(2);
-    await rendered.rerender(
-      <div className="relative h-[600px] w-[900px]">
-        <BuildTimeline
-          id="real-history"
-          open={false}
-          cwd="/playback"
-          environmentId={"test" as EnvironmentId}
-          steps={steps}
-          screen={screen}
-        />
-      </div>,
-    );
+    await act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        slider,
+        "22.6",
+      );
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(() => slider.dispatchEvent(new PointerEvent("pointerup", { bubbles: true })));
     const visible = () =>
       rendered.container.querySelector<HTMLElement>("[data-build-id]:not([inert])");
     await vi.waitFor(() => expect(visible()?.dataset.buildId).toBe("playback:23"));
     const next = { ...steps[23]!, id: "playback:24", at: 24000, text: circuit(30) };
+    await rendered.rerender(
+      <div className="relative h-[600px] w-[900px]">
+        <BuildTimeline
+          id="real-history"
+          open
+          cwd="/playback"
+          environmentId={"test" as EnvironmentId}
+          steps={[...steps, next]}
+          screen={screen}
+        />
+      </div>,
+    );
+    expect(visible()?.dataset.buildId).toBe("playback:23");
+    await vi.waitFor(() => expect(visible()?.dataset.buildId).toBe("playback:24"));
+    await expect.element(rendered.getByRole("slider")).toHaveAttribute("aria-valuetext", "Live");
     await rendered.rerender(
       <div className="relative h-[600px] w-[900px]">
         <BuildTimeline
@@ -137,8 +148,22 @@ it.each(["pcb", "schematic"] as const)(
         />
       </div>,
     );
-    expect(visible()?.dataset.buildId).toBe("playback:23");
-    await vi.waitFor(() => expect(visible()?.dataset.buildId).toBe("playback:24"));
+    expect(visible()?.dataset.buildId).toBe("playback:24");
+    const latest = { ...next, id: "playback:25", at: 25000, text: circuit(31) };
+    await rendered.rerender(
+      <div className="relative h-[600px] w-[900px]">
+        <BuildTimeline
+          id="real-history"
+          open={false}
+          cwd="/playback"
+          environmentId={"test" as EnvironmentId}
+          steps={[...steps, next, latest]}
+          screen={screen}
+        />
+      </div>,
+    );
+    expect(visible()?.dataset.buildId).toBe("playback:24");
+    await vi.waitFor(() => expect(visible()?.dataset.buildId).toBe("playback:25"));
     expect(rendered.container.querySelectorAll('iframe[title="Saved build preview"]')).toHaveLength(2);
   },
 );

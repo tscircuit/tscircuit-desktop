@@ -1,6 +1,6 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { RefObject } from "react";
+import type { RefObject, SyntheticEvent } from "react";
 
 import { toastManager } from "~/components/ui/toast";
 import { LRUCache } from "~/lib/lruCache";
@@ -318,6 +318,9 @@ export function BuildTimeline(props: {
   }
 
   const positions = steps.map((_, index) => index);
+  const finishScrub = (event: SyntheticEvent<HTMLInputElement>) => {
+    if (Math.round(event.currentTarget.valueAsNumber) === last) setCursor(null);
+  };
   return (
     <>
       {previews
@@ -370,6 +373,8 @@ export function BuildTimeline(props: {
                   onChange={(event) => {
                     setCursor(event.currentTarget.valueAsNumber);
                   }}
+                  onPointerUp={finishScrub}
+                  onKeyUp={finishScrub}
                   onKeyDown={(event) => {
                     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
                     event.preventDefault();
