@@ -4,7 +4,7 @@ diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts
 index 08071f7eeaf64e93217e7a267a6ceb6c59223157..8acdd68977105ee29c279e6446f7058cfd75ceb0 100644
 --- a/apps/web/vite.config.ts
 +++ b/apps/web/vite.config.ts
-@@ -44,7 +44,9 @@
+@@ -44,7 +44,9 @@ const configuredRelayTracingDataset = repoEnv.VITE_RELAY_OTLP_TRACES_DATASET?.tr
  const configuredRelayTracingToken = repoEnv.VITE_RELAY_OTLP_TRACES_TOKEN?.trim() || "";
  const configuredHostedAppChannel = process.env.VITE_HOSTED_APP_CHANNEL?.trim() || "";
  const configuredReleaseChannel =
@@ -15,7 +15,7 @@ index 08071f7eeaf64e93217e7a267a6ceb6c59223157..8acdd68977105ee29c279e6446f7058c
  const configuredAppVersion = process.env.APP_VERSION?.trim() || pkg.version;
  const configuredDesktopUpdateRepository =
    process.env.TSCIRCUIT_DESKTOP_DESKTOP_UPDATE_REPOSITORY?.trim() ||
-@@ -89,8 +91,8 @@
+@@ -89,8 +91,8 @@ const unitTestProject = {
    extends: true,
    test: {
      name: "unit",
@@ -26,7 +26,7 @@ index 08071f7eeaf64e93217e7a267a6ceb6c59223157..8acdd68977105ee29c279e6446f7058c
      hookTimeout: 15_000,
      testTimeout: 15_000,
      setupFiles: [
-@@ -109,6 +111,9 @@
+@@ -109,6 +111,9 @@ const browserTestProject = {
    optimizeDeps: {
      include: [
        "vite-plus/test/browser",
@@ -36,7 +36,7 @@ index 08071f7eeaf64e93217e7a267a6ceb6c59223157..8acdd68977105ee29c279e6446f7058c
        "@base-ui/react/autocomplete",
        "saxes",
        "@betteroffice/docx/editor",
-@@ -131,7 +136,7 @@
+@@ -131,7 +136,7 @@ const browserTestProject = {
    },
    test: {
      name: "browser",
@@ -45,7 +45,7 @@ index 08071f7eeaf64e93217e7a267a6ceb6c59223157..8acdd68977105ee29c279e6446f7058c
      hookTimeout: 15_000,
      testTimeout: 15_000,
      setupFiles: ["./test/browserSetup.ts"],
-@@ -228,6 +233,23 @@
+@@ -228,6 +233,23 @@ function devCompressionPlugin(): Plugin {
    };
  }
  
@@ -69,7 +69,7 @@ index 08071f7eeaf64e93217e7a267a6ceb6c59223157..8acdd68977105ee29c279e6446f7058c
  // A static import cycle between chunks can run a chunk before the values it imports exist,
  // which blanks the app at boot. Fail the build instead of shipping it.
  function chunkCycleGuardPlugin(): Plugin {
-@@ -310,6 +332,7 @@
+@@ -310,6 +332,7 @@ export default defineConfig(() => {
      plugins: [
        bootstrapTitlePlugin(),
        devCompressionPlugin(),
