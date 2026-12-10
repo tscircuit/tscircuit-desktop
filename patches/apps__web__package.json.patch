@@ -1,14 +1,14 @@
 Bundles the native design converters and Placement editor with the web app.
 
 diff --git a/apps/web/package.json b/apps/web/package.json
-index fd3aca76ad247c3101889df922e29f104f8de909..063241808ed61c65642149eaaa95ffad7ce801c1 100644
+index fd3aca76ad247c3101889df922e29f104f8de909..f4a12e0cb528268f9f1217c6303d587de0a27769 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
 @@ -57,6 +57,9 @@
      "@tiptap/pm": "^3.31.3",
      "@tiptap/react": "^3.31.3",
      "@tiptap/starter-kit": "^3.31.3",
-+    "@tscircuit/3d-viewer-placement-editor": "https://jscdn.tscircuit.com/@tscircuit/3d-viewer-placement-editor/0.0.2.tgz",
++    "@tscircuit/3d-viewer-placement-editor": "https://jscdn.tscircuit.com/@tscircuit/3d-viewer-placement-editor/0.0.6.tgz",
 +    "altium-to-circuit-json": "0.0.116",
 +    "altiumts": "0.0.95",
      "canvas-confetti": "1.9.4",

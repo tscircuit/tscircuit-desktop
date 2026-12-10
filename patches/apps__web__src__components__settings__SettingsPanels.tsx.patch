@@ -1,10 +1,27 @@
 Same correction as the welcome screen, for the privacy row in Settings: usage data is off by default in this build.
+Remove the Mobile app row because tscircuit does not ship an iOS or Android app.
 
 diff --git a/apps/web/src/components/settings/SettingsPanels.tsx b/apps/web/src/components/settings/SettingsPanels.tsx
-index 4ab1569f6e3cf7c8f88373f657390a497e419121..4a000333e5d42e0a362aba5bb9288484d45c3c58 100644
+index 4ab1569f6e3cf7c8f88373f657390a497e419121..f20e914775eb5f83f682933366bc850fcb87174d 100644
 --- a/apps/web/src/components/settings/SettingsPanels.tsx
 +++ b/apps/web/src/components/settings/SettingsPanels.tsx
-@@ -2325,7 +2325,7 @@ export function AboutSettingsPanel() {
+@@ -34,7 +34,6 @@ import * as Schema from "effect/Schema";
+ import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../../branding";
+ import { AboutVersionTitle } from "./AboutVersionTitle";
+ import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
+-import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
+ import {
+   canCheckForUpdate,
+   getDesktopUpdateButtonTooltip,
+@@ -2306,7 +2305,6 @@ export function AboutSettingsPanel() {
+             />
+           </>
+         )}
+-        <MobileAppSettingsRow />
+         {primaryEnvironmentId === null ? null : (
+           <SettingsRow
+             {...searchableSetting("welcome-page")}
+@@ -2325,7 +2323,7 @@ export function AboutSettingsPanel() {
            {...searchableSetting("privacy-policy")}
            description={
              telemetryOff === undefined

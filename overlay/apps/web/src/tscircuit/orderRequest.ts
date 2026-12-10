@@ -13,6 +13,7 @@ export type OrderRequestKind =
   | "pick_and_place"
   | "kicad_project"
   | "jlcpcb_quote"
+  | "circuithub_estimate"
   | "circuithub_project";
 
 export interface OrderRequest {

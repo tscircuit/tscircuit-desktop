@@ -1,7 +1,7 @@
-Add an opt-in compact tooltip for circuit toolbar hints, with tighter padding and line height while preserving existing tooltip styles.
+Use a compact, flat tooltip for circuit toolbar hints without changing the app's other tooltip variants.
 
 diff --git a/apps/web/src/components/ui/tooltip.tsx b/apps/web/src/components/ui/tooltip.tsx
-index 614943364b1e1170d514ef2987856f00dff327b6..0fb524d8c9898e9fcd2872f1e8b55e3475af51b6 100644
+index 614943364b1e1170d514ef2987856f00dff327b6..2f26aae2da9717283b85347d9a7733ff216d02cd 100644
 --- a/apps/web/src/components/ui/tooltip.tsx
 +++ b/apps/web/src/components/ui/tooltip.tsx
 @@ -132,7 +132,7 @@ function TooltipPopup({
@@ -13,13 +13,23 @@ index 614943364b1e1170d514ef2987856f00dff327b6..0fb524d8c9898e9fcd2872f1e8b55e34
    anchor?: TooltipPrimitive.Positioner.Props["anchor"];
  }) {
    return (
-@@ -146,13 +146,18 @@ function TooltipPopup({
-               : "border bg-popover not-dark:bg-clip-padding shadow-md/5",
+@@ -141,18 +141,25 @@ function TooltipPopup({
+         <TooltipPrimitive.Popup
+           className={cn(
+             "relative flex origin-(--transform-origin) text-balance rounded-md text-popover-foreground text-xs transition-[scale,opacity] before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-md)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0 data-instant:duration-0 dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
+-            variant === "glass"
+-              ? "dropdown-glass shadow-xl shadow-black/25 before:hidden"
+-              : "border bg-popover not-dark:bg-clip-padding shadow-md/5",
++            variant === "compact"
++              ? "rounded-[4px] border border-foreground/10 bg-popover shadow-xs before:hidden"
++              : variant === "glass"
++                ? "dropdown-glass shadow-xl shadow-black/25 before:hidden"
++                : "border bg-popover not-dark:bg-clip-padding shadow-md/5",
              variant === "code"
                ? "max-w-120 wrap-anywhere text-left font-mono text-[11px] leading-relaxed"
 -              : "max-w-80 wrap-anywhere whitespace-normal leading-snug",
 +              : variant === "compact"
-+                ? "max-w-60 wrap-anywhere whitespace-normal text-left leading-4"
++                ? "max-w-60 whitespace-normal text-left text-[11px] leading-4"
 +                : "max-w-80 wrap-anywhere whitespace-normal leading-snug",
              className,
            )}

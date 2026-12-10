@@ -10,7 +10,11 @@ export function PersistentQuoteSurface(props: {
   readonly children: (surface: RightPanelSurface, visible: boolean) => ReactNode;
 }) {
   const retained = props.surfaces.filter(
-    (surface) => surface.kind === "circuit" || surface.kind === "circuithub" || surface.kind === "placement",
+    (surface) =>
+      surface.kind === "circuit" ||
+      surface.kind === "circuithub" ||
+      surface.kind === "circuithub-estimate" ||
+      surface.kind === "placement",
   );
   const active = props.surface;
   const rendered =

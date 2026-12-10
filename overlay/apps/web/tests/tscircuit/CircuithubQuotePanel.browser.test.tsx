@@ -24,7 +24,7 @@ const props = {
   ready: true,
   files: async () => ({}),
 };
-function withDesktopBridge(value: DesktopBridge | undefined) {
+function withDesktopBridge(value: Pick<DesktopBridge, "circuithub"> | undefined) {
   const descriptor = Object.getOwnPropertyDescriptor(window, "desktopBridge");
   Object.defineProperty(window, "desktopBridge", { value, configurable: true });
   return {
@@ -64,6 +64,7 @@ it("connects automatically after browser authorization without asking for a call
     .toHaveAttribute("href", authorizationUrl);
   expect(screen.container.querySelector('input[type="password"]')).toBeNull();
   connected = true;
+  await screen.getByText("Account details", { exact: true }).click();
   await expect
     .element(screen.getByRole("button", { name: "Disconnect", exact: true }))
     .toBeVisible();
@@ -79,7 +80,7 @@ it("makes the native authorization handler the primary desktop action", async ()
     quote: null,
     error: null,
   }));
-  using _bridge = withDesktopBridge({ circuithub: native } as unknown as DesktopBridge);
+  using _bridge = withDesktopBridge({ circuithub: native });
   await using screen = await render(
     <div>
       <CircuithubQuotePanel {...props} />
@@ -92,98 +93,138 @@ it("makes the native authorization handler the primary desktop action", async ()
   expect(screen.container.querySelector('a[href="https://app.circuithub.com/"]')).toBeNull();
 });
 
-it("selects an account workspace and submits EAR99 by default or a custom classification", async () => {
-  using _bridge = withDesktopBridge(undefined);
-  const connectedAccount = {
-    ...account,
-    connected: true,
-    displayName: "abse",
-    expiresAt: 1,
-    scope: "read design issues",
-  };
-  requestBrowser.mockImplementation(async (request) => ({
-    ok: request.action !== "create",
-    account: connectedAccount,
-    quote: null,
-    error:
-      request.action === "create"
-        ? "CircuitHub rejected POST /projects (HTTP 400): Check project details"
-        : null,
-    workspaces:
-      request.action === "workspaces"
-        ? [
-            { slug: "seveibar", name: "Seve's team" },
-            { slug: "another-team", name: "Another team" },
-          ]
-        : undefined,
-  }));
-  await using screen = await render(
-    <div>
-      <CircuithubQuotePanel
-        {...props}
-        files={async () => ({
-          "board.kicad_pcb": "pcb",
-          "board.kicad_sch": "schematic",
-          "board.kicad_pro": "project",
-        })}
-      />
-    </div>,
-    { router: false },
-  );
-  await screen.getByRole("combobox", { name: "Workspace", exact: true }).click();
-  await page.getByRole("option", { name: "Seve's team (seveibar)", exact: true }).click();
-  await expect
-    .element(screen.getByRole("combobox", { name: "Export classification", exact: true }))
-    .toHaveTextContent("EAR99");
-  await screen.getByRole("button", { name: "Get quote", exact: true }).click();
-  await page
-    .getByRole("textbox", { name: "CircuitHub project name", exact: true })
-    .fill("Voltage divider v2");
-  await page.getByRole("button", { name: "Create project and get quote", exact: true }).click();
-  expect(requestBrowser).toHaveBeenCalledWith(
-    expect.objectContaining({
-      action: "create",
-      workspace: "seveibar",
-      exportClassification: "EAR99",
-    }),
-  );
-  await expect
-    .element(
-      screen.getByText("CircuitHub rejected POST /projects (HTTP 400): Check project details", {
-        exact: true,
+it.each(["browser", "desktop"] as const)(
+  "requires an explicit export classification and submits one quantity via %s",
+  async (runtime) => {
+    using _bridge = withDesktopBridge(
+      runtime === "desktop" ? { circuithub: requestBrowser } : undefined,
+    );
+    const connectedAccount = {
+      ...account,
+      connected: true,
+      displayName: "abse",
+      expiresAt: 1,
+      scope: "read design issues",
+    };
+    requestBrowser.mockImplementation(async (request) => ({
+      ok: request.action !== "create",
+      account: connectedAccount,
+      quote: null,
+      error:
+        request.action === "create"
+          ? "CircuitHub rejected POST /projects (HTTP 400): Check project details"
+          : null,
+      workspaces:
+        request.action === "workspaces"
+          ? [
+              { slug: "seveibar", name: "Seve's team" },
+              { slug: "another-team", name: "Another team" },
+            ]
+          : undefined,
+    }));
+    await using screen = await render(
+      <div>
+        <CircuithubQuotePanel
+          {...props}
+          files={async () => ({
+            "board.kicad_pcb": "pcb",
+            "board.kicad_sch": "schematic",
+            "board.kicad_pro": "project",
+          })}
+        />
+      </div>,
+      { router: false },
+    );
+    await screen.getByRole("combobox", { name: "Workspace", exact: true }).click();
+    await page.getByRole("option", { name: "Seve's team (seveibar)", exact: true }).click();
+    await expect.element(screen.getByLabelText("Existing project ID (optional)")).toBeVisible();
+    await expect
+      .element(screen.getByRole("combobox", { name: "Export classification", exact: true }))
+      .toHaveTextContent("Choose a classification");
+    await expect
+      .element(screen.getByRole("button", { name: "Get quote", exact: true }))
+      .toBeDisabled();
+    await screen.getByLabelText("Existing project ID (optional)").fill("123");
+    await expect
+      .element(screen.getByRole("button", { name: "Quote new revision", exact: true }))
+      .toBeDisabled();
+    await screen.getByLabelText("Existing project ID (optional)").fill("");
+    await expect
+      .element(screen.getByRole("combobox", { name: "Board quantity", exact: true }))
+      .toHaveTextContent("5");
+    await screen.getByRole("combobox", { name: "Export classification", exact: true }).click();
+    await page.getByRole("option", { name: "EAR99", exact: true }).click();
+    await screen.getByRole("button", { name: "Get quote", exact: true }).click();
+    await page
+      .getByRole("textbox", { name: "CircuitHub project name", exact: true })
+      .fill("Voltage divider v2");
+    await page.getByRole("button", { name: "Create project and get quote", exact: true }).click();
+    expect(requestBrowser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "create",
+        workspace: "seveibar",
+        exportClassification: "EAR99",
+        quantities: [5],
       }),
-    )
-    .toBeVisible();
-  await screen.getByRole("combobox", { name: "Export classification", exact: true }).click();
-  await page.getByRole("option", { name: "Not export controlled", exact: true }).click();
-  await screen.getByRole("button", { name: "Get quote", exact: true }).click();
-  await page
-    .getByRole("textbox", { name: "CircuitHub project name", exact: true })
-    .fill("Voltage divider v2");
-  await page.getByRole("button", { name: "Create project and get quote", exact: true }).click();
-  expect(requestBrowser).toHaveBeenCalledWith(
-    expect.objectContaining({
-      action: "create",
-      workspace: "seveibar",
-      exportClassification: "NotExportControlled",
-    }),
-  );
-  await screen.getByRole("combobox", { name: "Export classification", exact: true }).click();
-  await page.getByRole("option", { name: "Other classification (ECCN)", exact: true }).click();
-  await screen.getByLabelText("Custom export classification", { exact: true }).fill("3A001");
-  await screen.getByRole("button", { name: "Get quote", exact: true }).click();
-  await page
-    .getByRole("textbox", { name: "CircuitHub project name", exact: true })
-    .fill("Voltage divider v2");
-  await page.getByRole("button", { name: "Create project and get quote", exact: true }).click();
-  expect(requestBrowser).toHaveBeenCalledWith(
-    expect.objectContaining({
-      action: "create",
-      workspace: "seveibar",
-      exportClassification: "3A001",
-    }),
-  );
-});
+    );
+    await expect
+      .element(
+        screen.getByText("CircuitHub rejected POST /projects (HTTP 400): Check project details", {
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+    await screen.getByRole("combobox", { name: "Board quantity", exact: true }).click();
+    await page.getByRole("option", { name: "10", exact: true }).click();
+    await screen.getByRole("combobox", { name: "Export classification", exact: true }).click();
+    await page.getByRole("option", { name: "Not export controlled", exact: true }).click();
+    await screen.getByRole("button", { name: "Get quote", exact: true }).click();
+    await page
+      .getByRole("textbox", { name: "CircuitHub project name", exact: true })
+      .fill("Voltage divider v2");
+    await page.getByRole("button", { name: "Create project and get quote", exact: true }).click();
+    expect(requestBrowser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "create",
+        workspace: "seveibar",
+        exportClassification: "NotExportControlled",
+        quantities: [10],
+      }),
+    );
+    await screen.getByRole("combobox", { name: "Board quantity", exact: true }).click();
+    await page.getByRole("option", { name: "Custom quantity", exact: true }).click();
+    const customQuantity = screen.getByRole("spinbutton", {
+      name: "Custom board quantity",
+      exact: true,
+    });
+    for (const value of ["", "0", "1.5", "100001"]) {
+      await customQuantity.fill(value);
+      await expect
+        .element(screen.getByRole("button", { name: "Get quote", exact: true }))
+        .toBeDisabled();
+    }
+    await customQuantity.fill("75");
+    await screen.getByRole("combobox", { name: "Export classification", exact: true }).click();
+    await page.getByRole("option", { name: "Other classification (ECCN)", exact: true }).click();
+    await expect
+      .element(screen.getByRole("button", { name: "Get quote", exact: true }))
+      .toBeDisabled();
+    await screen.getByLabelText("Custom export classification", { exact: true }).fill("3A001");
+    await screen.getByRole("button", { name: "Get quote", exact: true }).click();
+    await page
+      .getByRole("textbox", { name: "CircuitHub project name", exact: true })
+      .fill("Voltage divider v2");
+    await page.getByRole("button", { name: "Create project and get quote", exact: true }).click();
+    expect(requestBrowser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "create",
+        workspace: "seveibar",
+        exportClassification: "3A001",
+        quantities: [75],
+      }),
+    );
+  },
+);
 
 it("asks for a new project name, supports cancel and duplicate recovery, then reuses the project for revisions", async () => {
   using _bridge = withDesktopBridge(undefined);
@@ -250,7 +291,8 @@ it("asks for a new project name, supports cancel and duplicate recovery, then re
     </div>,
     { router: false },
   );
-  await screen.getByRole("textbox", { name: "Board quantities", exact: true }).fill("5");
+  await screen.getByRole("combobox", { name: "Export classification", exact: true }).click();
+  await page.getByRole("option", { name: "EAR99", exact: true }).click();
   await screen.getByRole("button", { name: "Get quote", exact: true }).click();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(creations).toBe(0);
@@ -289,8 +331,9 @@ it("asks for a new project name, supports cancel and duplicate recovery, then re
     revisionId: 24,
     quantities: [5],
   });
-  await expect.element(serviceCell).toMatchTextContent("Origin not provided");
-  await expect.element(serviceCell).toMatchTextContent("Assembly line not provided");
+  await screen.getByText("5 boards · Details", { exact: true }).click();
+  await expect.element(screen.getByText("Origin not provided", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Not provided", { exact: true })).toBeVisible();
   await expect
     .element(screen.getByRole("link", { name: "Review in CircuitHub" }))
     .not.toBeInTheDocument();
@@ -379,7 +422,10 @@ it.each([
           : null,
     }));
     await using screen = await render(<CircuithubQuotePanel {...props} />, { router: false });
-    await screen.getByRole("textbox", { name: "Board quantities", exact: true }).fill("1");
+    await screen.getByRole("combobox", { name: "Board quantity", exact: true }).click();
+    await page.getByRole("option", { name: "1", exact: true }).click();
+    await screen.getByRole("combobox", { name: "Export classification", exact: true }).click();
+    await page.getByRole("option", { name: "EAR99", exact: true }).click();
     await screen.getByRole("button", { name: "Get quote", exact: true }).click();
     await page
       .getByRole("textbox", { name: "CircuitHub project name" })
@@ -395,11 +441,14 @@ it.each([
     );
     if (manual) {
       await expect
+        .element(screen.getByText("Contact CircuitHub for manual review.", { exact: true }))
+        .toBeVisible();
+      await screen.getByText("About manual review", { exact: true }).click();
+      await expect
         .element(
-          screen.getByText(
-            "Contact CircuitHub for manual review. Requesting this quote again will not resolve the review.",
-            { exact: true },
-          ),
+          screen.getByText("Requesting this quote again will not resolve the review.", {
+            exact: true,
+          }),
         )
         .toBeVisible();
       await expect
@@ -411,7 +460,7 @@ it.each([
   },
 );
 
-it("saves partial prices and resumes the uploaded revision after reloading", async () => {
+it("resumes saved multi-quantity checkpoints one quantity at a time without uploading", async () => {
   using _bridge = withDesktopBridge(undefined);
   const records: import("../../src/tscircuit/quoteHistory").SavedQuote[] = [];
   const history = {
@@ -475,6 +524,31 @@ it("saves partial prices and resumes the uploaded revision after reloading", asy
     }
     return base;
   });
+  records.push({
+    version: 1,
+    id: "legacy-quote",
+    savedAt: "2026-12-01T10:00:00Z",
+    sourceFile: "board",
+    sourceHash: null,
+    workspace: "team",
+    projectTitle: "Recovery board",
+    exportClassification: "EAR99",
+    result: {
+      ...checkpoint,
+      pendingQuantities: [5, 10],
+      quotes: [
+        {
+          id: 1,
+          quantity: 1,
+          currency: "USD",
+          status: "ready",
+          orderable: false,
+          blockers: [],
+          offers: [],
+        },
+      ],
+    },
+  });
   const files = vi.fn(async () => ({}));
   {
     await using screen = await render(
@@ -482,33 +556,36 @@ it("saves partial prices and resumes the uploaded revision after reloading", asy
       { router: false },
     );
     await expect
-      .element(screen.getByRole("combobox", { name: "Workspace", exact: true }))
-      .toMatchTextContent("Team");
-    await screen.getByRole("textbox", { name: "Board quantities", exact: true }).fill("1,5,10");
-    await screen.getByRole("button", { name: "Get quote", exact: true }).click();
-    await page
-      .getByRole("textbox", { name: "CircuitHub project name", exact: true })
-      .fill("Recovery board");
-    await page.getByRole("button", { name: "Create project and get quote", exact: true }).click();
+      .element(screen.getByRole("combobox", { name: "Board quantity", exact: true }))
+      .toHaveTextContent("5");
+    await screen.getByRole("button", { name: "Refresh prices", exact: true }).click();
     await expect.element(screen.getByText("Quantity 5 timed out", { exact: true })).toBeVisible();
     expect(records[0]?.result.quotes.map((quote) => quote.quantity)).toEqual([1]);
-    expect(records[0]?.result.pendingQuantities).toEqual([5, 10]);
+    expect(records[0]?.result.pendingQuantities?.toSorted((a, b) => a - b)).toEqual([5, 10]);
   }
   await using restored = await render(
     <CircuithubQuotePanel {...props} files={files} history={history} />,
     { router: false },
   );
   await expect
-    .element(restored.getByRole("textbox", { name: "Board quantities", exact: true }))
-    .toHaveValue("5,10");
+    .element(restored.getByRole("combobox", { name: "Board quantity", exact: true }))
+    .toHaveTextContent("5");
+  await restored.getByRole("button", { name: "Refresh prices", exact: true }).click();
+  await expect
+    .element(restored.getByRole("button", { name: "Refresh prices", exact: true }))
+    .toBeEnabled();
+  expect(records[0]?.result.quotes.map((quote) => quote.quantity)).toEqual([1, 5]);
+  expect(records[0]?.result.pendingQuantities).toEqual([10]);
+  await restored.getByRole("combobox", { name: "Board quantity", exact: true }).click();
+  await page.getByRole("option", { name: "10", exact: true }).click();
   await restored.getByRole("button", { name: "Refresh prices", exact: true }).click();
   await expect
     .element(restored.getByRole("button", { name: "Refresh prices", exact: true }))
     .toBeEnabled();
   expect(records[0]?.result.quotes.map((quote) => quote.quantity)).toEqual([1, 5, 10]);
   expect(records[0]?.result.pendingQuantities).toEqual([]);
-  expect(files).toHaveBeenCalledTimes(1);
+  expect(files).not.toHaveBeenCalled();
   expect(requestBrowser.mock.calls.filter(([request]) => request.action === "create")).toHaveLength(
-    1,
+    0,
   );
 });

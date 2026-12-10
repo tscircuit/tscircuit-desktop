@@ -55,6 +55,7 @@ import { PersistentQuoteSurface } from "../../src/tscircuit/PersistentQuoteSurfa
 import { useTimelineStore } from "../../src/tscircuit/timelineBuilds";
 import type { RightPanelSurface } from "~/rightPanelStore";
 import CircuitPanel from "../../src/tscircuit/CircuitPanel";
+import { BuildTimeline } from "../../src/tscircuit/BuildTimeline";
 
 function Harness(props: ComponentProps<typeof CircuitPanel>) {
   const split = useRightPanelStore(
@@ -131,8 +132,11 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
   const pcbBounds = frame.getBoundingClientRect().toJSON();
   await expect.element(timeline).toHaveAttribute("aria-expanded", "false");
   await expect.element(timeline).toBeDisabled();
+  await expect.element(timeline).not.toHaveAttribute("title");
   await page.getByTestId("timeline-tooltip-trigger").hover();
-  await expect.element(page.getByText("Timeline requires at least two different builds", { exact: true })).toBeVisible();
+  await expect
+    .element(page.getByText("Needs 2 different builds", { exact: true }))
+    .toBeVisible();
   await page.getByRole("button", { name: "PCB", exact: true }).hover();
   await expect
     .element(screen.getByRole("button", { name: "Build timeline" }))
@@ -141,7 +145,8 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
     .element(screen.getByRole("button", { name: "Placement", exact: true }))
     .not.toBeInTheDocument();
   await screen.getByRole("button", { name: "Schematic", exact: true }).click();
-  await expect.element(tools).not.toBeInTheDocument();
+  await expect.element(timeline).toBeDisabled();
+  expect(tools.element().textContent).toBe("Timeline");
   expect(frame.getBoundingClientRect().toJSON()).toEqual(pcbBounds);
   await screen.getByRole("button", { name: "3D", exact: true }).click();
   await expect.element(timeline).not.toBeInTheDocument();
@@ -268,7 +273,7 @@ it("records completed preview builds under the opened circuit path and scrubs be
   const frame = document.querySelector("iframe")!;
   using posted = vi.spyOn(frame.contentWindow!, "postMessage");
   await act(() => ready(frame));
-  async function finishBuild(width: number) {
+  async function finishBuild(width: number, schematicX = 0) {
     await act(() => {
       rendered(frame);
       send(frame, { runframe_type: "runframe_event", runframe_event: { type: "run_completed" } });
@@ -288,6 +293,27 @@ it("records completed preview builds under the opened circuit path and scrubs be
         ok: true,
         circuit_json: [
           { type: "pcb_board", pcb_board_id: "board", center: { x: 0, y: 0 }, width, height: 4 },
+          {
+            type: "schematic_component",
+            schematic_component_id: "resistor",
+            center: { x: schematicX, y: 0 },
+          },
+          {
+            type: "schematic_group",
+            schematic_group_id: "group",
+            name: "group-" + width,
+            center: { x: 0, y: 0 },
+            width,
+            height: 4,
+            show_boundary: false,
+          },
+          {
+            type: "schematic_trace",
+            schematic_trace_id: "trace",
+            subcircuit_connectivity_map_key: "net-" + width,
+            edges: [{ from: { x: 0, y: 0 }, to: { x: 2, y: 0 } }],
+            junctions: [],
+          },
         ],
       }),
     );
@@ -322,8 +348,21 @@ it("records completed preview builds under the opened circuit path and scrubs be
     ).toBe(true),
   );
   await finishBuild(9);
+  await screen.getByRole("button", { name: "Schematic", exact: true }).click();
+  await expect.element(toolbarButton).toBeDisabled();
+  expect(screen.getByRole("group", { name: "Circuit tools" }).element().textContent).toBe(
+    "Timeline",
+  );
+  fixture.source += " // schematic only";
+  await screen.rerender(panel(file, "schematic-edit"));
+  await vi.waitFor(() =>
+    expect(
+      posted.mock.calls.some(([m]) => m.runframe_props?.fsMap?.[file] === fixture.source),
+    ).toBe(true),
+  );
+  await finishBuild(9, 2);
   const scope = JSON.stringify([props.environmentId, props.cwd, file]);
-  const timestamps = [1_000, 35_000, 130_000];
+  const timestamps = [1_000, 35_000, 130_000, 201_000];
   await act(() =>
     useTimelineStore.setState(({ builds }) => ({
       builds: builds.map((build) =>
@@ -333,6 +372,14 @@ it("records completed preview builds under the opened circuit path and scrubs be
   );
   await expect.element(toolbarButton).toBeEnabled();
   await toolbarButton.click();
+  await expect.element(toolbarButton).toHaveAttribute("aria-expanded", "true");
+  const schematicSlider = screen.getByRole("slider", { name: "Scrub builds" });
+  await expect.element(schematicSlider).toHaveAttribute("max", "1");
+  const schematicRuler = schematicSlider.element().parentElement!.querySelector("svg")!;
+  expect(Array.from(schematicRuler.querySelectorAll("text"), (label) => label.textContent)).toEqual(
+    ["00:00:00", "00:03:20"],
+  );
+  await screen.getByRole("button", { name: "PCB", exact: true }).click();
   await expect.element(toolbarButton).toHaveAttribute("aria-expanded", "true");
   expect(frame.getBoundingClientRect().height).toBe(liveHeight);
   const slider = screen.getByRole("slider", { name: "Scrub builds" });
@@ -344,6 +391,7 @@ it("records completed preview builds under the opened circuit path and scrubs be
   expect(labels).toEqual(["00:00:00", "00:00:34", "00:02:09"]);
   const markers = Array.from(ruler.querySelectorAll<SVGPathElement>('path[d$="l5 5-5 5-5-5z"]'));
   expect(markers).toHaveLength(3);
+  expect(markers.at(-1)?.getAttribute("fill")).toBe("var(--color-white)");
   const [first, middle, last] = markers.map((marker) => marker.getBBox().x);
   expect(middle).toBeCloseTo((first! + last!) / 2);
   expect(input.valueAsNumber).toBe(Number(input.max));
@@ -352,31 +400,19 @@ it("records completed preview builds under the opened circuit path and scrubs be
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-  await scrub("0.64");
-  await expect.element(slider).toHaveValue("0.64");
-  const savedFrame = document.querySelector<HTMLIFrameElement>(
-    'iframe[title="Saved build preview"]',
-  )!;
-  const savedLayer = savedFrame.parentElement!;
-  expect(savedLayer.inert).toBe(true);
-  using savedPosts = vi.spyOn(savedFrame.contentWindow!, "postMessage");
-  await act(() => ready(savedFrame));
-  await vi.waitFor(() =>
-    expect(
-      savedPosts.mock.calls.some(
-        ([m]) => m.runframe_props?.mainComponentPath === "timeline.circuit.json",
-      ),
-    ).toBe(true),
-  );
-  expect(savedLayer.inert).toBe(true);
-  await act(() => rendered(savedFrame));
-  await vi.waitFor(() => expect(savedLayer.inert).toBe(false));
-  await screen.getByRole("button", { name: "Back to live" }).click();
-  expect(savedLayer.inert).toBe(true);
-  await scrub("0.000001");
-  await expect.element(slider).toHaveValue("0");
-  expect(savedLayer.inert).toBe(false);
-  expect(document.querySelector('iframe[title="Saved build preview"]')).toBe(savedFrame);
+  await scrub("0.49");
+  await expect.element(slider).toHaveValue("0.49");
+  await expect.element(slider).toHaveAttribute("aria-valuetext", "00:00:00");
+  await scrub("1.51");
+  await expect.element(slider).toHaveValue("1.51");
+  await expect.element(slider).toHaveAttribute("aria-valuetext", "Live");
+  expect(markers.at(-1)?.getAttribute("fill")).toBe("var(--color-white)");
+  await scrub("1.49");
+  await expect.element(slider).toHaveValue("1.49");
+  await expect.element(slider).toHaveAttribute("aria-valuetext", "00:00:34");
+  expect(markers[1]?.getAttribute("fill")).toBe("var(--color-white)");
+  await scrub("0.49");
+  await expect.element(slider).toHaveValue("0.49");
   const selectedTime = input.getAttribute("aria-valuetext");
   expect(selectedTime).toMatch(/^\d{2}:\d{2}:\d{2}$/);
   expect(selectedTime).toBe(labels[0]);
@@ -481,6 +517,98 @@ it("returns from Placement and Order without rebuilding until file contents chan
   fixture.source += " // changed while ordering";
   await screen.rerender(panel(circuit, "after-edit"));
   await vi.waitFor(() => expect(runs()).toHaveLength(2));
+  await screen.getByRole("button", { name: "PCB", exact: true }).click();
+  await expect
+    .element(screen.getByRole("button", { name: "Edit Placement", exact: true }))
+    .toBeEnabled();
+  const buildCount = builds().length;
+  await screen.getByRole("button", { name: "Edit Placement", exact: true }).click();
+  expect(loadPlacementCircuit.mock.calls.at(-1)?.[0]).toBe(builds().at(-1)?.text);
+  expect(builds()).toHaveLength(buildCount);
   await complete(8);
   await vi.waitFor(() => expect(builds()).toHaveLength(2));
+});
+
+it("reuses two viewer frames for a long history and keeps the visible build during loading", async () => {
+  const steps = Array.from({ length: 24 }, (_, i) => ({
+    id: "cached:" + i,
+    at: i * 1000,
+    text: JSON.stringify([{ type: "pcb_board", width: i + 1 }]),
+    fingerprints: { pcb: String(i), schematic: null },
+  }));
+  await using screen = await render(
+    <BuildTimeline
+      id="history"
+      open
+      cwd="/test"
+      environmentId={"test" as EnvironmentId}
+      steps={steps}
+      screen="pcb"
+    />,
+    { router: false },
+  );
+  const input = screen.getByRole("slider", { name: "Scrub builds" }).element() as HTMLInputElement;
+  const known = new Map<HTMLIFrameElement, { mock: { calls: unknown[][] } }>();
+  const frames = () =>
+    Array.from(document.querySelectorAll<HTMLIFrameElement>('iframe[title="Saved build preview"]'));
+  const shown = () => document.querySelector<HTMLElement>("[data-build-id]:not([inert])");
+  const scrub = (position: number) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        input,
+        String(position),
+      );
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const finishPending = async () => {
+    const pending = document.querySelector<HTMLElement>('[data-preview-status="loading"]');
+    if (!pending) return;
+    const id = pending.dataset.buildId!;
+    const frame = pending.querySelector("iframe")!;
+    let posted = known.get(frame);
+    if (!posted) {
+      posted = vi.spyOn(frame.contentWindow!, "postMessage");
+      known.set(frame, posted);
+      await act(() => ready(frame));
+    }
+    const path = `timeline-${encodeURIComponent(id)}.circuit.json`;
+    await vi.waitFor(() =>
+      expect(
+        posted!.mock.calls.some(([value]) => {
+          const message = value as {
+            runframe_props?: { mainComponentPath?: string; fsMap?: Record<string, string> };
+          };
+          return (
+            message.runframe_props?.mainComponentPath === path &&
+            message.runframe_props.fsMap?.[path] === steps.find((build) => build.id === id)!.text
+          );
+        }),
+      ).toBe(true),
+    );
+    await act(() => rendered(frame));
+    await vi.waitFor(() =>
+      expect(pending.dataset.buildId !== id || pending.dataset.previewStatus !== "loading").toBe(
+        true,
+      ),
+    );
+  };
+  expect(document.querySelector('[data-build-id="cached:23"]')).not.toBeNull();
+  for (const target of [22, 21, 8, 0, 18, 3, 23, 11, 20, 1, 22, 0]) {
+    const previous = shown();
+    await scrub(target);
+    if (previous && shown()?.dataset.buildId !== "cached:" + target)
+      expect(previous.inert).toBe(false);
+    // Finish any in-flight preload, then the current scrub target.
+    for (
+      let attempt = 0;
+      attempt < 3 && shown()?.dataset.buildId !== "cached:" + target;
+      attempt++
+    ) {
+      await finishPending();
+    }
+    expect(shown()?.dataset.buildId).toBe("cached:" + target);
+    expect(frames().length).toBeLessThanOrEqual(2);
+  }
+  expect(known.size).toBe(2);
+  expect(frames()).toEqual([...known.keys()]);
 });

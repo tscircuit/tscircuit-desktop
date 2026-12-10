@@ -13,7 +13,9 @@ export function OrderTabIcon() {
  * where the panel has no thread to open them for.
  */
 export function tscircuitSurfaceActions(
-  onAddTab: ((kind: "circuit" | "order" | "circuithub") => void) | undefined,
+  onAddTab:
+    | ((kind: "circuit" | "order" | "circuithub" | "circuithub-estimate") => void)
+    | undefined,
 ) {
   if (!onAddTab) return [];
   return [
@@ -34,6 +36,15 @@ export function tscircuitSurfaceActions(
       available: true,
       disabledReason: "",
       onClick: () => onAddTab("order"),
+    },
+    {
+      label: "CircuitHub estimate",
+      description: "Compare estimated manufacturing costs.",
+      icon: ShoppingCart,
+      shortcut: "",
+      available: true,
+      disabledReason: "",
+      onClick: () => onAddTab("circuithub-estimate"),
     },
     {
       label: "CircuitHub",

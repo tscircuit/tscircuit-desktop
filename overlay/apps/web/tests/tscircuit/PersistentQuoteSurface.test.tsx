@@ -102,6 +102,24 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+async function selectQuoteOption(options: {
+  container: HTMLElement;
+  label: string;
+  value: string;
+}) {
+  const { container, label, value } = options;
+  const trigger = Array.from(
+    container.querySelectorAll<HTMLButtonElement>('[role="combobox"]'),
+  ).find((node) => node.getAttribute("aria-label") === label);
+  expect(trigger).toBeDefined();
+  await act(async () => trigger!.click());
+  const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
+    (node) => node.textContent?.trim() === value,
+  );
+  expect(option).toBeDefined();
+  await act(async () => option!.click());
+}
+
 const roots: ReturnType<typeof createRoot>[] = [];
 afterEach(async () => {
   for (const root of roots.splice(0)) await act(() => root.unmount());
@@ -179,13 +197,9 @@ it.each([
         "12",
       );
       projectId.dispatchEvent(new Event("input", { bubbles: true }));
-      const quantities = container.querySelector<HTMLInputElement>('input[placeholder="1,5,10"]')!;
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
-        quantities,
-        "1",
-      );
-      quantities.dispatchEvent(new Event("input", { bubbles: true }));
     });
+    await selectQuoteOption({ container, label: "Board quantity", value: "1" });
+    await selectQuoteOption({ container, label: "Export classification", value: "EAR99" });
     expect(button("Quote new revision").disabled).toBe(false);
     await act(async () => button("Quote new revision").click());
     expect(prepareFiles).toHaveBeenCalledTimes(1);
@@ -219,7 +233,9 @@ it.each([
       expect(container.textContent).toContain("United States");
       expect(container.textContent).toContain("us_grid");
       expect(container.textContent).toContain("2026-12-08 – 2026-12-10");
-      const details = container.querySelector("details")!;
+      const details = container.querySelector<HTMLDetailsElement>(
+        'details[aria-label="Quote 1 details"]',
+      )!;
       await act(async () => details.querySelector("summary")!.click());
       expect(details.open).toBe(true);
       expect(details.textContent).toContain("Special handling");
@@ -319,13 +335,9 @@ it.each(["browser", "native"])(
         "12",
       );
       projectId.dispatchEvent(new Event("input", { bubbles: true }));
-      const quantities = container.querySelector<HTMLInputElement>('input[placeholder="1,5,10"]')!;
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
-        quantities,
-        "1",
-      );
-      quantities.dispatchEvent(new Event("input", { bubbles: true }));
     });
+    await selectQuoteOption({ container, label: "Board quantity", value: "1" });
+    await selectQuoteOption({ container, label: "Export classification", value: "EAR99" });
     await act(async () => button("Quote new revision").click());
     if (mode === "browser") {
       expect(container.textContent).toContain("Read-only project");
@@ -340,7 +352,7 @@ it.each(["browser", "native"])(
     await act(async () => root.render(null));
     await act(async () => renderPanel("hash-b"));
     expect(container.textContent).toContain("Project 12 · revision 24");
-    expect(container.textContent).toContain("Quote is for an earlier version");
+    expect(container.textContent).toContain("Design changed.");
     expect(container.querySelector<HTMLInputElement>('input[inputmode="numeric"]')?.value).toBe(
       "12",
     );
@@ -356,14 +368,14 @@ it.each(["browser", "native"])(
     expect(records[0]?.sourceHash).toBe("hash-a");
     expect(records[0]?.result.quotes[0]?.id).toBe(2);
     expect(records[1]?.result.quotes[0]?.id).toBe(1);
-    expect(container.textContent).toContain("Quote is for an earlier version");
+    expect(container.textContent).toContain("Design changed.");
     await act(async () => button("Quote new revision").click());
     expect(prepare).toHaveBeenCalledTimes(2);
     expect(records).toHaveLength(3);
     expect(records[0]).toMatchObject({ sourceHash: "hash-b", result: { revisionId: 25 } });
     expect(records[1]?.result.revisionId).toBe(24);
     expect(container.textContent).toContain("Project 12 · revision 25");
-    expect(container.textContent).not.toContain("Quote is for an earlier version");
+    expect(container.textContent).not.toContain("Design changed.");
     await act(async () =>
       container
         .querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Saved quotes"]')!
@@ -375,7 +387,7 @@ it.each(["browser", "native"])(
     expect(oldQuote).toBeDefined();
     await act(async () => oldQuote!.click());
     expect(container.textContent).toContain("Project 12 · revision 24");
-    expect(container.textContent).toContain("Quote is for an earlier version");
+    expect(container.textContent).toContain("Design changed.");
   },
 );
 
@@ -392,8 +404,8 @@ it.each(["browser", "native"])(
     const checkpoint = {
       ...quote.quote!,
       quotes: [],
-      requestedQuantities: [1, 5, 10],
-      pendingQuantities: [1, 5, 10],
+      requestedQuantities: [1],
+      pendingQuantities: [1],
     };
     let failed = false;
     const api = vi.fn(async (request) => {
@@ -473,10 +485,14 @@ it.each(["browser", "native"])(
       );
       projectId.dispatchEvent(new Event("input", { bubbles: true }));
     });
+    await selectQuoteOption({ container, label: "Board quantity", value: "1" });
+    await selectQuoteOption({ container, label: "Export classification", value: "EAR99" });
     await act(async () => button("Quote new revision").click());
+    await selectQuoteOption({ container, label: "Board quantity", value: "5" });
+    await act(async () => button("Refresh prices").click());
     expect(container.textContent).toContain("Quantity 5 timed out");
     expect(records[0]?.result.quotes.map((item) => item.quantity)).toEqual([1]);
-    expect(records[0]?.result.pendingQuantities).toEqual([5, 10]);
+    expect(records[0]?.result.pendingQuantities).toEqual([5]);
     expect(
       api.mock.calls
         .filter(([request]) => request.action === "refresh")
@@ -485,9 +501,12 @@ it.each(["browser", "native"])(
     await act(async () => root.render(null));
     await act(async () => mount());
     expect(container.textContent).toContain("Saved revision 24");
-    expect(container.querySelector<HTMLInputElement>('input[placeholder="1,5,10"]')?.value).toBe(
-      "5,10",
-    );
+    expect(
+      container.querySelector('[role="combobox"][aria-label="Board quantity"]')?.textContent,
+    ).toBe("5");
+    await act(async () => button("Refresh prices").click());
+    expect(records[0]?.result.quotes.map((item) => item.quantity)).toEqual([1, 5]);
+    await selectQuoteOption({ container, label: "Board quantity", value: "10" });
     await act(async () => button("Refresh prices").click());
     expect(records[0]?.result.quotes.map((item) => item.quantity)).toEqual([1, 5, 10]);
     expect(records[0]?.result.pendingQuantities).toEqual([]);

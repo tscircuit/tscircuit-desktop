@@ -5,14 +5,16 @@ export async function captureReviewPreview({
   url,
   screenshots,
   threadTitle,
+  landingPath,
 }: {
   url: string
   screenshots: string
   threadTitle: string
+  landingPath: string
 }) {
   const browser = await chromium.launch()
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   try {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
     page.setDefaultTimeout(45_000)
     await page.goto(url).catch((error: Error) => {
       throw new Error(error.message.replaceAll(url, new URL(url).origin))
@@ -27,6 +29,14 @@ export async function captureReviewPreview({
     await page.frameLocator('iframe[title="Circuit preview"]').getByText("R1", { exact: true }).waitFor()
     await page.screenshot({ path: join(screenshots, "01-circuit-review.png"), animations: "disabled" })
 
+    await page.getByTestId("timeline-tooltip-trigger").hover()
+    await page.getByText("Needs 2 different builds", { exact: true }).waitFor()
+    const tooltip = page.locator('[data-slot="tooltip-popup"]').filter({ hasText: "Needs 2 different builds" })
+    console.log("Toolbar tooltip bounds:", await tooltip.boundingBox())
+    await page.screenshot({ path: join(screenshots, "01a-toolbar-tooltip.png"), animations: "disabled" })
+    await tooltip.screenshot({ path: join(screenshots, "01b-tooltip-detail.png"), animations: "disabled" })
+    await schematic.hover()
+
     const composer = page.getByRole("textbox")
     await composer.fill("/chip")
     await composer.press("Enter")
@@ -39,6 +49,28 @@ export async function captureReviewPreview({
     await page.getByText(/(?:add the chip LM358|generate a reusable tscircuit component for LM358)/i)
       .first().waitFor()
     await page.screenshot({ path: join(screenshots, "03-chip-request.png"), animations: "disabled" })
+
+    await page.goto(new URL(landingPath, url).href)
+    await page.getByRole("heading", { name: "Order index.tsx", exact: true }).waitFor()
+    await page.getByRole("button", { name: /CircuitHub.*\$\d/ }).waitFor()
+    await page.getByText("Grid Proto · Not eligible", { exact: true }).waitFor()
+    await page.screenshot({ path: join(screenshots, "04-order-estimates.png"), animations: "disabled" })
+    await page.getByRole("button", { name: /^CircuitHub.*assembled/ }).click()
+    await page.getByRole("table", { name: "Lowest CircuitHub estimates by fabrication origin" }).waitFor()
+    await page.screenshot({ path: join(screenshots, "05-estimates-by-origin.png"), animations: "disabled" })
+    await page.getByRole("button", { name: "View CircuitHub estimate details", exact: true }).click()
+    await page.getByRole("heading", { name: "CircuitHub estimate", exact: true }).waitFor()
+    await page.getByRole("table", { name: /CircuitHub manufacturing estimates/ }).waitFor()
+    await page.screenshot({ path: join(screenshots, "06-estimate-details.png"), animations: "disabled" })
+    await page.getByRole("button", { name: "Get live quote", exact: true }).click()
+    await page.getByRole("heading", { name: "CircuitHub quotes", exact: true }).waitFor()
+    await page.screenshot({ path: join(screenshots, "07-circuithub-quotes.png"), animations: "disabled" })
+  } catch (error) {
+    const estimate = page.getByRole("button", { name: /^CircuitHub.*assembled/ }).first()
+    if (await estimate.isVisible().catch(() => false)) await estimate.click().catch(() => {})
+    console.error("Preview capture failed. Visible page:", await page.locator("body").innerText().catch(() => "(unavailable)"))
+    await page.screenshot({ path: join(screenshots, "capture-failed.png") }).catch(() => {})
+    throw error
   } finally {
     await browser.close()
   }
