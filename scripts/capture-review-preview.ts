@@ -14,6 +14,13 @@ export async function captureReviewPreview({
 }) {
   const browser = await chromium.launch()
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  page.on("pageerror", (error) => console.error("Preview browser error:", error.message))
+  page.on("console", (message) => {
+    if (message.type() === "error") console.error("Preview console error:", message.text())
+  })
+  page.on("requestfailed", (request) => {
+    console.error("Preview request failed:", new URL(request.url()).pathname, request.failure()?.errorText)
+  })
   try {
     page.setDefaultTimeout(45_000)
     await page.goto(url).catch((error: Error) => {
