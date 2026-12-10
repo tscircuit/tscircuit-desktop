@@ -32,6 +32,8 @@ const origin = hostedOrigins?.[0] ?? localOrigin
 const reviewToken = sandbox || seedHosted ? randomBytes(32).toString("hex") : undefined
 const projectTitle = "Voltage divider"
 const threadTitle = "Circuit review"
+const simulationProjectTitle = "Switch circuit"
+const simulationThreadTitle = "Switch simulation"
 const replayModel = { instanceId: "devReplay", model: "showcase" }
 
 // The snapshot stores the project's absolute path. Build and runtime use the
@@ -45,6 +47,7 @@ const stateDirectory = join(appHome, "userdata")
 const database = join(stateDirectory, "statev2.sqlite")
 const snapshot = resolve(import.meta.dirname, "../.cache/preview-state.sqlite")
 const project = join(previewDirectory, projectTitle)
+const simulationProject = join(previewDirectory, simulationProjectTitle)
 const env: NodeJS.ProcessEnv = {
   ...(sandbox || seedHosted ? {} : process.env),
   HOME: previewDirectory,
@@ -78,11 +81,11 @@ function cli(...args: string[]) {
   })
 }
 
-async function seedThread() {
+async function seedThread(projectPath: string, title: string, prompt: string) {
   for (let attempt = 0; ; attempt++) {
     try {
       await cli(
-        "thread", "start", project, "Show me how Replay works.", "--title", threadTitle,
+        "thread", "start", projectPath, prompt, "--title", title,
         "--provider", replayModel.instanceId, "--model", replayModel.model, "--wait",
       )
       return
@@ -97,6 +100,7 @@ async function seedThread() {
 try {
   if (!sandbox || !existsSync(database)) {
     await cp(join(import.meta.dirname, "fixtures", "review-preview"), project, { recursive: true })
+    await cp(join(import.meta.dirname, "fixtures", "simulation-preview"), simulationProject, { recursive: true })
     await mkdir(stateDirectory, { recursive: true })
     // Replay stays available before a reviewer signs in to a live provider.
     const providers = ["codex", "claudeAgent", "cursor", "grok", "muse", "pi", "opencode", "antigravity"]
@@ -121,7 +125,10 @@ try {
       await rename(`${database}.seed`, database)
     }
   }
-  if (!sandbox) await cli("project", "add", project, "--title", projectTitle)
+  if (!sandbox) {
+    await cli("project", "add", project, "--title", projectTitle)
+    await cli("project", "add", simulationProject, "--title", simulationProjectTitle)
+  }
 
   const serverArgs = sandbox || seedHosted
     ? ["apps/server/src/bin.ts", "--base-dir", appHome, "--host", "127.0.0.1", "--no-browser"]
@@ -147,7 +154,10 @@ try {
       pairing.promise,
       stopped.then(([code]) => { throw new Error(`Preview exited before pairing (code ${code}).`) }),
     ])
-    if (!sandbox) await seedThread()
+    if (!sandbox) {
+      await seedThread(project, threadTitle, "Show me how Replay works.")
+      await seedThread(simulationProject, simulationThreadTitle, "Show the switch circuit's voltage waveform over 4 ms.")
+    }
     const landingPath = await Promise.all([
       fetch(`http://127.0.0.1:${backendPort}/.well-known/t3/environment`).then((response) => {
         if (!response.ok) throw new Error("The review environment is unavailable.")
