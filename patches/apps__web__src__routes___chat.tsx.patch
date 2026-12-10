@@ -1,0 +1,26 @@
+Open linked manufacturing panels within the matching thread route.
+
+diff --git a/apps/web/src/routes/_chat.tsx b/apps/web/src/routes/_chat.tsx
+index ad04d04d2949339df9a42286d92492cd929faed7..6186a5ec8994abb84aec132720cf928790d52eff 100644
+--- a/apps/web/src/routes/_chat.tsx
++++ b/apps/web/src/routes/_chat.tsx
+@@ -6,6 +6,7 @@ import { SidebarInset } from "../components/ui/sidebar";
+ import { resolveThreadRouteTarget } from "../threadRoutes";
+ import { retainThreadFindForRoute } from "../components/chat/threadFindStore";
+ import { ThreadLinkPrompt } from "../components/promptLinks/ThreadLinkPrompt";
++import { ThreadPanelLink } from "../tscircuit/ThreadPanelLink";
+ import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
+ 
+ function ChatRouteLayout() {
+@@ -14,7 +15,10 @@ function ChatRouteLayout() {
+   return (
+     <>
+       {shownTarget?.kind === "server" && !modalOpen ? (
+-        <ThreadLinkPrompt threadRef={shownTarget.threadRef} />
++        <>
++          <ThreadLinkPrompt threadRef={shownTarget.threadRef} />
++          <ThreadPanelLink threadRef={shownTarget.threadRef} />
++        </>
+       ) : null}
+       {shownTarget ? (
+         <ThreadRouteView target={shownTarget} background={modalOpen} />

@@ -79,13 +79,14 @@ describe("how an estimate is worded", () => {
   const estimate = readJlcpcbEstimate({ quote: quote() });
   if (estimate === null) throw new Error("The fixture should read as an estimate");
 
-  it("rounds the price beside the link to the dollar", () => {
-    expect(formatEstimateTotal(estimate)).toBe("~$57");
-    expect(formatEstimateTotal({ ...estimate, total: 1234.5 })).toBe("~$1,235");
+  it("shows the estimated batch price without a plus suffix", () => {
+    expect(formatEstimateTotal(estimate)).toBe("~$57.41");
+    expect(formatEstimateTotal({ ...estimate, total: 1234.5 })).toBe("~$1,234.50");
   });
 
   it("says what order the price is for", () => {
     expect(describeEstimateOrder(estimate)).toBe("5 boards, 2 of them assembled");
     expect(describeEstimateOrder({ ...estimate, assembledBoards: 0 })).toBe("5 bare boards");
+    expect(describeEstimateOrder({ ...estimate, assembledBoards: 5 })).toBe("5 assembled boards");
   });
 });

@@ -29,6 +29,7 @@
     -->
     <div id="root"></div>
     <script src="./viewer-assets.js"></script>
+    <script src="./circuithub-estimate.js"></script>
     <script>
       (() => {
         const assets = self.TSCIRCUIT_VIEWER_ASSETS ?? {};
@@ -384,12 +385,24 @@
             files[`${projectName}.kicad_pro`] = project.getOutputString();
             return { files };
           },
-          // JLCPCB's smallest order, which is the package's default: 5 boards, 2 of them assembled.
+          circuithub_estimate: async (circuitJson) => {
+            const estimator = globalThis.TSCIRCUIT_CIRCUITHUB_ESTIMATE;
+            if (!estimator) throw new Error("The CircuitHub estimator could not be loaded.");
+            return {
+              calibrated_on: estimator.CIRCUITHUB_ESTIMATE_CALIBRATION.quotedOn,
+              estimate: estimator.estimateCircuithubQuote(
+                estimator.getCircuithubEstimateInput(circuitJson),
+                { quantity: 5 },
+              ),
+            };
+          },
           jlcpcb_quote: async (circuitJson) => {
             const { convertCircuitJsonToJlcpcbQuote } = await loadConverter(JLCPCB_QUOTE);
             const hasParts = circuitJson.some((element) => element.type === "pcb_component");
             const quote = await convertCircuitJsonToJlcpcbQuote({
               circuitJson,
+              quantity: 5,
+              assembledQuantity: hasParts ? 5 : undefined,
               assembly: hasParts ? "auto" : "none",
               // A part JLCPCB cannot be asked for is left out and named, so the rest still gets a price.
               unresolvedParts: "exclude",
@@ -442,7 +455,9 @@
           };
           const make = circuitRequest
             ? (circuitJson) => ({ circuit_json: circuitJson })
-            : Object.hasOwn(makers, request.kind) ? makers[request.kind] : null;
+            : Object.hasOwn(makers, request.kind)
+              ? makers[request.kind]
+              : null;
           if (make === null) {
             reply({ ok: false, error_message: `Unknown request: ${String(request.kind)}` });
             return;

@@ -1,14 +1,7 @@
 import type { CircuithubQuoteResult } from "@t3tools/contracts";
-export function parseCircuithubQuantities(text: string): readonly number[] {
-  const values = text.split(",").map((value) => value.trim());
-  if (
-    values.length < 1 ||
-    values.length > 12 ||
-    values.some((value) => !/^[1-9]\d*$/.test(value) || Number(value) > 100_000)
-  ) {
-    throw new Error("Enter up to 12 quantities between 1 and 100000, separated by commas.");
-  }
-  return [...new Set(values.map(Number))];
+export function readCircuithubQuantity(text: string): number | null {
+  const value = text.trim();
+  return /^[1-9]\d*$/.test(value) && Number(value) <= 100_000 ? Number(value) : null;
 }
 
 export function quotePrice(amount: string, currency: string): string {

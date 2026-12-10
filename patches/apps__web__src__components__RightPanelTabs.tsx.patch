@@ -1,7 +1,7 @@
 Lists Circuit, Order and CircuitHub in the empty-panel launcher and the "+" menu, and gives each tab its title and icon. The pieces come from apps/web/src/tscircuit/.
 
 diff --git a/apps/web/src/components/RightPanelTabs.tsx b/apps/web/src/components/RightPanelTabs.tsx
-index b08f5031903c86d04be86f84e1a7d7d20beacd5d..70555c9670c97325342dda347054f19d9dfe18d3 100644
+index b08f5031903c86d04be86f84e1a7d7d20beacd5d..aeb7e5400853577ed48496c838c222cf70c4dcde 100644
 --- a/apps/web/src/components/RightPanelTabs.tsx
 +++ b/apps/web/src/components/RightPanelTabs.tsx
 @@ -44,6 +44,7 @@ import {
@@ -21,25 +21,29 @@ index b08f5031903c86d04be86f84e1a7d7d20beacd5d..70555c9670c97325342dda347054f19d
  
  export interface RightPanelTabsProps {
    mode: PreviewPanelMode;
-@@ -140,6 +143,8 @@ export interface RightPanelTabsProps {
+@@ -140,6 +143,10 @@ export interface RightPanelTabsProps {
    onAddTerminal: () => void;
    onAddDiff: () => void;
    onAddFiles: () => void;
 +  /** tscircuit desktop: absent where there is no thread to open a circuit for. */
-+  onAddTscircuitTab?: ((kind: "circuit" | "order" | "circuithub") => void) | undefined;
++  onAddTscircuitTab?:
++    | ((kind: "circuit" | "order" | "circuithub" | "circuithub-estimate") => void)
++    | undefined;
    onAddPullRequest: () => void;
    onAddPullRequests: () => void;
    onAddDevice: () => void;
-@@ -321,6 +326,8 @@ function RightPanelEmptyState(props: {
+@@ -321,6 +328,10 @@ function RightPanelEmptyState(props: {
    onAddTerminal: () => void;
    onAddDiff: () => void;
    onAddFiles: () => void;
 +  /** tscircuit desktop: absent where there is no thread to open a circuit for. */
-+  onAddTscircuitTab?: ((kind: "circuit" | "order" | "circuithub") => void) | undefined;
++  onAddTscircuitTab?:
++    | ((kind: "circuit" | "order" | "circuithub" | "circuithub-estimate") => void)
++    | undefined;
    onAddPullRequest: () => void;
    onAddPullRequests: () => void;
    onAddDevice: () => void;
-@@ -363,6 +370,7 @@ function RightPanelEmptyState(props: {
+@@ -363,6 +374,7 @@ function RightPanelEmptyState(props: {
        disabledReason: SURFACE_UNAVAILABLE_HINTS.files,
        onClick: props.onAddFiles,
      },
@@ -47,7 +51,7 @@ index b08f5031903c86d04be86f84e1a7d7d20beacd5d..70555c9670c97325342dda347054f19d
      {
        label: "Diff",
        icon: FileDiff,
-@@ -596,6 +604,14 @@ function surfaceTitle(
+@@ -596,6 +608,16 @@ function surfaceTitle(
        return surface.title ?? surface.target?.name ?? "Device";
      case "side-chat":
        return "Side chat";
@@ -59,10 +63,12 @@ index b08f5031903c86d04be86f84e1a7d7d20beacd5d..70555c9670c97325342dda347054f19d
 +      return "Order";
 +    case "circuithub":
 +      return "CircuitHub";
++    case "circuithub-estimate":
++      return "CircuitHub estimate";
      case "preview": {
        const snapshot = surface.resourceId ? sessions[surface.resourceId] : null;
        if (!snapshot || snapshot.navStatus._tag === "Idle") return "Browser";
-@@ -686,6 +702,13 @@ function SurfaceIcon({
+@@ -686,6 +708,14 @@ function SurfaceIcon({
        return <PullRequestGlyph.link className="size-3 shrink-0" />;
      case "side-chat":
        return <SideChatTabIcon environmentId={environmentId} threadId={surface.threadId} />;
@@ -72,11 +78,12 @@ index b08f5031903c86d04be86f84e1a7d7d20beacd5d..70555c9670c97325342dda347054f19d
 +      return <Move className="size-3 shrink-0" />;
 +    case "order":
 +    case "circuithub":
++    case "circuithub-estimate":
 +      return <OrderTabIcon />;
      case "device":
        return surface.target?.platform === "ios" ? (
          <AppleIcon className="size-3 shrink-0" />
-@@ -1122,6 +1145,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
+@@ -1122,6 +1152,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
        disabledReason: SURFACE_DISABLED_REASONS.files,
        onClick: props.onAddFiles,
      },
@@ -84,7 +91,7 @@ index b08f5031903c86d04be86f84e1a7d7d20beacd5d..70555c9670c97325342dda347054f19d
      {
        label: "Diff",
        icon: FileDiff,
-@@ -1545,6 +1569,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
+@@ -1545,6 +1576,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
              onAddTerminal={props.onAddTerminal}
              onAddDiff={props.onAddDiff}
              onAddFiles={props.onAddFiles}

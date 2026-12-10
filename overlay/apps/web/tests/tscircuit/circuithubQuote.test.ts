@@ -3,19 +3,17 @@ import {
   chooseCircuithubWorkspace,
   isCircuithubPriceReady,
   mergeCircuithubResults,
-  parseCircuithubQuantities,
+  readCircuithubQuantity,
   quotePrice,
 } from "../../src/tscircuit/circuithubQuote";
 
 describe("CircuitHub quote inputs", () => {
-  it("accepts separate quantities and removes duplicates", () => {
-    expect(parseCircuithubQuantities("1, 5,10,5")).toEqual([1, 5, 10]);
+  it.each(["1", "5", "75", "100000", " 25 "])("accepts a single board quantity: %s", (text) => {
+    expect(readCircuithubQuantity(text)).toBe(Number(text));
   });
-  it.each(["", "0", "-1", "1.5", "1,", "1e3", "100001", "1,".repeat(13)])(
-    "rejects an invalid quantity list: %s",
-    (text) => {
-      expect(() => parseCircuithubQuantities(text)).toThrow();
-    },
+  it.each(["", "0", "-1", "1.5", "1,", "1,5", "5,5", "1e3", "100001"])(
+    "rejects an invalid or multiple quantity: %s",
+    (text) => expect(readCircuithubQuantity(text)).toBeNull(),
   );
   it("formats the quote in its stated currency", () => {
     expect(quotePrice("125.50", "USD")).toContain("125.50");
