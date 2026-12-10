@@ -1,6 +1,6 @@
 {
   "into": "apps/web/public/tscircuit-viewer",
-  "tscircuit": "0.0.3327",
+  "tscircuit": "latest",
   "manifold": "3.5.1",
   "jlcpcbQuote": "latest"
 }

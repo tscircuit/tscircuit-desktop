@@ -984,7 +984,7 @@ function CircuitViewTabs(props: {
         const pinned = new Set<CircuitScreen>();
         const priority = props.companionScreen
           ? [props.screen, props.companionScreen]
-          : (["analog_simulation", props.screen] as const);
+          : (["simulation", props.screen] as const);
         for (const id of priority) {
           if (pinned.has(id)) continue;
           const tab = measuredTabs.find((tab) => tab.id === id);
@@ -1219,7 +1219,8 @@ function CircuitViewer(props: {
         // Never the app's origin, in either sandbox: see viewerFrame.
         sandbox={VIEWER_FRAME.sandbox}
         className={cn(
-          "min-h-0 w-full flex-1 border-0 bg-white",
+          "min-h-0 w-full border-0 bg-white",
+          screen === "simulation" ? "aspect-[4/3] max-h-[420px] flex-initial" : "flex-1",
           (covered || state !== "ready") && "invisible",
         )}
       />
