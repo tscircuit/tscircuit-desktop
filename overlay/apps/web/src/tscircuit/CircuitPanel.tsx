@@ -87,8 +87,9 @@ import {
 } from "./runframeMessages";
 import { viewerFrame } from "./viewerFrame";
 import { secondCircuitView } from "./circuitSplit";
-import { BuildTimeline, useTimelineSteps } from "./BuildTimeline";
+import { BuildTimeline, useRecordTimelineBuild, useTimelineSteps } from "./BuildTimeline";
 import timelineStyles from "./buildTimeline.module.css";
+import { useTimelineStore } from "./timelineBuilds";
 import { loadPlacementCircuit, placementSurfaceId } from "./placementSurface";
 
 /**
@@ -624,25 +625,44 @@ function CircuitPane(props: CircuitPaneProps) {
     completedRun.rebuilds === rebuilds
       ? completedRun
       : null;
-  const placementSource = circuitJsonText ?? liveCircuit;
+  const currentSource = circuitJsonText ?? liveCircuit;
   const timelineId = useId();
   const [timelineOpen, setTimelineOpen] = useState(false);
-  const showTimeline = view.screen === "pcb";
+  const timelineView = view.screen === "pcb" || view.screen === "schematic" ? view.screen : null;
+  const showTimeline = timelineView !== null;
   const timelineVisible = showTimeline && notice === null && !props.reporting && !!cwd && !!entryFile;
   const timelineScope = JSON.stringify([props.environmentId, cwd, entryFile]);
+  const savedBoard = useTimelineStore((state) => state.builds.findLast((build) =>
+    build.scope === timelineScope)?.text);
+  const placementSource = circuitJsonText ?? savedBoard ?? liveCircuit;
+  const placementElements: readonly ({ type?: string } | null)[] | null =
+    circuitJsonText === undefined && savedBoard ? JSON.parse(savedBoard) : null;
+  const placementCounts = placementElements === null ? view.counts : {
+    pcb_board: placementElements.filter((element) => element?.type === "pcb_board").length,
+    pcb_panel: placementElements.filter((element) => element?.type === "pcb_panel").length,
+  };
   const steps = useTimelineSteps({
     environmentId: props.environmentId, cwd, scope: timelineScope,
-    outputPath: props.timelineOutput, visible: timelineVisible,
+    outputPath: props.timelineOutput, entryFile, view: timelineView, visible: timelineVisible,
+  });
+  useRecordTimelineBuild({
+    scope: timelineScope,
+    environmentId: props.environmentId,
+    cwd,
+    entryFile,
+    source: entryFile && cwd && props.reportOwner ? currentSource : null,
+    frameRef,
+    targetOrigin: VIEWER_FRAME.targetOrigin,
   });
   const canOpenTimeline = timelineVisible && steps.length >= 2;
   if (!canOpenTimeline && timelineOpen) setTimelineOpen(false);
-  const showPlacementAction = entryFile !== null && (showTimeline || view.screen === "cad");
+  const showPlacementAction = entryFile !== null && (view.screen === "pcb" || view.screen === "cad");
   const supportsPlacement =
     showPlacementAction &&
     notice === null &&
     !viewerFailed &&
-    view.counts?.pcb_board === 1 &&
-    !view.counts.pcb_panel;
+    placementCounts?.pcb_board === 1 &&
+    !placementCounts.pcb_panel;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the iframe request when its board or viewer changes
   useEffect(() => {
@@ -752,8 +772,8 @@ function CircuitPane(props: CircuitPaneProps) {
       />
       {entryFile !== null ? (
         <div
-          role={showPlacementAction ? "group" : undefined}
-          aria-label={showPlacementAction ? "Circuit tools" : undefined}
+          role={showPlacementAction || showTimeline ? "group" : undefined}
+          aria-label={showPlacementAction || showTimeline ? "Circuit tools" : undefined}
           className="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-border/60 border-b px-2"
         >
           {showPlacementAction ? (
@@ -827,20 +847,15 @@ function CircuitPane(props: CircuitPaneProps) {
             />
           </Cover>
         ) : null}
-        {entryFile && cwd && (
+        {timelineVisible && timelineView && cwd && (
           <BuildTimeline
-            key={timelineScope}
-            scope={timelineScope}
+            key={JSON.stringify([timelineScope, timelineView])}
             id={timelineId}
             open={timelineOpen}
             environmentId={props.environmentId}
             cwd={cwd}
             steps={steps}
-            screen={view.screen}
-            source={props.reportOwner ? placementSource : null}
-            frameRef={frameRef}
-            targetOrigin={VIEWER_FRAME.targetOrigin}
-            visible={timelineVisible}
+            screen={timelineView}
           />
         )}
       </div>
