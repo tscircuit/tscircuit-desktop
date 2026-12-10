@@ -18,6 +18,11 @@ export async function captureReviewPreview({
   page.on("console", (message) => {
     if (message.type() === "error") console.error("Preview console error:", message.text())
   })
+  page.on("response", (response) => {
+    if (new URL(response.url()).pathname === "/tscircuit-viewer/runframe.min.js") {
+      console.log("Viewer script response:", response.status(), response.headers()["cache-control"])
+    }
+  })
   page.on("requestfailed", (request) => {
     console.error("Preview request failed:", new URL(request.url()).pathname, request.failure()?.errorText)
   })
