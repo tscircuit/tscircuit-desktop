@@ -1,0 +1,49 @@
+Registers the batch tools, and works out for each agent's request whether its thread is in a batch project, so those tools are listed there and nowhere else.
+
+diff --git a/apps/server/src/mcp/McpHttpServer.ts b/apps/server/src/mcp/McpHttpServer.ts
+index 9fb0e7bd93add11b9d7a496b67ca71a3236c88a6..a10c9a216ae0cb12fa412d8cff9d3878c649cc71 100644
+--- a/apps/server/src/mcp/McpHttpServer.ts
++++ b/apps/server/src/mcp/McpHttpServer.ts
+@@ -83,6 +83,9 @@ import {
+   DeviceScreenshotToolkit,
+   DeviceStandardToolkit,
+ } from "./toolkits/device/tools.ts";
++import * as BatchCallers from "../tscircuit/batch/BatchCallers.ts";
++import * as BatchHandlers from "./toolkits/batch/handlers.ts";
++import { BatchToolkit } from "./toolkits/batch/tools.ts";
+ import * as HtmlHandlers from "./toolkits/html/handlers.ts";
+ import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolkits/html/tools.ts";
+ import { requestUrl } from "../requestUrl.ts";
+@@ -233,6 +236,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
+   const registry = yield* McpSessionRegistry.McpSessionRegistry;
+   const clients = yield* Effect.serviceOption(McpClientAuthenticator);
+   const serverSettings = yield* ServerSettings.ServerSettingsService;
++  const batchCallers = yield* Effect.serviceOption(BatchCallers.BatchCallers);
+   const runtimeModeCeiling = serverSettings.managedPolicy?.limits?.maxRuntimeMode;
+   const linksEnabled = serverSettings.getSettings.pipe(
+     Effect.map((settings) => settings.linkedEnvironmentsEnabled),
+@@ -270,7 +274,11 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
+     const limited = McpInvocationContext.withRuntimeModeCeiling(asked, runtimeModeCeiling);
+     const linkedEnvironments = yield* linksEnabled;
+     if (limited.client?.linked === true && !linkedEnvironments) return linkedEnvironmentsOff;
+-    return { ...limited, linkedEnvironments };
++    const batchProject =
++      limited.thread !== undefined &&
++      Option.isSome(batchCallers) &&
++      (yield* batchCallers.value.isBatchThread(limited.thread.threadId));
++    return { ...limited, linkedEnvironments, batchProject };
+   });
+   // Untraced: a span here would wrap the tool call; the HTTP server span already covers it.
+   return Effect.fnUntraced(function* (httpEffect) {
+@@ -1316,8 +1324,11 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
+     registrations,
+   }).pipe(Layer.provide(layerMcpAuthMiddleware));
+ 
++export const layerBatchToolkit = toolkitRegistration(BatchToolkit, BatchHandlers.layer);
++
+ /** Every tool the T3 MCP server advertises. AgentContextBudget.test.ts measures this set. */
+ export const layerTools = Layer.mergeAll(
++  layerBatchToolkit,
+   layerPreviewToolkit,
+   layerOrchestratorToolkit,
+   layerThreadToolkit,

@@ -1,0 +1,21 @@
+Lists the batch tools up front where they are listed at all. In a batch project the chat's agent runs the batch with them, so it should not have to search for them.
+
+diff --git a/apps/server/src/mcp/McpToolExposure.ts b/apps/server/src/mcp/McpToolExposure.ts
+index cb1ff850717d1a6832029748d8e93339cfe41118..951b811856f95cb4c1e23256f2385b02a7735fe2 100644
+--- a/apps/server/src/mcp/McpToolExposure.ts
++++ b/apps/server/src/mcp/McpToolExposure.ts
+@@ -8,6 +8,14 @@ const DIRECT_TOOLS: ReadonlySet<string> = new Set([
+   "orchestrator_capabilities",
+   "delegate_task",
+   "task_status",
++  // A batch project's chat is about its devices, so their tools are never a search away there.
++  "batch_devices",
++  "batch_create_devices",
++  "batch_build",
++  "batch_dispatch",
++  "batch_stop",
++  "batch_save_rule",
++  "batch_panelize",
+   TOOL_SEARCH,
+ ]);
+ 

@@ -1,0 +1,34 @@
+Answers the two Devices requests from the Devices service.
+
+diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
+index 1e5209d1df93dfff6422986f8f196fa8f87667e1..edaaa87880d2f7c9d82cfdeb16cf6e31977397eb 100644
+--- a/apps/server/src/ws.ts
++++ b/apps/server/src/ws.ts
+@@ -206,6 +206,7 @@ import {
+ import { parseBase64DataUrl } from "./imageMime.ts";
+ import { deletePendingAttachment, issueAttachmentUploadUrl } from "./assets/AttachmentUpload.ts";
+ import * as PortScanner from "./preview/PortScanner.ts";
++import * as TscircuitBatch from "./tscircuit/batch/Batch.ts";
+ import * as WorkspaceEntries from "./workspace/WorkspaceEntries.ts";
+ import * as KnownWorkspaces from "./workspace/KnownWorkspaces.ts";
+ import * as WorkspaceFileSystem from "./workspace/WorkspaceFileSystem.ts";
+@@ -1541,6 +1542,8 @@ export const layerWsRpc = (
+       const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
+       const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
+       const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
++      // Optional so the harnesses that build this layer without it keep working.
++      const tscircuitBatch = yield* Effect.serviceOption(TscircuitBatch.Batch);
+       const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+       const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
+       const backgroundPolicy = yield* BackgroundPolicy.BackgroundPolicy;
+@@ -2970,6 +2973,10 @@ export const layerWsRpc = (
+                 }),
+             ),
+           ),
++        [WS_METHODS.tscircuitBatchSnapshot]: (input) =>
++          TscircuitBatch.orUnavailable(tscircuitBatch, (batch) => batch.snapshot(input)),
++        [WS_METHODS.tscircuitBatchCommand]: (input) =>
++          TscircuitBatch.orUnavailable(tscircuitBatch, (batch) => batch.command(input)),
+         [WS_METHODS.projectsMutate]: (mutation) =>
+           startup.enqueueCommand(mutateProject(mutation)).pipe(
+             Effect.mapError(

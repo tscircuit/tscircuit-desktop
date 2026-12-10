@@ -1,0 +1,18 @@
+Adds `childOfThreadId` to thread.create, which only the server sets: the thread is made as a child of that one. The Orchestrator.ts patch says why.
+
+diff --git a/packages/contracts/src/orchestrationV2.ts b/packages/contracts/src/orchestrationV2.ts
+index f316b670d8af11dffc185adb985ebed9b4a8ae56..0742dde9d69665297b01002de3464e34d11187f3 100644
+--- a/packages/contracts/src/orchestrationV2.ts
++++ b/packages/contracts/src/orchestrationV2.ts
+@@ -3042,6 +3042,11 @@ export const OrchestrationV2Command = Schema.Union([
+     linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
+     /** Only the server sets this, with `linkOrigin`, for a linked environment's delegated task. */
+     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
++    /**
++     * Only the server sets this: the thread is made as a child of this one and shown under it,
++     * not in thread lists. It is no delegated task: nothing waits for it or is woken by it.
++     */
++    childOfThreadId: Schema.optional(ThreadId),
+     importedNativeThread: Schema.optional(
+       Schema.Struct({
+         ref: Schema.Struct({

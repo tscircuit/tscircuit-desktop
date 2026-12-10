@@ -1,0 +1,22 @@
+Gives the context-budget test a stand-in for the Devices service, which the batch tools name as a dependency. The test lists every tool, so the batch tools count toward the budget though only a batch project's agents are given them.
+
+diff --git a/apps/server/src/provider/AgentContextBudget.test.ts b/apps/server/src/provider/AgentContextBudget.test.ts
+index 7e380189ee6cdffed80abdf6f4d336dec78c045c..5f7c17465a23c27606b9f292061261677942da78 100644
+--- a/apps/server/src/provider/AgentContextBudget.test.ts
++++ b/apps/server/src/provider/AgentContextBudget.test.ts
+@@ -40,6 +40,7 @@ import { ScheduledTaskService } from "../scheduledTasks/ScheduledTaskService.ts"
+ import { SecretRequests } from "../secrets/SecretRequests.ts";
+ import { ServerSettingsService } from "../serverSettings.ts";
+ import { SourceControlRepositoryService } from "../sourceControl/SourceControlRepositoryService.ts";
++import { Batch } from "../tscircuit/batch/Batch.ts";
+ import { GitVcsDriver } from "../vcs/GitVcsDriver.ts";
+ import { VcsStatusBroadcaster } from "../vcs/VcsStatusBroadcaster.ts";
+ import { buildCodexAdditionalContext } from "./CodexDeveloperInstructions.ts";
+@@ -50,6 +51,7 @@ import budget from "./agentContextBudget.json" with { type: "json" };
+ // Registration only stores tool definitions, so the handlers' services are never called.
+ const toolHandlerServices = Layer.mergeAll(
+   Layer.mock(AssetSigner)({}),
++  Layer.mock(Batch)({}),
+   Layer.mock(DeviceService)({}),
+   Layer.mock(DocumentText)({}),
+   Layer.mock(GitVcsDriver)({}),
