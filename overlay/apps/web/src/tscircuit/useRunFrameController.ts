@@ -1,4 +1,4 @@
-import { type Dispatch, type RefObject, useEffect, useRef, useState } from "react";
+import { type Dispatch, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { isElectron } from "~/env";
 
@@ -56,8 +56,8 @@ export function useRunFrameController(input: {
   // The files the viewer last received. Its events are about the file named here.
   const sentRef = useRef<{ fsMap: Record<string, string>; mainComponentPath: string } | null>(null);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the viewer frame's messages and gives up waiting for it after a timeout
-  useEffect(() => {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes before paint so a cached iframe's one ready message cannot be missed
+  useLayoutEffect(() => {
     const onMessage = (event: MessageEvent) => {
       // In a browser the frame's origin is "null", so its window is what names it.
       if (event.source !== frameRef.current?.contentWindow) return;
@@ -73,8 +73,12 @@ export function useRunFrameController(input: {
       if (file === undefined) return;
       const { kind, ...detail } = message;
       dispatch({
-        type: kind, file, ...detail,
-        ...(kind === "circuit_rendered" && { renderFinished: event.data.runframe_event?.type === "render_finished" }),
+        type: kind,
+        file,
+        ...detail,
+        ...(kind === "circuit_rendered" && {
+          renderFinished: event.data.runframe_event?.type === "render_finished",
+        }),
       } as RunFrameAction);
     };
     window.addEventListener("message", onMessage);

@@ -1,0 +1,15 @@
+Provide semantic colors for compact dark tooltips in both app themes.
+
+diff --git a/apps/web/src/index.css b/apps/web/src/index.css
+index 12aa35dfee695529e2b2b413dff9606c4338f880..98d6763799868f74b540a937dea3fd6a3b8c8e66 100644
+--- a/apps/web/src/index.css
++++ b/apps/web/src/index.css
+@@ -268,6 +268,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+   --color-primary: var(--primary);
+   --color-popover-foreground: var(--contrast-popover-foreground);
+   --color-popover: var(--popover);
++  --color-tooltip: var(--color-neutral-800);
++  --color-tooltip-foreground: var(--color-neutral-50);
+   --color-card-foreground: var(--contrast-card-foreground);
+   --color-card: var(--card);
+   --color-code: var(--code-background);

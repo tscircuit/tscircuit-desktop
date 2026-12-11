@@ -99,7 +99,7 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
   loadPlacementCircuit.mockReset();
   loadPlacementCircuit.mockResolvedValueOnce(board);
   const container = document.createElement("div");
-  Object.assign(container.style, { display: "flex", width: "680px", height: "480px" });
+  Object.assign(container.style, { display: "flex", width: "680px", height: "800px" });
 
   // This panel harness drives the viewer and tab store without a route.
   await using screen = await render(
@@ -170,6 +170,29 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
   expect(
     useRightPanelStore.getState().byThreadKey[scopedThreadKey(threadRef)]?.surfaces,
   ).toHaveLength(2);
+  await act(() =>
+    send(frame, {
+      runframe_type: "runframe_event",
+      runframe_event: {
+        type: "circuit_json_changed",
+        circuit_json_element_counts: {
+          pcb_board: 1,
+          schematic_component: 1,
+          simulation_experiment: 1,
+        },
+      },
+    }),
+  );
+  await screen.getByRole("button", { name: "Simulation", exact: true }).click();
+  expect(frame.getBoundingClientRect().height).toBeLessThanOrEqual(420);
+  expect(frame.getBoundingClientRect().height).toBeLessThan(pcbBounds.height);
+  container.style.width = "360px";
+  await vi.waitFor(() => expect(frame.getBoundingClientRect().height).toBe(270));
+  container.style.height = "250px";
+  await vi.waitFor(() => expect(frame.getBoundingClientRect().height).toBeLessThan(250));
+  Object.assign(container.style, { width: "680px", height: "800px" });
+  await screen.getByRole("button", { name: "PCB", exact: true }).click();
+  expect(frame.getBoundingClientRect().height).toBe(pcbBounds.height);
 });
 
 it("stacks at most two panes, isolates navigation/errors, and closes with focus retained", async () => {

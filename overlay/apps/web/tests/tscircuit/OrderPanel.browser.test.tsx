@@ -1,4 +1,5 @@
 import "~/index.css";
+import { useLayoutEffect } from "react";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../test/render";
@@ -47,6 +48,39 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import OrderPanel from "../../src/tscircuit/OrderPanel";
 import { readCircuithubEstimate } from "../../src/tscircuit/circuithubEstimate";
 import { requestFromViewer } from "../../src/tscircuit/orderRequest";
+import { useRunFrameController } from "../../src/tscircuit/useRunFrameController";
+
+it("accepts a viewer that becomes ready before passive effects run", async () => {
+  const dispatch = vi.fn();
+  function EarlyReadyViewer() {
+    const { frameRef, frame, status } = useRunFrameController({
+      fsMap: null,
+      mainComponentPath: null,
+      screen: "bom",
+      dispatch,
+    });
+    useLayoutEffect(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          source: frameRef.current!.contentWindow,
+          data: {
+            runframe_type: "runframe_ready_to_receive",
+            runframe_capabilities: ["show_header", "active_tab", "render_events"],
+          },
+        }),
+      );
+    }, [frameRef]);
+    return (
+      <>
+        <iframe ref={frameRef} src={frame.src} title="Early viewer" />
+        <output data-testid="viewer-status">{status}</output>
+      </>
+    );
+  }
+  // The iframe can announce readiness as soon as its cached script executes.
+  await using screen = await render(<EarlyReadyViewer />, { router: false });
+  expect(screen.getByTestId("viewer-status").element().textContent).toBe("ready");
+});
 
 const board = [
   { type: "pcb_board", width: 30, height: 20, num_layers: 2 },

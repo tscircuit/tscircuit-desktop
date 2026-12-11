@@ -46,7 +46,21 @@ export async function captureReviewPreview({
     const tooltip = page.locator('[data-slot="tooltip-popup"]').filter({ hasText: "Needs 2 different builds" })
     console.log("Toolbar tooltip bounds:", await tooltip.boundingBox())
     await page.screenshot({ path: join(screenshots, "01a-toolbar-tooltip.png"), animations: "disabled" })
-    await tooltip.screenshot({ path: join(screenshots, "01b-tooltip-detail.png"), animations: "disabled" })
+    const hintBounds = await tooltip.boundingBox()
+    const triggerBounds = await page.getByTestId("timeline-tooltip-trigger").boundingBox()
+    if (!hintBounds || !triggerBounds) throw new Error("The toolbar tooltip is not visible.")
+    const left = Math.max(0, Math.min(hintBounds.x, triggerBounds.x) - 8)
+    const top = Math.max(0, Math.min(hintBounds.y, triggerBounds.y) - 8)
+    const clip = {
+      x: left,
+      y: top,
+      width: Math.max(hintBounds.x + hintBounds.width, triggerBounds.x + triggerBounds.width) + 8 - left,
+      height: Math.max(hintBounds.y + hintBounds.height, triggerBounds.y + triggerBounds.height) + 8 - top,
+    }
+    await page.screenshot({ path: join(screenshots, "01b-tooltip-detail.png"), clip, animations: "disabled" })
+    await page.emulateMedia({ colorScheme: "dark" })
+    await page.screenshot({ path: join(screenshots, "01c-tooltip-dark.png"), clip, animations: "disabled" })
+    await page.emulateMedia({ colorScheme: null })
     await schematic.hover()
 
     const composer = page.getByRole("textbox")
