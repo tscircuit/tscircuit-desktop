@@ -81,7 +81,11 @@ function cli(...args: string[]) {
   })
 }
 
-async function seedThread(projectPath: string, title: string, prompt: string) {
+async function seedThread({ projectPath, title, prompt }: {
+  projectPath: string
+  title: string
+  prompt: string
+}) {
   for (let attempt = 0; ; attempt++) {
     try {
       await cli(
@@ -155,8 +159,12 @@ try {
       stopped.then(([code]) => { throw new Error(`Preview exited before pairing (code ${code}).`) }),
     ])
     if (!sandbox) {
-      await seedThread(project, threadTitle, "Show me how Replay works.")
-      await seedThread(simulationProject, simulationThreadTitle, "Show the switch circuit's voltage waveform over 4 ms.")
+      await seedThread({ projectPath: project, title: threadTitle, prompt: "Show me how Replay works." })
+      await seedThread({
+        projectPath: simulationProject,
+        title: simulationThreadTitle,
+        prompt: "Show the switch circuit's voltage waveform over 4 ms.",
+      })
     }
     const landingPath = await Promise.all([
       fetch(`http://127.0.0.1:${backendPort}/.well-known/t3/environment`).then((response) => {
