@@ -1,7 +1,7 @@
-Discovers Desktop tests and prebundles the native preview workers’ dependencies for browser tests.
+Discovers Desktop tests, prebundles native preview worker dependencies, and serves generated viewer assets without HTTP caching in development.
 
 diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts
-index 08071f7eeaf64e93217e7a267a6ceb6c59223157..e4aa99a3ca45c4d85a4a64b5b57396685071bb24 100644
+index 08071f7eeaf64e93217e7a267a6ceb6c59223157..8acdd68977105ee29c279e6446f7058cfd75ceb0 100644
 --- a/apps/web/vite.config.ts
 +++ b/apps/web/vite.config.ts
 @@ -44,7 +44,9 @@ const configuredRelayTracingDataset = repoEnv.VITE_RELAY_OTLP_TRACES_DATASET?.tr
@@ -45,3 +45,35 @@ index 08071f7eeaf64e93217e7a267a6ceb6c59223157..e4aa99a3ca45c4d85a4a64b5b5739668
      hookTimeout: 15_000,
      testTimeout: 15_000,
      setupFiles: ["./test/browserSetup.ts"],
+@@ -228,6 +233,23 @@ function devCompressionPlugin(): Plugin {
+   };
+ }
+ 
++// The generated viewer uses fixed URLs. Cache writes can fail across reloads
++// for its large bundle, so development always serves the current bytes.
++function viewerDevAssetsPlugin(): Plugin {
++  return {
++    name: "tscircuit:viewer-dev-assets",
++    apply: "serve",
++    configureServer(server) {
++      server.middlewares.use((request, response, next) => {
++        if (request.url?.startsWith("/tscircuit-viewer/")) {
++          response.setHeader("Cache-Control", "no-store");
++        }
++        next();
++      });
++    },
++  };
++}
++
+ // A static import cycle between chunks can run a chunk before the values it imports exist,
+ // which blanks the app at boot. Fail the build instead of shipping it.
+ function chunkCycleGuardPlugin(): Plugin {
+@@ -310,6 +332,7 @@ export default defineConfig(() => {
+     plugins: [
+       bootstrapTitlePlugin(),
+       devCompressionPlugin(),
++      viewerDevAssetsPlugin(),
+       chunkCycleGuardPlugin(),
+       builtDev
+         ? undefined

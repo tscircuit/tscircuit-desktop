@@ -14,6 +14,18 @@ export async function captureReviewPreview({
 }) {
   const browser = await chromium.launch()
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  page.on("pageerror", (error) => console.error("Preview browser error:", error.message))
+  page.on("console", (message) => {
+    if (message.type() === "error") console.error("Preview console error:", message.text())
+  })
+  page.on("response", (response) => {
+    if (new URL(response.url()).pathname === "/tscircuit-viewer/runframe.min.js") {
+      console.log("Viewer script response:", response.status(), response.headers()["cache-control"])
+    }
+  })
+  page.on("requestfailed", (request) => {
+    console.error("Preview request failed:", new URL(request.url()).pathname, request.failure()?.errorText)
+  })
   try {
     page.setDefaultTimeout(45_000)
     await page.goto(url).catch((error: Error) => {
@@ -28,6 +40,28 @@ export async function captureReviewPreview({
     await schematic.click()
     await page.frameLocator('iframe[title="Circuit preview"]').getByText("R1", { exact: true }).waitFor()
     await page.screenshot({ path: join(screenshots, "01-circuit-review.png"), animations: "disabled" })
+
+    await page.getByTestId("timeline-tooltip-trigger").hover()
+    await page.getByText("Needs 2 different builds", { exact: true }).waitFor()
+    const tooltip = page.locator('[data-slot="tooltip-popup"]').filter({ hasText: "Needs 2 different builds" })
+    console.log("Toolbar tooltip bounds:", await tooltip.boundingBox())
+    await page.screenshot({ path: join(screenshots, "01a-toolbar-tooltip.png"), animations: "disabled" })
+    const hintBounds = await tooltip.boundingBox()
+    const triggerBounds = await page.getByTestId("timeline-tooltip-trigger").boundingBox()
+    if (!hintBounds || !triggerBounds) throw new Error("The toolbar tooltip is not visible.")
+    const left = Math.max(0, Math.min(hintBounds.x, triggerBounds.x) - 8)
+    const top = Math.max(0, Math.min(hintBounds.y, triggerBounds.y) - 8)
+    const clip = {
+      x: left,
+      y: top,
+      width: Math.max(hintBounds.x + hintBounds.width, triggerBounds.x + triggerBounds.width) + 8 - left,
+      height: Math.max(hintBounds.y + hintBounds.height, triggerBounds.y + triggerBounds.height) + 8 - top,
+    }
+    await page.screenshot({ path: join(screenshots, "01b-tooltip-detail.png"), clip, animations: "disabled" })
+    await page.emulateMedia({ colorScheme: "dark" })
+    await page.screenshot({ path: join(screenshots, "01c-tooltip-dark.png"), clip, animations: "disabled" })
+    await page.emulateMedia({ colorScheme: null })
+    await schematic.hover()
 
     const composer = page.getByRole("textbox")
     await composer.fill("/chip")

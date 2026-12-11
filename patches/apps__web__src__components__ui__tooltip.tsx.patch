@@ -1,0 +1,64 @@
+Use compact dark tooltips with small pointers for circuit toolbar hints while retaining the other tooltip variants.
+
+diff --git a/apps/web/src/components/ui/tooltip.tsx b/apps/web/src/components/ui/tooltip.tsx
+index 614943364b1e1170d514ef2987856f00dff327b6..48c4cc85e44d4b74b17df7195ec27db55a00818a 100644
+--- a/apps/web/src/components/ui/tooltip.tsx
++++ b/apps/web/src/components/ui/tooltip.tsx
+@@ -122,7 +122,7 @@ function TooltipPositioner(props: TooltipPrimitive.Positioner.Props) {
+ function TooltipPopup({
+   className,
+   align = "center",
+-  sideOffset = 4,
++  sideOffset,
+   side = "top",
+   variant = "default",
+   anchor,
+@@ -132,26 +132,42 @@ function TooltipPopup({
+   align?: TooltipPrimitive.Positioner.Props["align"];
+   side?: TooltipPrimitive.Positioner.Props["side"];
+   sideOffset?: TooltipPrimitive.Positioner.Props["sideOffset"];
+-  variant?: "default" | "glass" | "code";
++  variant?: "default" | "glass" | "code" | "compact";
+   anchor?: TooltipPrimitive.Positioner.Props["anchor"];
+ }) {
+   return (
+     <TooltipPrimitive.Portal>
+-      <TooltipPositioner align={align} anchor={anchor} side={side} sideOffset={sideOffset}>
++      <TooltipPositioner
++        align={align}
++        anchor={anchor}
++        side={side}
++        sideOffset={sideOffset ?? (variant === "compact" ? 8 : 4)}
++      >
+         <TooltipPrimitive.Popup
+           className={cn(
+             "relative flex origin-(--transform-origin) text-balance rounded-md text-popover-foreground text-xs transition-[scale,opacity] before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-md)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0 data-instant:duration-0 dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
+-            variant === "glass"
+-              ? "dropdown-glass shadow-xl shadow-black/25 before:hidden"
+-              : "border bg-popover not-dark:bg-clip-padding shadow-md/5",
++            variant === "compact"
++              ? "rounded-[4px] bg-tooltip text-tooltip-foreground shadow-sm before:hidden"
++              : variant === "glass"
++                ? "dropdown-glass shadow-xl shadow-black/25 before:hidden"
++                : "border bg-popover not-dark:bg-clip-padding shadow-md/5",
+             variant === "code"
+               ? "max-w-120 wrap-anywhere text-left font-mono text-[11px] leading-relaxed"
+-              : "max-w-80 wrap-anywhere whitespace-normal leading-snug",
++              : variant === "compact"
++                ? "max-w-60 wrap-anywhere whitespace-normal text-left leading-4"
++                : "max-w-80 wrap-anywhere whitespace-normal leading-snug",
+             className,
+           )}
+           data-slot="tooltip-popup"
+           {...props}
+         >
++          {variant === "compact" ? (
++            <TooltipPrimitive.Arrow
++              aria-hidden="true"
++              data-slot="tooltip-arrow"
++              className="size-1.5 rotate-45 bg-tooltip data-uncentered:invisible data-[side=bottom]:-top-0.75 data-[side=left]:-right-0.75 data-[side=right]:-left-0.75 data-[side=top]:-bottom-0.75"
++            />
++          ) : null}
+           <div className="min-w-0 px-2 py-1" data-slot="tooltip-viewport">
+             {children}
+           </div>
