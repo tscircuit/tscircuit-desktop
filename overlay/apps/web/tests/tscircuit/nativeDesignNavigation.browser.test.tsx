@@ -8,10 +8,11 @@ import CircuitPanel from "../../src/tscircuit/CircuitPanel";
 import { circuitTabFile } from "../../src/tscircuit/circuitSurface";
 import { withFocusedNativeDesignFile } from "../../src/tscircuit/nativeDesignPrompt";
 
-const { entries, read, readAltium, refresh } = vi.hoisted(() => ({
+const { entries, read, readAltium, list, refresh } = vi.hoisted(() => ({
   entries: [] as ProjectEntry[],
   read: vi.fn(),
   readAltium: vi.fn(),
+  list: vi.fn(),
   refresh: vi.fn(),
 }));
 vi.mock(import("../../src/components/files/projectFilesQueryState"), async (original) => ({
@@ -27,7 +28,10 @@ vi.mock(import("../../src/tscircuit/projectFsMap"), async (original) => ({
   ...(await original()),
   readWorkspacePreviewFile: read,
 }));
-vi.mock(import("../../src/tscircuit/readAltiumFile"), () => ({ readAltiumFile: readAltium }));
+vi.mock(import("../../src/tscircuit/readAltiumFile"), () => ({
+  readAltiumFile: readAltium,
+  readAltiumDirectory: list,
+}));
 vi.mock(import("../../src/tscircuit/viewerFrame"), () => ({
   viewerFrame: () => ({ src: "about:blank", sandbox: "allow-scripts", targetOrigin: "*" }),
 }));
@@ -126,26 +130,34 @@ it("opens a project sheet, retargets the prompt and refreshes native Altium chan
   const sheet = "Sheets/Driver.ScHdOc";
   const board = "Layout/Rev A.PcbDoc";
   let projectText =
-    "[Design]\nVersion=1.0\n[Document1]\nDocumentPath=Sheets\\Driver.ScHdOc\n[Document2]\nDocumentPath=Layout\\Rev A.PcbDoc";
+    "[Design]\nVersion=1.0\n[Document1]\nDocumentPath=sheets\\driver.SCHDOC\n[Document2]\nDocumentPath=layout\\rev a.PCBDOC";
   let label = "Supply A";
-  readAltium.mockImplementation(
-    async (_env, _cwd, path: string) =>
-      new TextEncoder().encode(
-        path === project
-          ? projectText
-          : path === board
-            ? "|RECORD=Board|KIND=Protel_Advanced_PCB|VERSION=5.00\r\n"
-            : `|HEADER=Protel for Windows - Schematic Capture Ascii File Version 5.0\r\n|RECORD=4|LOCATION.X=40|LOCATION.Y=90|TEXT=${label}\r\n`,
-      ).buffer,
-  );
+  readAltium.mockImplementation(async (_env, _cwd, path: string) => {
+    if (![project, sheet, board].includes(path)) throw new Error("Workspace asset was not found.");
+    return new TextEncoder().encode(
+      path === project
+        ? projectText
+        : path === board
+          ? "|RECORD=Board|KIND=Protel_Advanced_PCB|VERSION=5.00\r\n"
+          : `|HEADER=Protel for Windows - Schematic Capture Ascii File Version 5.0\r\n|RECORD=4|LOCATION.X=40|LOCATION.Y=90|TEXT=${label}\r\n`,
+    ).buffer;
+  });
   entries.splice(
     0,
     entries.length,
+    { path: "Sheets", kind: "directory" },
+    { path: "Layout", kind: "directory" },
     ...[sheet, board].map((path) => ({ path, kind: "file" as const })),
   );
+  list.mockImplementation(async (_env, _cwd, directory: string) => ({
+    entries: entries.filter(
+      ({ path }) => path.slice(0, Math.max(0, path.lastIndexOf("/"))) === directory,
+    ),
+    truncated: false,
+  }));
   useRightPanelStore.getState().openFile(thread, project);
   await using screen = await render(<Workspace revision="project" />, { router: false });
-  await screen.getByRole("button", { name: "Sheets\\Driver.ScHdOc" }).click();
+  await screen.getByRole("button", { name: "sheets\\driver.SCHDOC" }).click();
   await expect
     .element(screen.getByRole("button", { name: "Schematic", exact: true }))
     .toHaveAttribute("aria-pressed", "true");

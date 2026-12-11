@@ -2,7 +2,8 @@ import { md5 } from "@noble/hashes/legacy";
 import { altiumExtension } from "@t3tools/shared/altium";
 import type { AltiumDocumentLink } from "./convertAltium";
 import type { AltiumResult } from "./altium.worker";
-import { readAltiumFile } from "./readAltiumFile";
+import { readAltiumDirectory, readAltiumFile } from "./readAltiumFile";
+import { resolveAltiumDocuments } from "./resolveAltiumDocuments";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useEffect, useState } from "react";
 
@@ -107,9 +108,23 @@ export function useNativeDesignPreview(input: {
         ? new Worker(new URL("./altium.worker.ts", import.meta.url), { type: "module" })
         : new Worker(new URL("./kiCad.worker.ts", import.meta.url), { type: "module" });
       worker = converter;
-      const onResult = (reply: KiCadResult | AltiumResult) => {
+      const onResult = async (reply: KiCadResult | AltiumResult) => {
         if (worker !== converter || abort.signal.aborted) return;
         converter.terminate();
+        if (!("error" in reply) && "documents" in reply && reply.documents !== null) {
+          try {
+            reply = {
+              ...reply,
+              documents: await resolveAltiumDocuments(reply.documents, (directory) =>
+                readAltiumDirectory(environmentId, cwd, directory, abort.signal),
+              ),
+            };
+          } catch (error) {
+            previous = null;
+            reply = { error: error instanceof Error ? error.message : String(error) };
+          }
+          if (worker !== converter || abort.signal.aborted) return;
+        }
         worker = undefined;
         if ("error" in reply) {
           publish(project, null, reply.error);
@@ -128,9 +143,10 @@ export function useNativeDesignPreview(input: {
           );
         }
       };
-      worker.onmessage = (event: MessageEvent<KiCadResult | AltiumResult>) => onResult(event.data);
+      worker.onmessage = (event: MessageEvent<KiCadResult | AltiumResult>) =>
+        void onResult(event.data);
       worker.onerror = (event) =>
-        onResult({ error: event.message || "The design converter could not start." });
+        void onResult({ error: event.message || "The design converter could not start." });
       worker.postMessage(input, input.bytes ? [input.bytes] : []);
     };
     const load = () => {
