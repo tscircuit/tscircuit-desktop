@@ -117,6 +117,11 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
   await vi.waitFor(() => expect(document.querySelectorAll("iframe")).toHaveLength(1));
   const frame = document.querySelector("iframe")!;
   await act(() => ready(frame));
+  await screen.getByRole("button", { name: "PCB", exact: true }).click();
+  const placementButton = page.getByRole("button", { name: "Edit Placement", exact: true });
+  await expect.element(placementButton).toBeDisabled();
+  await page.getByTestId("placement-tooltip-trigger").hover();
+  await expect.element(page.getByText("Needs 1 PCB board", { exact: true })).toBeVisible();
   await act(() => rendered(frame));
   await act(() =>
     send(frame, {
@@ -124,6 +129,9 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
       runframe_event: { type: "run_completed", has_execution_error: false },
     }),
   );
+
+  await expect.element(placementButton).toBeEnabled();
+  await expect.element(page.getByRole("tooltip")).not.toBeInTheDocument();
 
   const tools = screen.getByRole("group", { name: "Circuit tools" });
   const editPlacement = tools.getByRole("button", { name: "Edit Placement", exact: true });

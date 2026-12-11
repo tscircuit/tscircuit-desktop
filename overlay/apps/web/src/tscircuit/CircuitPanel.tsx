@@ -663,6 +663,7 @@ function CircuitPane(props: CircuitPaneProps) {
     !viewerFailed &&
     placementCounts?.pcb_board === 1 &&
     !placementCounts.pcb_panel;
+  const placementDisabled = !supportsPlacement || placementSource === null || openingPlacement;
 
   const timelineHint = !cwd
     ? "Open a project folder"
@@ -687,9 +688,7 @@ function CircuitPane(props: CircuitPaneProps) {
             ? "Select an individual board"
             : placementCounts?.pcb_board !== 1
               ? "Needs 1 PCB board"
-              : placementSource === null
-                ? "Needs a completed build"
-                : "Edit placement";
+              : "Needs a completed build";
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the iframe request when its board or viewer changes
   useEffect(() => {
@@ -804,18 +803,17 @@ function CircuitPane(props: CircuitPaneProps) {
           className="flex h-9 shrink-0 items-center gap-2 overflow-x-auto border-border/60 border-b px-2"
         >
           {showPlacementAction ? (
-            <Tooltip>
+            <Tooltip disabled={!placementDisabled}>
               <TooltipTrigger
+                data-testid="placement-tooltip-trigger"
                 render={<span className={timelineStyles.toolbarToggle} />}
-                tabIndex={
-                  supportsPlacement && placementSource !== null && !openingPlacement ? undefined : 0
-                }
+                tabIndex={placementDisabled ? 0 : undefined}
               >
                 <Button
                   type="button"
                   size="xs"
                   variant="ghost"
-                  disabled={!supportsPlacement || placementSource === null || openingPlacement}
+                  disabled={placementDisabled}
                   onClick={() => void openPlacement()}
                 >
                   <PencilIcon aria-hidden="true" className="size-3" />
