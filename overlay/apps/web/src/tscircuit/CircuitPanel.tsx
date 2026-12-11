@@ -1145,8 +1145,8 @@ function CircuitViewer(props: {
   // What the viewer last received. Its events are about the file named here.
   const sentRef = useRef<CompletedViewerRun | null>(null);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the viewer frame's messages and gives up waiting for it after a timeout
-  useEffect(() => {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes before paint so a cached iframe's one ready message cannot be missed
+  useLayoutEffect(() => {
     let ready = false;
     const onMessage = (event: MessageEvent) => {
       // In a browser the frame's origin is "null", so its window is what names it.
