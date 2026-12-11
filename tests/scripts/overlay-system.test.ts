@@ -362,13 +362,10 @@ test("the viewer named in viewer.json is bundled from npm packages, and never ex
   const sandbox = createSandbox()
   const { repo, checkout, script } = sandbox
   const registry = join(repo, "..", "registry")
+  const viewerSource = "/* RunFrame and its worker */ const runframe_capabilities = []; let runFrameWorker; self.run = props => props.activeTab;"
   publishToFakeRegistry(registry, "tscircuit", "1.2.3", {
     "package.json": JSON.stringify({ dependencies: { "@tscircuit/eval": "^0.0.7" } }),
-    "dist/browser.min.js": `/* RunFrame and its worker */
-      const runframe_capabilities = [];
-      let runFrameWorker;
-      const preview = ({ hideSchematicInAnalogSimulation = false }) => hideSchematicInAnalogSimulation;
-      self.run = props => preview({schematicSvgOptions:props.schematicSvgOptions,showToggleFullScreen:props.showToggleFullScreen});`,
+    "dist/browser.min.js": viewerSource,
   })
   publishToFakeRegistry(registry, "manifold-3d", "3.5.1", {
     "manifold.js": "export default () => ({})",
@@ -403,10 +400,7 @@ test("the viewer named in viewer.json is bundled from npm packages, and never ex
   const built = script("setup", "--no-install")
   assert.equal(built.status, 0, built.stderr)
   const viewer = readFileSync(join(checkout, "public/viewer/runframe.min.js"), "utf8")
-  const frame: { run?: (options: { hideSchematicInAnalogSimulation?: boolean }) => boolean } = {}
-  new Function("self", viewer)(frame)
-  assert.equal(frame.run?.({ hideSchematicInAnalogSimulation: true }), true)
-  assert.equal(frame.run?.({}), false)
+  assert.equal(viewer, viewerSource)
   assert.equal(assets().manifoldJs, "export default () => ({})")
   assert.deepEqual([...Buffer.from(assets().manifoldWasmBase64, "base64")], [0, 97, 115, 109])
   assert.deepEqual(assets().versions, { tscircuit: "1.2.3", eval: "0.0.7", manifold: "3.5.1", jlcpcbQuote: "0.0.9" })

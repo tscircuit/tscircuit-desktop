@@ -52,6 +52,12 @@ describe("parseViewerMessage", () => {
         runframe_event: { type: "active_tab_changed", tab: "schematic" },
       }),
     ).toEqual({ kind: "tab_requested", tab: "schematic" });
+    expect(
+      parseViewerMessage({
+        runframe_type: "runframe_event",
+        runframe_event: { type: "active_tab_changed", tab: "simulation" },
+      }),
+    ).toEqual({ kind: "tab_requested", tab: "simulation" });
   });
 
   it("reads what the frame says of the run's autorouting", () => {
@@ -97,16 +103,20 @@ describe("parseViewerMessage", () => {
 describe("viewer props", () => {
   it("names the viewer's tab", () => {
     expect(viewerTabProps("cad")).toEqual({ activeTab: "cad" });
+    expect(viewerTabProps("simulation")).toEqual({ activeTab: "simulation" });
     // The source is drawn by the app, so the viewer keeps whatever it shows.
     expect(viewerTabProps("source")).toEqual({});
   });
 
   it("sends the preview options and a tab even while the source is on screen", () => {
     const files = { fsMap: { "index.tsx": "x" }, mainComponentPath: "index.tsx" };
-    expect(viewerFileProps({ ...files, screen: "source", rebuilds: 0 })).toMatchObject({
+    const props = viewerFileProps({ ...files, screen: "source", rebuilds: 0 });
+    expect(props).toEqual({
       ...files,
       showHeader: false,
-      hideSchematicInAnalogSimulation: true,
+      showRunButton: false,
+      showFileMenu: false,
+      showToggleFullScreen: false,
       // Source has no tab in the viewer, so the board waits behind it.
       activeTab: "pcb",
     });

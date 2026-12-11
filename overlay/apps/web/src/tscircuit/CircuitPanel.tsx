@@ -984,7 +984,7 @@ function CircuitViewTabs(props: {
         const pinned = new Set<CircuitScreen>();
         const priority = props.companionScreen
           ? [props.screen, props.companionScreen]
-          : (["analog_simulation", props.screen] as const);
+          : (["simulation", props.screen] as const);
         for (const id of priority) {
           if (pinned.has(id)) continue;
           const tab = measuredTabs.find((tab) => tab.id === id);
@@ -1145,8 +1145,8 @@ function CircuitViewer(props: {
   // What the viewer last received. Its events are about the file named here.
   const sentRef = useRef<CompletedViewerRun | null>(null);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the viewer frame's messages and gives up waiting for it after a timeout
-  useEffect(() => {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes before paint so a cached iframe's one ready message cannot be missed
+  useLayoutEffect(() => {
     let ready = false;
     const onMessage = (event: MessageEvent) => {
       // In a browser the frame's origin is "null", so its window is what names it.
@@ -1219,7 +1219,8 @@ function CircuitViewer(props: {
         // Never the app's origin, in either sandbox: see viewerFrame.
         sandbox={VIEWER_FRAME.sandbox}
         className={cn(
-          "min-h-0 w-full flex-1 border-0 bg-white",
+          "min-h-0 w-full border-0 bg-white",
+          screen === "simulation" ? "aspect-[4/3] max-h-[420px] flex-initial" : "flex-1",
           (covered || state !== "ready") && "invisible",
         )}
       />

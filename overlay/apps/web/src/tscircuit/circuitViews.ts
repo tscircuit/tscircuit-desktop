@@ -11,7 +11,7 @@ export type RenderedViewId =
   | "system"
   | "bom"
   | "drawing"
-  | "analog_simulation";
+  | "simulation";
 /** A view with a tab of its own. Source is the file's text, drawn by the app. */
 export type CircuitViewId = "source" | RenderedViewId;
 /** What can be on screen: a view, or the viewer's list of errors. */
@@ -25,7 +25,7 @@ const CIRCUIT_VIEWS: ReadonlyArray<{ readonly id: CircuitViewId; readonly label:
   { id: "system", label: "System" },
   { id: "bom", label: "BOM" },
   { id: "drawing", label: "Drawings" },
-  { id: "analog_simulation", label: "Simulation" },
+  { id: "simulation", label: "Simulation" },
 ];
 
 const RENDERED_VIEWS: ReadonlyArray<RenderedViewId> = [
@@ -35,7 +35,7 @@ const RENDERED_VIEWS: ReadonlyArray<RenderedViewId> = [
   "system",
   "bom",
   "drawing",
-  "analog_simulation",
+  "simulation",
 ];
 
 /** Few designs have drawings, so this view has a tab only in one that does. */
@@ -94,7 +94,12 @@ export function viewsWithContent(counts: ElementCounts): ReadonlySet<RenderedVie
   // The viewer cannot draw one schematic for a panel of boards.
   if (hasContent(counts, "schematic_") && !has(counts, "pcb_panel")) views.add("schematic");
   if (has(counts, "system_block_page")) views.add("system");
-  if (has(counts, "simulation_experiment")) views.add("analog_simulation");
+  if (
+    has(counts, "simulation_experiment") ||
+    has(counts, "simulation_pcb_transient_channel_simulation")
+  ) {
+    views.add("simulation");
+  }
   return views;
 }
 
@@ -315,9 +320,9 @@ export default () => (
     example: BOARD_EXAMPLE,
     prompt: "Add TSX parts with footprints to populate the BOM view",
   },
-  analog_simulation: {
-    title: "This file has no analog simulation",
-    description: "Add an analog simulation, a source, and a probe to see the results here.",
+  simulation: {
+    title: "This file has no simulation",
+    description: "Add a simulation, a source, and a probe to see the results here.",
     example: `export default () => (
   <board routingDisabled>
     <voltagesource name="V1" voltage="5V" />

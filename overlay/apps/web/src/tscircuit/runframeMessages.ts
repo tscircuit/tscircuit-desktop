@@ -130,7 +130,6 @@ export function viewerFileProps(input: {
     showRunButton: false,
     showFileMenu: false,
     showToggleFullScreen: false,
-    hideSchematicInAnalogSimulation: true,
     // Desktop-only tabs cover RunFrame while it evaluates the new files.
     ...viewerTabProps(isDesktopView(input.screen) ? "pcb" : input.screen),
   };

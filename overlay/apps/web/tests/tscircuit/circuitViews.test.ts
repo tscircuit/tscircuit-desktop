@@ -48,7 +48,12 @@ describe("viewsWithContent", () => {
     [
       "a board with a simulation while results are pending",
       { ...BOARD, simulation_experiment: 1 },
-      ["pcb", "cad", "bom", "schematic", "analog_simulation"],
+      ["pcb", "cad", "bom", "schematic", "simulation"],
+    ],
+    [
+      "a channel simulation while results are pending",
+      { simulation_pcb_transient_channel_simulation: 1 },
+      ["simulation"],
     ],
     // The viewer has no schematic for a panel of boards.
     [
@@ -166,7 +171,7 @@ describe("the Drawings tab", () => {
       "system",
       "bom",
       "drawing",
-      "analog_simulation",
+      "simulation",
     ]);
   });
 
@@ -194,6 +199,7 @@ describe("the Drawings tab", () => {
 it("opens on the saved view, unless it is one this version does not offer", () => {
   expect(preferredViewFrom("schematic")).toBe("schematic");
   expect(preferredViewFrom("bom")).toBe("bom");
+  expect(preferredViewFrom("simulation")).toBe("simulation");
   expect(preferredViewFrom(null)).toBe("pcb");
   // Saved by a version that had an Assembly tab.
   expect(preferredViewFrom("assembly")).toBe("pcb");
@@ -204,14 +210,14 @@ describe("unmutedViews", () => {
   it("mutes nothing before the first render, then only the views with nothing in them", () => {
     const { view } = initialCircuitPanelState("pcb");
     expect(unmutedViews(view).size).toBe(7);
-    expect(unmutedViews(view).has("analog_simulation")).toBe(true);
+    expect(unmutedViews(view).has("simulation")).toBe(true);
     expect([...unmutedViews({ ...view, counts: SYSTEM_ONLY })]).toEqual(["system"]);
   });
 
   it("keeps Simulation in the header before an experiment exists", () => {
     const { view } = run([{ type: "circuit_rendered", counts: BOARD }]);
-    expect(viewTabs(view).map(({ id }) => id)).toContain("analog_simulation");
-    expect(unmutedViews(view)).not.toContain("analog_simulation");
+    expect(viewTabs(view).map(({ id }) => id)).toContain("simulation");
+    expect(unmutedViews(view)).not.toContain("simulation");
   });
 });
 
