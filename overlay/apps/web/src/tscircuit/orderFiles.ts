@@ -6,7 +6,10 @@ import { msg } from "gt-react";
 import { type ElementCounts } from "./circuitViews";
 import { isRecord, type OrderRequestKind, type OrderResponsePayload } from "./orderRequest";
 
-export type OrderFileKind = Exclude<OrderRequestKind, "jlcpcb_quote" | "circuithub_project">;
+export type OrderFileKind = Exclude<
+  OrderRequestKind,
+  "jlcpcb_quote" | "circuithub_estimate" | "circuithub_project"
+>;
 
 /** What a file is made from: a board outline, or parts placed on one. */
 type OrderFileNeed = "board" | "parts";

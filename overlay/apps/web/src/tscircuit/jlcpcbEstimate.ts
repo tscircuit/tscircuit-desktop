@@ -74,17 +74,10 @@ export function readJlcpcbEstimate(payload: OrderResponsePayload): JlcpcbEstimat
 }
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-const wholeUsd = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
-
 export const formatUsd = (value: number): string => usd.format(value);
 
-/** The price beside the link: to the dollar, because the shipping in it is itself an estimate. */
 export const formatEstimateTotal = (estimate: JlcpcbEstimate): string =>
-  `~${wholeUsd.format(estimate.total)}`;
+  `~${formatUsd(estimate.total)}`;
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -92,4 +85,6 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 export const describeEstimateOrder = (estimate: JlcpcbEstimate): string =>
   estimate.assembledBoards === 0
     ? `${count(estimate.boards, "bare board", "bare boards")}`
-    : `${count(estimate.boards, "board", "boards")}, ${estimate.assembledBoards} of them assembled`;
+    : estimate.assembledBoards === estimate.boards
+      ? `${count(estimate.boards, "assembled board", "assembled boards")}`
+      : `${count(estimate.boards, "board", "boards")}, ${estimate.assembledBoards} of them assembled`;

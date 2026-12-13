@@ -1,5 +1,5 @@
 import { m } from "~/i18n/messages";
-import { useMessages, msg, T } from "gt-react";
+import { msg, T, useMessages } from "gt-react";
 import { altiumExtension } from "@t3tools/shared/altium";
 import { AltiumProjectFiles } from "./AltiumProjectFiles";
 import {
@@ -89,8 +89,9 @@ import {
 } from "./runframeMessages";
 import { viewerFrame } from "./viewerFrame";
 import { secondCircuitView } from "./circuitSplit";
-import { BuildTimeline, useTimelineSteps } from "./BuildTimeline";
+import { BuildTimeline, useRecordTimelineBuild, useTimelineSteps } from "./BuildTimeline";
 import timelineStyles from "./buildTimeline.module.css";
+import { useTimelineStore } from "./timelineBuilds";
 import { loadPlacementCircuit, placementSurfaceId } from "./placementSurface";
 
 /**
@@ -596,7 +597,7 @@ function CircuitPane(props: CircuitPaneProps) {
   ) : props.nativeError && (view.screen !== "source" || project === null) ? (
     <Notice
       title={resolveMessage(
-        msg`Couldn’t preview this ${{ value0: String(entryFile && altiumExtension(entryFile) ? "Altium" : "KiCad") }} file`,
+        msg`Couldn’t preview this ${{ value0: entryFile && altiumExtension(entryFile) ? "Altium" : "KiCad" }} file`,
       )}
       description={props.nativeError}
     />
@@ -648,29 +649,55 @@ function CircuitPane(props: CircuitPaneProps) {
     completedRun.rebuilds === rebuilds
       ? completedRun
       : null;
-  const placementSource = circuitJsonText ?? liveCircuit;
+  const currentSource = circuitJsonText ?? liveCircuit;
   const timelineId = useId();
   const [timelineOpen, setTimelineOpen] = useState(false);
-  const showTimeline = view.screen === "pcb";
+  const timelineView = view.screen === "pcb" || view.screen === "schematic" ? view.screen : null;
+  const showTimeline = timelineView !== null;
   const timelineVisible =
     showTimeline && notice === null && !props.reporting && !!cwd && !!entryFile;
   const timelineScope = JSON.stringify([props.environmentId, cwd, entryFile]);
+  const savedBoard = useTimelineStore(
+    (state) => state.builds.findLast((build) => build.scope === timelineScope)?.text,
+  );
+  const placementSource = circuitJsonText ?? savedBoard ?? liveCircuit;
+  const placementElements: readonly ({ type?: string } | null)[] | null =
+    circuitJsonText === undefined && savedBoard ? JSON.parse(savedBoard) : null;
+  const placementCounts =
+    placementElements === null
+      ? view.counts
+      : {
+          pcb_board: placementElements.filter((element) => element?.type === "pcb_board").length,
+          pcb_panel: placementElements.filter((element) => element?.type === "pcb_panel").length,
+        };
   const steps = useTimelineSteps({
     environmentId: props.environmentId,
     cwd,
     scope: timelineScope,
     outputPath: props.timelineOutput,
+    entryFile,
+    view: timelineView,
     visible: timelineVisible,
+  });
+  useRecordTimelineBuild({
+    scope: timelineScope,
+    environmentId: props.environmentId,
+    cwd,
+    entryFile,
+    source: entryFile && cwd && props.reportOwner ? currentSource : null,
+    frameRef,
+    targetOrigin: VIEWER_FRAME.targetOrigin,
   });
   const canOpenTimeline = timelineVisible && steps.length >= 2;
   if (!canOpenTimeline && timelineOpen) setTimelineOpen(false);
-  const showPlacementAction = entryFile !== null && (showTimeline || view.screen === "cad");
+  const showPlacementAction =
+    entryFile !== null && (view.screen === "pcb" || view.screen === "cad");
   const supportsPlacement =
     showPlacementAction &&
     notice === null &&
     !viewerFailed &&
-    view.counts?.pcb_board === 1 &&
-    !view.counts.pcb_panel;
+    placementCounts?.pcb_board === 1 &&
+    !placementCounts.pcb_panel;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the iframe request when its board or viewer changes
   useEffect(() => {
@@ -698,39 +725,37 @@ function CircuitPane(props: CircuitPaneProps) {
     const request = new AbortController();
     placementRequest.current = request;
     setOpeningPlacement(true);
-    await loadPlacementCircuit(
-      placementSource,
-      frameRef.current?.contentWindow,
-      VIEWER_FRAME.targetOrigin,
-      request.signal,
-    )
-      .then((circuitJson) => {
-        if (request.signal.aborted || panels.getUserActionRevision(panelRef) !== revision) return;
-        panels.openPlacement(panelRef, {
-          id,
-          kind: "placement",
-          workspaceRoot: cwd,
-          relativePath: entryFile,
-          circuitJson,
-          canUsePrompt: props.nativeError === undefined,
-        });
-      })
-      .catch((error: unknown) => {
-        if (!request.signal.aborted) {
-          toastManager.add({
-            type: "error",
-            title: resolveMessage(msg("Couldn’t open Placement")),
-            description:
-              error instanceof Error
-                ? error.message
-                : resolveMessage(msg("The board could not be loaded.")),
-          });
-        }
-      })
-      .finally(() => {
-        placementRequest.current = null;
-        setOpeningPlacement(false);
+    try {
+      const circuitJson = await loadPlacementCircuit(
+        placementSource,
+        frameRef.current?.contentWindow,
+        VIEWER_FRAME.targetOrigin,
+        request.signal,
+      );
+      if (request.signal.aborted || panels.getUserActionRevision(panelRef) !== revision) return;
+      panels.openPlacement(panelRef, {
+        id,
+        kind: "placement",
+        workspaceRoot: cwd,
+        relativePath: entryFile,
+        circuitJson,
+        canUsePrompt: props.nativeError === undefined,
       });
+    } catch (error) {
+      if (!request.signal.aborted) {
+        toastManager.add({
+          type: "error",
+          title: resolveMessage(msg("Couldn’t open Placement")),
+          description:
+            error instanceof Error
+              ? error.message
+              : resolveMessage(msg("The board could not be loaded.")),
+        });
+      }
+    } finally {
+      placementRequest.current = null;
+      setOpeningPlacement(false);
+    }
   }
 
   function retryViewer() {
@@ -771,7 +796,7 @@ function CircuitPane(props: CircuitPaneProps) {
         tabs={
           entryFile === null
             ? []
-            : viewTabs(view, resolveMessage).filter(
+            : viewTabs(view).filter(
                 ({ id }) => props.nativeError === undefined || id === "source" || unmuted.has(id),
               )
         }
@@ -785,8 +810,10 @@ function CircuitPane(props: CircuitPaneProps) {
       />
       {entryFile !== null ? (
         <div
-          role={showPlacementAction ? "group" : undefined}
-          aria-label={showPlacementAction ? resolveMessage(msg("Circuit tools")) : undefined}
+          role={showPlacementAction || showTimeline ? "group" : undefined}
+          aria-label={
+            showPlacementAction || showTimeline ? resolveMessage(msg("Circuit tools")) : undefined
+          }
           className="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-border/60 border-b px-2"
         >
           {showPlacementAction ? (
@@ -878,20 +905,15 @@ function CircuitPane(props: CircuitPaneProps) {
             />
           </Cover>
         ) : null}
-        {entryFile && cwd && (
+        {timelineVisible && timelineView && cwd && (
           <BuildTimeline
-            key={timelineScope}
-            scope={timelineScope}
+            key={JSON.stringify([timelineScope, timelineView])}
             id={timelineId}
             open={timelineOpen}
             environmentId={props.environmentId}
             cwd={cwd}
             steps={steps}
-            screen={view.screen}
-            source={props.reportOwner ? placementSource : null}
-            frameRef={frameRef}
-            targetOrigin={VIEWER_FRAME.targetOrigin}
-            visible={timelineVisible}
+            screen={timelineView}
           />
         )}
       </div>
@@ -1021,7 +1043,7 @@ function CircuitViewTabs(props: {
         const pinned = new Set<CircuitScreen>();
         const priority = props.companionScreen
           ? [props.screen, props.companionScreen]
-          : (["analog_simulation", props.screen] as const);
+          : (["simulation", props.screen] as const);
         for (const id of priority) {
           if (pinned.has(id)) continue;
           const tab = measuredTabs.find((tab) => tab.id === id);
@@ -1196,8 +1218,8 @@ function CircuitViewer(props: {
   // What the viewer last received. Its events are about the file named here.
   const sentRef = useRef<CompletedViewerRun | null>(null);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the viewer frame's messages and gives up waiting for it after a timeout
-  useEffect(() => {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes before paint so a cached iframe's one ready message cannot be missed
+  useLayoutEffect(() => {
     let ready = false;
     const onMessage = (event: MessageEvent) => {
       // In a browser the frame's origin is "null", so its window is what names it.
@@ -1270,7 +1292,8 @@ function CircuitViewer(props: {
         // Never the app's origin, in either sandbox: see viewerFrame.
         sandbox={VIEWER_FRAME.sandbox}
         className={cn(
-          "min-h-0 w-full flex-1 border-0 bg-white",
+          "min-h-0 w-full border-0 bg-white",
+          screen === "simulation" ? "aspect-[4/3] max-h-[420px] flex-initial" : "flex-1",
           (covered || state !== "ready") && "invisible",
         )}
       />

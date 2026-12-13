@@ -21,6 +21,10 @@ describe("routeViewerRequest", () => {
   });
 
   it("finds the viewer's files where the app's host keeps them", () => {
+    expect(route("tscircuit-desktop://viewer/circuithub-estimate.js")).toEqual({
+      kind: "viewer",
+      appUrl: "tscircuit-desktop://app/tscircuit-viewer/circuithub-estimate.js",
+    });
     expect(route("tscircuit-desktop://viewer/frame.html")).toEqual({
       kind: "viewer",
       appUrl: "tscircuit-desktop://app/tscircuit-viewer/frame.html",

@@ -21,3 +21,14 @@ export const circuithubSurface = (relativePath?: string): CircuithubSurface =>
   relativePath === undefined
     ? { id: "circuithub", kind: "circuithub" }
     : { id: "circuithub", kind: "circuithub", relativePath };
+
+/** Offline manufacturing comparisons use their own board selection. */
+export interface CircuithubEstimateSurface {
+  id: "circuithub-estimate";
+  kind: "circuithub-estimate";
+  relativePath?: string;
+}
+export const circuithubEstimateSurface = (relativePath?: string): CircuithubEstimateSurface =>
+  relativePath === undefined
+    ? { id: "circuithub-estimate", kind: "circuithub-estimate" }
+    : { id: "circuithub-estimate", kind: "circuithub-estimate", relativePath };

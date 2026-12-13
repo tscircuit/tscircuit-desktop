@@ -7,7 +7,7 @@ COPY overlay ./overlay
 COPY patches ./patches
 COPY scripts/setup.ts scripts/review-preview.ts scripts/inline-review-viewer.ts ./scripts/
 COPY scripts/lib ./scripts/lib
-COPY scripts/fixtures/review-preview ./scripts/fixtures/review-preview
+COPY scripts/fixtures ./scripts/fixtures
 RUN node scripts/setup.ts --no-install \
     && node_version=$(node -p "require('./.t3code/package.json').engines.node") \
     && pnpm_package=$(node -p "require('./.t3code/package.json').packageManager") \

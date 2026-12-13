@@ -7,20 +7,22 @@ import {
   type ThreadRightPanelState,
   useRightPanelStore,
 } from "../rightPanelStore";
-import { orderSurface, circuithubSurface } from "./orderSurface";
+import { orderSurface, circuithubSurface, circuithubEstimateSurface } from "./orderSurface";
 
 /** The panel with the Order tab ordering `relativePath`, or leaving the choice open again. */
 export const withOrderFile = (
   panel: ThreadRightPanelState,
   relativePath: string | undefined,
-  kind: "order" | "circuithub" = "order",
+  kind: "order" | "circuithub" | "circuithub-estimate" = "order",
 ): ThreadRightPanelState => ({
   ...panel,
   surfaces: panel.surfaces.map((surface) =>
     surface.kind === kind
       ? kind === "order"
         ? orderSurface(relativePath)
-        : circuithubSurface(relativePath)
+        : kind === "circuithub"
+          ? circuithubSurface(relativePath)
+          : circuithubEstimateSurface(relativePath)
       : surface,
   ),
 });
@@ -35,7 +37,7 @@ export function focusedCircuitFile(panel: ThreadRightPanelState): string | undef
 export function setOrderFile(
   ref: ScopedThreadRef,
   relativePath: string | undefined,
-  kind: "order" | "circuithub" = "order",
+  kind: "order" | "circuithub" | "circuithub-estimate" = "order",
 ): void {
   const key = scopedThreadKey(rightPanelHostRef(ref));
   useRightPanelStore.setState((state) => {
@@ -63,4 +65,9 @@ export function openOrderPane(ref: ScopedThreadRef): void {
 export function openCircuithubPane(ref: ScopedThreadRef, relativePath: string): void {
   useRightPanelStore.getState().open(ref, "circuithub");
   setOrderFile(ref, relativePath, "circuithub");
+}
+
+export function openCircuithubEstimatePane(ref: ScopedThreadRef, relativePath: string): void {
+  useRightPanelStore.getState().open(ref, "circuithub-estimate");
+  setOrderFile(ref, relativePath, "circuithub-estimate");
 }

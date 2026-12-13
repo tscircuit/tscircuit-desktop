@@ -1,7 +1,7 @@
 Lets a closed Circuit or Order tab be reopened the same way the Diff and Files tabs are.
 
 diff --git a/apps/web/src/closedViewStore.ts b/apps/web/src/closedViewStore.ts
-index 67822096a6b15f397807585a62ad0bcc2621b516..45359a7059b22b6b1acceb3a091f71b95ae7142f 100644
+index 67822096a6b15f397807585a62ad0bcc2621b516..77f43bf64fb805f26f83ef0efd127d55dd3cbcc5 100644
 --- a/apps/web/src/closedViewStore.ts
 +++ b/apps/web/src/closedViewStore.ts
 @@ -47,7 +47,9 @@ const sameTarget = (entry: ClosedViewEntry, view: ClosedView): boolean => {
@@ -15,13 +15,14 @@ index 67822096a6b15f397807585a62ad0bcc2621b516..45359a7059b22b6b1acceb3a091f71b9
  
  const isThreadRef = Schema.is(ScopedThreadRef);
  const isSnapshot = Schema.is(PreviewSessionSnapshot);
-@@ -64,6 +66,9 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
+@@ -64,6 +66,10 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
      case "diff":
      case "files":
      case "pull-requests":
 +    case "circuit":
 +    case "order":
 +    case "circuithub":
++    case "circuithub-estimate":
        return surface.id === surface.kind;
      case "preview":
        return surface.resourceId === null || typeof surface.resourceId === "string";

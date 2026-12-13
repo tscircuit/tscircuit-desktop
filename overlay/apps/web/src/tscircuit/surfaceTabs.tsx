@@ -1,3 +1,4 @@
+import { m } from "~/i18n/messages";
 import { msg } from "gt-react";
 import { CircuitBoard, ShoppingCart } from "lucide-react";
 
@@ -14,7 +15,9 @@ export function OrderTabIcon() {
  * where the panel has no thread to open them for.
  */
 export function tscircuitSurfaceActions(
-  onAddTab: ((kind: "circuit" | "order" | "circuithub") => void) | undefined,
+  onAddTab:
+    | ((kind: "circuit" | "order" | "circuithub" | "circuithub-estimate") => void)
+    | undefined,
 ) {
   if (!onAddTab) return [];
   return [
@@ -35,6 +38,15 @@ export function tscircuitSurfaceActions(
       available: true,
       disabledReason: "",
       onClick: () => onAddTab("order"),
+    },
+    {
+      label: m(msg("CircuitHub estimate")),
+      description: m(msg("Compare estimated manufacturing costs.")),
+      icon: ShoppingCart,
+      shortcut: "",
+      available: true,
+      disabledReason: "",
+      onClick: () => onAddTab("circuithub-estimate"),
     },
     {
       label: "CircuitHub",

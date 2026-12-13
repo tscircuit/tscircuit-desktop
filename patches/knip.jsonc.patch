@@ -1,0 +1,20 @@
+The isolated circuit viewer loads the bundled CLI estimator through a classic script tag.
+
+diff --git a/knip.jsonc b/knip.jsonc
+index fbedb30d6d3c0efc0c9b210692c3faca8598a576..ed614f0076d3c7904f13dec1cf1a9e2e689455ee 100644
+--- a/knip.jsonc
++++ b/knip.jsonc
+@@ -105,7 +105,12 @@
+     "apps/web": {
+       // Worktree setup (scripts/setup-worktree.ts) runs this directly, and evidence
+       // fixtures run under node.
+-      "entry": ["src/epubPreviewMain.tsx!", "scripts/warm-dep-cache.ts", "test/fixtures/**/*.mjs"],
++      "entry": [
++        "src/epubPreviewMain.tsx!",
++        "scripts/warm-dep-cache.ts",
++        "test/fixtures/**/*.mjs",
++        "public/tscircuit-viewer/circuithub-estimate.js!",
++      ],
+       // UI component modules are copied and adapted as cohesive sets. Keep their
+       // named subcomponents even before they have callers; the file audit still
+       // reports an entire component module when nothing imports it.

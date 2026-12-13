@@ -9,6 +9,7 @@ import { createInterface } from "node:readline"
 import { setTimeout as delay } from "node:timers/promises"
 import { parseArgs, promisify } from "node:util"
 import { checkoutDir } from "./lib/paths.ts"
+import { reviewProjectPath } from "./lib/review-project.ts"
 
 const { values } = parseArgs({
   options: {
@@ -31,6 +32,8 @@ const origin = hostedOrigins?.[0] ?? localOrigin
 const reviewToken = sandbox || seedHosted ? randomBytes(32).toString("hex") : undefined
 const projectTitle = "Voltage divider"
 const threadTitle = "Circuit review"
+const simulationProjectTitle = "Switch circuit"
+const simulationThreadTitle = "Switch simulation"
 const replayModel = { instanceId: "devReplay", model: "showcase" }
 
 // The snapshot stores the project's absolute path. Build and runtime use the
@@ -44,6 +47,7 @@ const stateDirectory = join(appHome, "userdata")
 const database = join(stateDirectory, "statev2.sqlite")
 const snapshot = resolve(import.meta.dirname, "../.cache/preview-state.sqlite")
 const project = join(previewDirectory, projectTitle)
+const simulationProject = join(previewDirectory, simulationProjectTitle)
 const env: NodeJS.ProcessEnv = {
   ...(sandbox || seedHosted ? {} : process.env),
   HOME: previewDirectory,
@@ -60,7 +64,7 @@ if (reviewToken) {
   delete env.TSCIRCUIT_DESKTOP_DEV_AUTH_TOKEN
 }
 const exec = promisify(execFile)
-const ready = Promise.withResolvers<void>()
+const ready = Promise.withResolvers<string | null>()
 const gateway = hostedReview && reviewToken
   ? hostedReview.serveHostedReview({
       target: `http://127.0.0.1:${backendPort}`,
@@ -77,11 +81,15 @@ function cli(...args: string[]) {
   })
 }
 
-async function seedThread() {
+async function seedThread({ projectPath, title, prompt }: {
+  projectPath: string
+  title: string
+  prompt: string
+}) {
   for (let attempt = 0; ; attempt++) {
     try {
       await cli(
-        "thread", "start", project, "Show me how Replay works.", "--title", threadTitle,
+        "thread", "start", projectPath, prompt, "--title", title,
         "--provider", replayModel.instanceId, "--model", replayModel.model, "--wait",
       )
       return
@@ -96,6 +104,7 @@ async function seedThread() {
 try {
   if (!sandbox || !existsSync(database)) {
     await cp(join(import.meta.dirname, "fixtures", "review-preview"), project, { recursive: true })
+    await cp(join(import.meta.dirname, "fixtures", "simulation-preview"), simulationProject, { recursive: true })
     await mkdir(stateDirectory, { recursive: true })
     // Replay stays available before a reviewer signs in to a live provider.
     const providers = ["codex", "claudeAgent", "cursor", "grok", "muse", "pi", "opencode", "antigravity"]
@@ -120,7 +129,10 @@ try {
       await rename(`${database}.seed`, database)
     }
   }
-  if (!sandbox) await cli("project", "add", project, "--title", projectTitle)
+  if (!sandbox) {
+    await cli("project", "add", project, "--title", projectTitle)
+    await cli("project", "add", simulationProject, "--title", simulationProjectTitle)
+  }
 
   const serverArgs = sandbox || seedHosted
     ? ["apps/server/src/bin.ts", "--base-dir", appHome, "--host", "127.0.0.1", "--no-browser"]
@@ -146,8 +158,27 @@ try {
       pairing.promise,
       stopped.then(([code]) => { throw new Error(`Preview exited before pairing (code ${code}).`) }),
     ])
-    if (!sandbox) await seedThread()
-    ready.resolve()
+    if (!sandbox) {
+      await seedThread({ projectPath: project, title: threadTitle, prompt: "Show me how Replay works." })
+      await seedThread({
+        projectPath: simulationProject,
+        title: simulationThreadTitle,
+        prompt: "Show the switch circuit's voltage waveform over 4 ms.",
+      })
+    }
+    const landingPath = await Promise.all([
+      fetch(`http://127.0.0.1:${backendPort}/.well-known/t3/environment`).then((response) => {
+        if (!response.ok) throw new Error("The review environment is unavailable.")
+        return response.json()
+      }),
+      cli("thread", "list", "--project", project, "--json").then(({ stdout }) => JSON.parse(stdout)),
+    ]).then(([descriptor, threads]) => reviewProjectPath({ descriptor, threads, threadTitle }))
+      .catch((error) => {
+        if (!sandbox) throw error
+        // Reviewers can rename or delete the seeded project in a persistent sandbox.
+        return null
+      })
+    ready.resolve(landingPath)
 
     if (seedHosted) {
       stop()
@@ -157,7 +188,7 @@ try {
     } else if (screenshots) {
       await mkdir(screenshots, { recursive: true })
       const { captureReviewPreview } = await import("./capture-review-preview.ts")
-      await captureReviewPreview({ url, screenshots, threadTitle })
+      await captureReviewPreview({ url, screenshots, threadTitle, landingPath: landingPath ?? "/" })
     } else if (gateway) {
       const [code] = await stopped
       process.exitCode = code ?? 0

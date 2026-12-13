@@ -20,7 +20,7 @@ frame = frame.replace(runframeTag, `<script>
 </script>
 ${runframeTag}`)
 
-for (const name of ["viewer-assets.js", "runframe.min.js"]) {
+for (const name of ["viewer-assets.js", "circuithub-estimate.js", "runframe.min.js"]) {
   const tag = `<script src="./${name}"></script>`
   if (!frame.includes(tag)) throw new Error(`Viewer frame is missing its ${name} script.`)
   const script = await readFile(join(viewerDirectory, name), "utf8")
