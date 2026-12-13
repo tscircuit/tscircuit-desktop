@@ -732,15 +732,16 @@ function CircuitPane(props: CircuitPaneProps) {
         VIEWER_FRAME.targetOrigin,
         request.signal,
       );
-      if (request.signal.aborted || panels.getUserActionRevision(panelRef) !== revision) return;
-      panels.openPlacement(panelRef, {
-        id,
-        kind: "placement",
-        workspaceRoot: cwd,
-        relativePath: entryFile,
-        circuitJson,
-        canUsePrompt: props.nativeError === undefined,
-      });
+      if (!request.signal.aborted && panels.getUserActionRevision(panelRef) === revision) {
+        panels.openPlacement(panelRef, {
+          id,
+          kind: "placement",
+          workspaceRoot: cwd,
+          relativePath: entryFile,
+          circuitJson,
+          canUsePrompt: props.nativeError === undefined,
+        });
+      }
     } catch (error) {
       if (!request.signal.aborted) {
         toastManager.add({
@@ -752,10 +753,9 @@ function CircuitPane(props: CircuitPaneProps) {
               : resolveMessage(msg("The board could not be loaded.")),
         });
       }
-    } finally {
-      placementRequest.current = null;
-      setOpeningPlacement(false);
     }
+    placementRequest.current = null;
+    setOpeningPlacement(false);
   }
 
   function retryViewer() {
