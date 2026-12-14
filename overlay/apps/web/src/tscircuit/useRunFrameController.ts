@@ -56,7 +56,7 @@ export function useRunFrameController(input: {
   // The files the viewer last received. Its events are about the file named here.
   const sentRef = useRef<{ fsMap: Record<string, string>; mainComponentPath: string } | null>(null);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes before paint so a cached iframe's one ready message cannot be missed
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes before navigating the iframe so its one ready message cannot be missed
   useLayoutEffect(() => {
     const onMessage = (event: MessageEvent) => {
       // In a browser the frame's origin is "null", so its window is what names it.
@@ -82,6 +82,10 @@ export function useRunFrameController(input: {
       } as RunFrameAction);
     };
     window.addEventListener("message", onMessage);
+    const viewer = frameRef.current;
+    if (viewer && viewer.getAttribute("src") !== VIEWER_FRAME.src) {
+      viewer.setAttribute("src", VIEWER_FRAME.src);
+    }
     const timeout = window.setTimeout(
       () => setStatus((current) => (current === "loading" ? "failed" : current)),
       VIEWER_LOAD_TIMEOUT_MS,
@@ -135,5 +139,10 @@ export function useRunFrameController(input: {
     },
   );
 
-  return { frameRef, frame: VIEWER_FRAME, status, request };
+  return {
+    frameRef,
+    frame: { ...VIEWER_FRAME, src: "about:blank" },
+    status,
+    request,
+  };
 }
