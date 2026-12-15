@@ -120,6 +120,7 @@ export const CircuithubQuoteResult = Schema.Struct({
   projectId: Id,
   revisionId: Id,
   camReady: Schema.Boolean,
+  importAssumptions: Schema.optional(Schema.Array(Schema.String)),
   quotes: Schema.Array(
     Schema.Struct({
       ...CircuithubQuoteMetadata.fields,

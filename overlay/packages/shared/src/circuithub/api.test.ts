@@ -1,5 +1,10 @@
 import { expect, it } from "vite-plus/test";
-import { CircuitHubHttpError, createApi } from "./api.ts";
+import {
+  CircuitHubHttpError,
+  createApi,
+  parseExportClassification,
+  isBoardMeasured,
+} from "./api.ts";
 
 const TOKEN = "unit-test-bearer-secret";
 it.each([false, true])(
@@ -15,10 +20,10 @@ it.each([false, true])(
       fetch: async () => Response.json(body, { status: 400 }),
     });
     const error = await api
-      .create({ name: "board", workspace: "team", exportClassification: "EAR99", files: [] })
+      .createUploadSession({ workspace: "team", exportClassification: { tag: "EAR99" }, files: [] })
       .catch((cause: unknown) => cause);
     expect(error).toBeInstanceOf(CircuitHubHttpError);
-    expect(String(error)).toContain("POST /projects");
+    expect(String(error)).toContain("POST /upload-sessions");
     expect(String(error)).toContain("HTTP 400");
     expect(String(error)).toContain("VALIDATION_ERROR");
     expect(String(error)).toContain("Unsupported design format");
@@ -42,10 +47,12 @@ it("never echoes non-JSON error pages", async () => {
 
 it.each([
   { input: "EAR99", declaration: { tag: "EAR99" } },
-  { input: "NotExportControlled", declaration: { tag: "NotExportControlled" } },
-  { input: "3A001.a", declaration: { tag: "ECCN", contents: "3A001.a" } },
+  { input: "NotExportControlled", declaration: { tag: "not_export_controlled" } },
+  { input: "not_export_controlled", declaration: { tag: "not_export_controlled" } },
+  { input: "ITAR", declaration: { tag: "ITAR" } },
+  { input: "3A001.a", declaration: { tag: "ECCN", contents: "3A001.A" } },
 ])(
-  "creates a project using CircuitHub's tagged export declaration: $input",
+  "opens an upload session using CircuitHub's tagged export declaration: $input",
   async ({ input, declaration }) => {
     const api = createApi({
       auth: TOKEN,
@@ -57,17 +64,16 @@ it.each([
             "Error in $.exportClassification: expected an Object, encountered String",
             { status: 400, headers: { "Content-Type": "text/plain;charset=utf-8" } },
           );
-        return Response.json({ projectId: 12, revisionId: 24 });
+        return Response.json({ sessionId: "session-1", uploadUrls: [] });
       },
     });
     await expect(
-      api.create({
-        name: "board",
+      api.createUploadSession({
         workspace: "team",
-        exportClassification: input,
-        files: [{ filename: "board.kicad_pcb", objectKey: "uploaded/board.kicad_pcb" }],
+        exportClassification: parseExportClassification(input),
+        files: [{ filename: "board.kicad_pcb", size: 6 }],
       }),
-    ).resolves.toEqual({ projectId: 12, revisionId: 24 });
+    ).resolves.toEqual({ sessionId: "session-1", uploadUrls: [] });
   },
 );
 
@@ -122,3 +128,13 @@ it.each([
     expect(rejected).toEqual(expectedRequests === 2 ? [undefined, "cha_first"] : [undefined]);
   },
 );
+
+it.each([
+  { hasCamReport: true, design: { minPitchMm: 0.15, minHoleSizeMm: 0.3 }, measured: true },
+  { hasCamReport: false, design: { minPitchMm: 0.15, minHoleSizeMm: 0.3 }, measured: false },
+  { hasCamReport: true, design: { minPitchMm: null, minHoleSizeMm: 0.3 }, measured: false },
+  { hasCamReport: true, design: { minPitchMm: 0.15, minHoleSizeMm: null }, measured: false },
+  { hasCamReport: true, design: {}, measured: false },
+])("reads CAM measurements from board.design: $design", ({ measured, ...board }) => {
+  expect(isBoardMeasured(board)).toBe(measured);
+});

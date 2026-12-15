@@ -1,0 +1,51 @@
+Add the generated CircuitHub import-notes message used by the quote panel.
+
+diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
+index 262963bdc935f2f842e0a6685332d4c8a8051f40..fdb3f97b6b618465657787770a4c05682d184d0c 100644
+--- a/apps/web/src/i18n/translations/pl.json
++++ b/apps/web/src/i18n/translations/pl.json
+@@ -3316,7 +3316,11 @@
+   "5aa542d96a0586e4": "Odczekaj minutę. tscircuit desktop spróbuje ponownie samodzielnie.",
+   "da20a85d67fc4a71": "Odczekaj kilka minut. tscircuit desktop spróbuje ponownie samodzielnie.",
+   "e3f82d69d5f4af68": "Jeśli nadal się nie udaje, skopiuj diagnostykę i zgłoś to.",
+-  "22c061bbf746d551": ["Upewnij się, że ", ["host"], " nie śpi i że działa na nim tscircuit desktop."],
++  "22c061bbf746d551": [
++    "Upewnij się, że ",
++    ["host"],
++    " nie śpi i że działa na nim tscircuit desktop."
++  ],
+   "39eb7a38b5f05efa": [
+     "VPN lub węzeł wyjściowy Tailscale na ",
+     ["host"],
+@@ -14245,13 +14249,21 @@
+       "count",
+       "plural",
+       {
+-        "few": ["tscircuit desktop usunęło ", ["count"], " ukryte znaki. Przeczytaj prompt przed wysłaniem."],
++        "few": [
++          "tscircuit desktop usunęło ",
++          ["count"],
++          " ukryte znaki. Przeczytaj prompt przed wysłaniem."
++        ],
+         "many": [
+           "tscircuit desktop usunęło ",
+           ["count"],
+           " ukrytych znaków. Przeczytaj prompt przed wysłaniem."
+         ],
+-        "one": ["tscircuit desktop usunęło ", ["count"], " ukryty znak. Przeczytaj prompt przed wysłaniem."],
++        "one": [
++          "tscircuit desktop usunęło ",
++          ["count"],
++          " ukryty znak. Przeczytaj prompt przed wysłaniem."
++        ],
+         "other": [
+           "tscircuit desktop usunęło ",
+           ["count"],
+@@ -23872,5 +23884,6 @@
+         "v": "v"
+       }
+     }
+-  ]
++  ],
++  "55c299251817faf2": "Import notes"
+ }

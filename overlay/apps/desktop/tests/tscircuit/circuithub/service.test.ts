@@ -47,6 +47,12 @@ function setup(
     bomFailure?: boolean;
     onQuote?: (options: { quantity: number; signal: AbortSignal | null | undefined }) => void;
     duplicateName?: boolean;
+    importResponses?: (Response | Error)[];
+    sessionImported?: boolean;
+    importQueued?: boolean;
+    assumptions?: unknown[];
+    projectClassification?: { tag: "EAR99" } | null;
+    sessionFailure?: string;
   } = {},
 ) {
   const calls: { url: string; method: string; headers: Headers; body: unknown }[] = [];
@@ -72,33 +78,59 @@ function setup(
           { id: 2, slug: "personal" },
         ],
       });
-    if (endpoint === "/v1/projects/upload-urls")
+    if (endpoint === "/v1/projects/12")
       return json({
-        uploads: input().files.map((file) => ({
+        exportClassification:
+          options.projectClassification === undefined
+            ? { tag: "EAR99" }
+            : options.projectClassification,
+      });
+    if (endpoint === "/v1/upload-sessions" && options.sessionFailure)
+      return Response.json(
+        { code: options.sessionFailure, error: "Classification not accepted" },
+        { status: 422 },
+      );
+    if (endpoint === "/v1/upload-sessions/session-1")
+      return json({
+        imported: options.sessionImported ? { projectId: 12, revisionId: 24 } : null,
+        importRequirements: { assumptions: options.assumptions ?? [] },
+      });
+    if (endpoint === "/v1/upload-sessions")
+      return json({
+        sessionId: "session-1",
+        uploadUrls: input().files.map((file) => ({
           filename: file.filename,
-          objectKey: `key/${file.filename}`,
+          fileId: `id-${file.filename}`,
+          size: new TextEncoder().encode(file.content).length,
           uploadUrl: `https://storage.example/${file.filename}`,
-          headers: [["x-upload-test", "yes"]],
         })),
       });
-    if (endpoint === "/v1/projects" && options.duplicateName)
+    if (endpoint === "/v1/upload-sessions/session-1/import" && options.duplicateName)
       return Response.json(
         {
-          error: {
-            code: "CREATION_FAILED",
-            message: "A project with this name already exists in the workspace",
-          },
+          code: "PROJECT_NAME_TAKEN",
+          error: "That title is unavailable",
         },
-        { status: 400 },
+        { status: 409 },
       );
-    if (endpoint === "/v1/projects" || endpoint.endsWith("/revisions"))
-      return json({ projectId: 12, revisionId: 24 });
+    if (endpoint === "/v1/upload-sessions/session-1/import") {
+      const reply = options.importResponses?.shift();
+      if (reply instanceof Error) throw reply;
+      return (
+        reply ??
+        json({
+          project: { projectId: 12, revisionId: 24 },
+          importQueued: options.importQueued ?? true,
+          assumptions: options.assumptions ?? [],
+        })
+      );
+    }
     if (endpoint.endsWith("/status"))
       return json({ status: options.importFailed ? "failed" : "complete" });
     if (endpoint.endsWith("/board"))
       return json({
         hasCamReport: !options.provisional,
-        spec: { minPitchMM: 0.15, minHoleSizeMM: 0.3 },
+        design: { minPitchMm: 0.15, minHoleSizeMm: 0.3 },
       });
     if (endpoint.endsWith("/bom") && options.bomFailure) return new Response(null, { status: 503 });
     if (endpoint.endsWith("/bom"))
@@ -197,6 +229,7 @@ function setup(
     },
     openBrowser: async () => true,
     fetch: fetchFn,
+    pause: async (signal) => signal.throwIfAborted(),
   });
   return { service, calls, stored: () => stored };
 }
@@ -286,7 +319,18 @@ describe("CircuitHub integration", () => {
     expect(JSON.stringify(result)).not.toContain(TOKEN);
     const uploads = calls.filter((call) => call.url.startsWith("https://storage.example/"));
     expect(uploads).toHaveLength(3);
-    expect(uploads.every((call) => !call.headers.has("Authorization"))).toBe(true);
+    expect(uploads.every((call) => [...call.headers].length === 0)).toBe(true);
+    for (const upload of uploads) expect(upload.body).toEqual(new TextEncoder().encode("design"));
+    const session = calls.find((call) => new URL(call.url).pathname === "/v1/upload-sessions");
+    expect(new URL(session!.url).searchParams.get("workspace")).toBe("my-team");
+    expect(JSON.parse(String(session?.body))).toEqual({
+      exportClassification: { tag: "EAR99" },
+      files: input().files.map((file) => ({ filename: file.filename, size: 6 })),
+    });
+    const imported = calls.find((call) => call.url.endsWith("/import"));
+    expect(JSON.parse(String(imported?.body))).toEqual({
+      target: { tag: "NewProject", contents: "board" },
+    });
     expect(
       calls
         .filter((call) => call.url.startsWith("https://api.circuithub.com/"))
@@ -406,7 +450,7 @@ describe("CircuitHub integration", () => {
     const { service, calls } = setup();
     for (const request of [
       { ...input(), exportClassification: "" },
-      { ...input(), exportClassification: "ITAR" },
+      { ...input(), projectId: 12, exportClassification: "arbitrary-code" },
       { ...input(), exportClassification: "arbitrary-code" },
       { ...input(), workspace: "https://other.example/" },
       { ...input(), files: [{ filename: "../board.kicad_pcb", content: "private" }] },
@@ -439,19 +483,24 @@ describe("CircuitHub integration", () => {
     const resume = Promise.withResolvers<void>();
     const fake = async (url: string | URL | Request, init?: RequestInit) => {
       const path = new URL(String(url)).pathname;
-      if (path.endsWith("/upload-urls"))
+      if (path === "/v1/upload-sessions")
         return new Response(
           JSON.stringify({
-            uploads: input().files.map((f) => ({
+            sessionId: "session-1",
+            uploadUrls: input().files.map((f) => ({
               filename: f.filename,
-              objectKey: f.filename,
+              fileId: f.filename,
+              size: 6,
               uploadUrl: `https://storage.example/${f.filename}`,
-              headers: [],
             })),
           }),
         );
-      if (path === "/v1/projects")
-        return new Response(JSON.stringify({ projectId: 12, revisionId: 24 }));
+      if (path.endsWith("/import"))
+        return Response.json({
+          project: { projectId: 12, revisionId: 24 },
+          importQueued: true,
+          assumptions: [],
+        });
       if (path.endsWith("/status")) {
         reachedImport.resolve();
         await resume.promise;
@@ -545,10 +594,9 @@ it("uses the chosen CircuitHub project title without renaming KiCad export files
     expect((await service.request({ ...input(), projectTitle: "Motor controller v2" })).ok).toBe(
       true,
     );
-    const created = calls.find((call) => call.url.endsWith("/v1/projects"));
+    const created = calls.find((call) => call.url.endsWith("/import"));
     expect(JSON.parse(String(created?.body))).toMatchObject({
-      name: "Motor controller v2",
-      files: expect.arrayContaining([expect.objectContaining({ filename: "board.kicad_pcb" })]),
+      target: { tag: "NewProject", contents: "Motor controller v2" },
     });
   } finally {
     service.close();
@@ -579,7 +627,7 @@ it("returns completed quantities and the uploaded revision after a later quantit
       quotes: [{ quantity: 1 }],
     });
     const uploaded = calls.filter(
-      (call) => call.method === "PUT" || call.url.endsWith("/v1/projects"),
+      (call) => call.method === "PUT" || call.url.endsWith("/import"),
     ).length;
     const retry = decodeResponse(
       await service.request({
@@ -593,7 +641,7 @@ it("returns completed quantities and the uploaded revision after a later quantit
     expect(retry.quote?.quotes.map((quote) => quote.quantity)).toEqual([5, 10]);
     expect(retry.quote?.pendingQuantities).toEqual([]);
     expect(
-      calls.filter((call) => call.method === "PUT" || call.url.endsWith("/v1/projects")),
+      calls.filter((call) => call.method === "PUT" || call.url.endsWith("/import")),
     ).toHaveLength(uploaded);
   } finally {
     service.close();
@@ -652,6 +700,141 @@ it("retains all completed prices even when the final BOM read fails", async () =
     expect(response.ok).toBe(false);
     expect(response.quote?.quotes.map((quote) => quote.quantity)).toEqual([1, 5]);
     expect(response.quote?.pendingQuantities).toEqual([]);
+  } finally {
+    service.close();
+  }
+});
+
+it("uploads a new revision using the existing project's classification when none is provided", async () => {
+  const { service, calls } = setup();
+  try {
+    const response = decodeResponse(
+      await service.request({ ...input(), projectId: 12, exportClassification: "" }),
+    );
+    expect(response.ok).toBe(true);
+    expect(JSON.parse(String(calls.find((call) => call.url.endsWith("/import"))?.body))).toEqual({
+      target: { tag: "ExistingProject", contents: 12 },
+    });
+    expect(calls.some((call) => call.url.endsWith("/projects/12"))).toBe(true);
+    expect(
+      JSON.parse(
+        String(calls.find((call) => new URL(call.url).pathname === "/v1/upload-sessions")?.body),
+      ).exportClassification,
+    ).toEqual({ tag: "EAR99" });
+  } finally {
+    service.close();
+  }
+});
+it("requires an existing project's classification before sending any files", async () => {
+  const { service, calls } = setup({ projectClassification: null });
+  try {
+    const response = await service.request({ ...input(), projectId: 12, exportClassification: "" });
+    expect(response.error).toMatch(/classification/);
+    expect(calls).toHaveLength(1);
+  } finally {
+    service.close();
+  }
+});
+it.each(["ITAR_NOT_ACCEPTED", "ECCN_NOT_APPROVED"])(
+  "does not change classification to bypass %s",
+  async (code) => {
+    const { service, calls } = setup({ sessionFailure: code });
+    try {
+      const response = await service.request({
+        ...input(),
+        exportClassification: code.startsWith("ITAR") ? "ITAR" : "3A001",
+      });
+      expect(response.error).toContain(code);
+      expect(calls).toHaveLength(1);
+      expect(response.quote).toBeNull();
+    } finally {
+      service.close();
+    }
+  },
+);
+it.each([
+  { blockers: [{ tag: "Unfinished" }], code: "IMPORT_BLOCKED", retry: true },
+  {
+    blockers: [{ tag: "Unfinished" }, { tag: "ConfirmationsMissing", contents: ["drill-file"] }],
+    code: "IMPORT_BLOCKED",
+    retry: false,
+  },
+  { blockers: [{ tag: "FabricationSourceUnconfirmed" }], code: "IMPORT_BLOCKED", retry: false },
+  { blockers: [{ tag: "Unfinished" }], code: "OTHER_ERROR", retry: false },
+])(
+  "only repeats an import for the sole Unfinished blocker: $blockers $code",
+  async ({ blockers, code, retry }) => {
+    const { service, calls } = setup({
+      importResponses: [
+        Response.json({ code, blockers, error: "Import requires attention" }, { status: 409 }),
+      ],
+    });
+    try {
+      const response = await service.request(input());
+      expect(response.ok).toBe(retry);
+      const imports = calls.filter((call) => call.url.endsWith("/import"));
+      expect(imports).toHaveLength(retry ? 2 : 1);
+      expect(
+        imports.every((call) => Object.keys(JSON.parse(String(call.body))).join() === "target"),
+      ).toBe(true);
+      if (!retry) {
+        expect(response.quote).toBeNull();
+        expect(calls.some((call) => call.url.endsWith("/quotes"))).toBe(false);
+      }
+    } finally {
+      service.close();
+    }
+  },
+);
+it.each([true, false])(
+  "reads the session after a lost import response without repeating the import (created=%s)",
+  async (sessionImported) => {
+    const { service, calls } = setup({
+      sessionImported,
+      importResponses: [new TypeError("Connection lost")],
+    });
+    try {
+      const response = decodeResponse(await service.request(input()));
+      expect(response.ok).toBe(sessionImported);
+      expect(calls.filter((call) => call.url.endsWith("/import"))).toHaveLength(1);
+      expect(calls.filter((call) => call.url.endsWith("/upload-sessions/session-1"))).toHaveLength(
+        1,
+      );
+      if (sessionImported) expect(response.quote).toMatchObject({ projectId: 12, revisionId: 24 });
+      else expect(response.quote).toBeNull();
+    } finally {
+      service.close();
+    }
+  },
+);
+it("recovers an imported revision after a server error and keeps import notes", async () => {
+  const { service, calls } = setup({
+    sessionImported: true,
+    assumptions: [{ tag: "BomColumns", contents: ["MPN"] }],
+    importResponses: [new Response(null, { status: 503 })],
+  });
+  try {
+    const response = decodeResponse(await service.request(input()));
+    expect(response.ok).toBe(true);
+    expect(response.quote?.importAssumptions).toEqual(['{"tag":"BomColumns","contents":["MPN"]}']);
+    expect(calls.filter((call) => call.url.endsWith("/import"))).toHaveLength(1);
+  } finally {
+    service.close();
+  }
+});
+it("retains a created revision when import queuing fails without polling or pricing it", async () => {
+  const { service, calls } = setup({ importQueued: false });
+  try {
+    const response = decodeResponse(await service.request(input()));
+    expect(response.ok).toBe(false);
+    expect(response.error).toMatch(/could not queue.*Contact CircuitHub/);
+    expect(response.quote).toMatchObject({
+      projectId: 12,
+      revisionId: 24,
+      quotes: [],
+      pendingQuantities: [1, 5],
+    });
+    expect(calls.some((call) => /\/(status|board|quotes)$/.test(call.url))).toBe(false);
   } finally {
     service.close();
   }

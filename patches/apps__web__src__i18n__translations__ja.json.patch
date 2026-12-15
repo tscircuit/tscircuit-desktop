@@ -1,0 +1,44 @@
+Add the generated CircuitHub import-notes message used by the quote panel.
+
+diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
+index 9d136565973d20fb85b821617939b4b10296131a..dd4b59ab506641a2b84fb853c6b4cb76e574a58f 100644
+--- a/apps/web/src/i18n/translations/ja.json
++++ b/apps/web/src/i18n/translations/ja.json
+@@ -2482,8 +2482,14 @@
+   "78b74c9039fcde9a": "編集できるのは保存済みのベアラー環境のみです。",
+   "3aebd53b885b54da": "保存済みのベアラー資格情報は利用できません。",
+   "91944040850cf263": "環境のラベルは空にできません。",
+-  "b621c5f18bf15dbe": [["host"], " の tscircuit desktop は自動で更新できないため、手動で更新してください。"],
+-  "eb5348123c451d7e": [["host"], " は互換性のある tscircuit desktop のバージョンで復帰しませんでした。"],
++  "b621c5f18bf15dbe": [
++    ["host"],
++    " の tscircuit desktop は自動で更新できないため、手動で更新してください。"
++  ],
++  "eb5348123c451d7e": [
++    ["host"],
++    " は互換性のある tscircuit desktop のバージョンで復帰しませんでした。"
++  ],
+   "967e098b5f1cd486": "利用可能",
+   "7ca97056e5a14fad": "オフライン",
+   "e5178e2feb17b236": "接続しています...",
+@@ -15441,7 +15447,11 @@
+   "60edca873aeab5aa": "これらのデータベースには、履歴のクリーンアップで解放された領域がまだ残っています。各マシンでコマンドを実行して回収してください。バックグラウンドサービスが再起動します。デスクトップアプリが環境をホストしている場合は、先にアプリを終了してください。",
+   "63e94f9165c2d8be": [["environment"], " の ", ["amount"]],
+   "5e566004b35a229c": [["environment"], " の ", ["amount"], " を回収中"],
+-  "b1212aaa86cd9e37": ["そちらの tscircuit desktop は再起動し、約 ", ["minutes"], " 分で復帰します。"],
++  "b1212aaa86cd9e37": [
++    "そちらの tscircuit desktop は再起動し、約 ",
++    ["minutes"],
++    " 分で復帰します。"
++  ],
+   "891e6a0042a5823d": [["environment"], " の領域を回収できませんでした"],
+   "ef19ce3a31623053": [
+     "そちらの tscircuit desktop を再起動します。約 ",
+@@ -21309,5 +21319,6 @@
+     },
+     " ",
+     "に更新"
+-  ]
++  ],
++  "55c299251817faf2": "Import notes"
+ }

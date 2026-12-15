@@ -14,6 +14,9 @@ import {
   isBoardMeasured,
   parseExportClassification,
   isProjectNameConflict,
+  isUnfinishedImport,
+  isAmbiguousImport,
+  type SessionImported,
 } from "./api.ts";
 import { startLogin } from "./login.ts";
 import { createOAuthAccount } from "./oauth.ts";
@@ -74,7 +77,7 @@ export function validateProject(input: Extract<CircuithubRequest, { action: "cre
     throw new Error(
       "Enter the board's export classification, or use an existing CircuitHub project.",
     );
-  if (input.projectId === null) parseExportClassification(input.exportClassification);
+  if (input.exportClassification.trim()) parseExportClassification(input.exportClassification);
   const title = (input.projectTitle ?? input.projectName).trim();
   if (input.projectId === null && (!title || title.length > 100 || /\p{Cc}/u.test(title)))
     throw new Error("Enter a CircuitHub project name between 1 and 100 characters.");
@@ -237,30 +240,69 @@ export function createCircuithubService(options: Options) {
           filename: file.filename,
           content: new TextEncoder().encode(file.content),
         }));
-        const uploads = await api.uploads(
-          request.workspace,
-          encoded.map((file) => ({ filename: file.filename, size: file.content.length })),
-        );
-        if (!Array.isArray(uploads.uploads) || uploads.uploads.length !== encoded.length)
+        const exportClassification = request.exportClassification.trim()
+          ? parseExportClassification(request.exportClassification)
+          : (await api.project(request.projectId!)).exportClassification;
+        if (!exportClassification)
+          throw new Error(
+            "Set the existing project's export classification in CircuitHub before uploading a revision.",
+          );
+        const session = await api.createUploadSession({
+          workspace: request.workspace,
+          files: encoded.map((file) => ({ filename: file.filename, size: file.content.length })),
+          exportClassification,
+        });
+        if (
+          !session.sessionId ||
+          !Array.isArray(session.uploadUrls) ||
+          session.uploadUrls.length !== encoded.length
+        )
           throw new Error("CircuitHub did not accept every project file.");
         const seen = new Set<string>();
-        for (const upload of uploads.uploads) {
+        for (const upload of session.uploadUrls) {
           const file = encoded.find((file) => file.filename === upload.filename);
-          if (!file || seen.has(file.filename))
+          if (!file || seen.has(file.filename) || upload.size !== file.content.length)
             throw new Error("CircuitHub returned unexpected upload files.");
           seen.add(file.filename);
           await api.upload(upload, file.content);
         }
-        const refs = uploads.uploads.map(({ filename, objectKey }) => ({ filename, objectKey }));
-        const created =
+        const target =
           request.projectId !== null
-            ? await api.revision(request.projectId, refs)
-            : await api.create({
-                name: (request.projectTitle ?? request.projectName).trim(),
-                workspace: request.workspace,
-                exportClassification: request.exportClassification,
-                files: refs,
-              });
+            ? { tag: "ExistingProject" as const, contents: request.projectId }
+            : {
+                tag: "NewProject" as const,
+                contents: (request.projectTitle ?? request.projectName).trim(),
+              };
+        progress = "CircuitHub is importing the design";
+        let imported: SessionImported;
+        for (;;) {
+          try {
+            imported = await api.importUploadSession(session.sessionId, target);
+            break;
+          } catch (error) {
+            if (isUnfinishedImport(error)) {
+              await sleep(signal);
+              continue;
+            }
+            if (isAmbiguousImport(error) && !controller.signal.aborted) {
+              // A lost answer can follow a successful import. Read before considering another POST.
+              const current = await apiFor(
+                AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]),
+                requestGeneration,
+              ).getUploadSession(session.sessionId);
+              if (current.imported) {
+                imported = {
+                  project: current.imported,
+                  importQueued: undefined,
+                  assumptions: current.importRequirements.assumptions,
+                };
+                break;
+              }
+            }
+            throw error;
+          }
+        }
+        const created = imported.project;
         projectId = created.projectId;
         revisionId = created.revisionId;
         if (
@@ -270,7 +312,16 @@ export function createCircuithubService(options: Options) {
           revisionId < 1
         )
           throw new Error("CircuitHub returned an invalid project revision.");
-        recovery = revisionCheckpoint({ projectId, revisionId, quantities: request.quantities });
+        recovery = {
+          ...revisionCheckpoint({ projectId, revisionId, quantities: request.quantities }),
+          importAssumptions: (imported.assumptions ?? []).map((assumption) =>
+            JSON.stringify(assumption),
+          ),
+        };
+        if (imported.importQueued === false)
+          throw new Error(
+            `CircuitHub created project ${projectId}, revision ${revisionId}, but could not queue its import. Contact CircuitHub; do not upload this design again.`,
+          );
         progress = "CircuitHub is importing the design";
         for (let attempt = 0; ; attempt += 1) {
           const status = await api.status(projectId);

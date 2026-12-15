@@ -2,10 +2,28 @@ import type { CircuithubQuoteMetadata, CircuithubPriceBreakdown } from "@t3tools
 import * as Schema from "effect/Schema";
 /** CircuitHub v1 operations shared with tscircuit/cli's CircuitHub integration (MIT). */
 export interface Upload {
+  fileId: string;
   filename: string;
-  objectKey: string;
   uploadUrl: string;
-  headers?: readonly (readonly [string, string])[];
+  size: number;
+}
+type ExportClassification =
+  | { tag: "EAR99" | "not_export_controlled" | "ITAR" }
+  | { tag: "ECCN"; contents: string };
+interface Revision {
+  projectId: number;
+  revisionId: number;
+}
+export interface UploadSession {
+  sessionId: string;
+  uploadUrls: Upload[] | null;
+  imported: Revision | null;
+  importRequirements: { assumptions: unknown[] };
+}
+export interface SessionImported {
+  project: Revision;
+  importQueued: boolean | undefined;
+  assumptions: unknown[];
 }
 export interface Quote extends CircuithubQuoteMetadata {
   id: number;
@@ -30,7 +48,7 @@ export interface Quote extends CircuithubQuoteMetadata {
 }
 export interface Board {
   hasCamReport?: boolean;
-  spec?: { minPitchMM?: number | null; minHoleSizeMM?: number | null };
+  design?: { minPitchMm?: number | null; minHoleSizeMm?: number | null };
 }
 export interface Bom {
   bomLines: { status: string; placements?: { ref: string }[]; referenceDesignators?: string[] }[];
@@ -42,6 +60,8 @@ export class CircuitHubHttpError extends Schema.TaggedError<CircuitHubHttpError>
     operation: Schema.optional(Schema.String),
     detail: Schema.optional(Schema.String),
     code: Schema.optional(Schema.String),
+    blockers: Schema.optional(Schema.Array(Schema.String)),
+    unfinishedImport: Schema.optional(Schema.Boolean),
   },
 ) {
   override get message() {
@@ -50,19 +70,23 @@ export class CircuitHubHttpError extends Schema.TaggedError<CircuitHubHttpError>
     const operation = this.operation ? ` ${this.operation}` : " the request";
     const code = this.code ? ` [${this.code}]` : "";
     const detail = this.detail ? `: ${this.detail}` : ". Please try again.";
-    return `CircuitHub rejected${operation} (HTTP ${this.status})${code}${detail}`;
+    const blockers = this.blockers?.length ? ` Import blockers: ${this.blockers.join(", ")}.` : "";
+    return `CircuitHub rejected${operation} (HTTP ${this.status})${code}${detail}${blockers}`;
   }
 }
 
-export function parseExportClassification(
-  value: string,
-): { tag: "EAR99" | "NotExportControlled" } | { tag: "ECCN"; contents: string } {
+export function parseExportClassification(value: string): ExportClassification {
   const classification = value.trim();
-  if (classification === "EAR99" || classification === "NotExportControlled")
+  if (classification === "NotExportControlled") return { tag: "not_export_controlled" };
+  if (
+    classification === "EAR99" ||
+    classification === "not_export_controlled" ||
+    classification === "ITAR"
+  )
     return { tag: classification };
   if (/^[0-9][A-E][0-9]{3}(?:\.[A-Za-z0-9]+)*$/i.test(classification))
-    return { tag: "ECCN", contents: classification };
-  throw new Error("Choose EAR99, NotExportControlled, or enter an ECCN such as 3A001.");
+    return { tag: "ECCN", contents: classification.toUpperCase() };
+  throw new Error("Choose an export classification or enter an ECCN such as 3A001.");
 }
 
 export function createApi({
@@ -112,6 +136,8 @@ export function createApi({
     if (!response.ok) {
       let detail: string | undefined;
       let code: string | undefined;
+      let blockers: string[] | undefined;
+      let unfinishedImport = false;
       try {
         const text = await response.text();
         let message: unknown;
@@ -122,6 +148,7 @@ export function createApi({
                 error?: string | { message?: unknown; code?: unknown };
                 message?: unknown;
                 code?: unknown;
+                blockers?: unknown;
               }
             | string;
           if (typeof body === "string") message = body;
@@ -130,6 +157,23 @@ export function createApi({
               typeof body.error === "object" && body.error !== null ? body.error : null;
             message = nested?.message ?? body.message ?? body.error;
             errorCode = nested?.code ?? body.code;
+            if (
+              response.status === 409 &&
+              body.code === "IMPORT_BLOCKED" &&
+              Array.isArray(body.blockers)
+            ) {
+              const tags = body.blockers.map((blocker: unknown) =>
+                typeof blocker === "object" &&
+                blocker !== null &&
+                "tag" in blocker &&
+                typeof blocker.tag === "string" &&
+                /^[A-Za-z0-9_]{1,80}$/.test(blocker.tag)
+                  ? blocker.tag
+                  : "Unknown",
+              );
+              unfinishedImport = tags.length === 1 && tags[0] === "Unfinished";
+              blockers = tags.slice(0, 20);
+            }
           }
         } catch {
           if (
@@ -161,6 +205,7 @@ export function createApi({
         operation: `${method} ${path}`,
         ...(detail ? { detail } : {}),
         ...(code ? { code } : {}),
+        ...(blockers ? { blockers, unfinishedImport } : {}),
       });
     }
     return (await response.json()) as T;
@@ -171,45 +216,47 @@ export function createApi({
         method: "GET",
         path: "/workspaces",
       }),
-    uploads: (workspace: string, files: { filename: string; size: number }[]) =>
-      call<{ uploads: Upload[] }>({
+    createUploadSession: (input: {
+      workspace: string;
+      files: { filename: string; size: number }[];
+      exportClassification: ExportClassification;
+    }) =>
+      call<UploadSession>({
         method: "POST",
-        path: "/projects/upload-urls",
-        body: { workspace, files },
+        path: `/upload-sessions?workspace=${encodeURIComponent(input.workspace)}`,
+        body: { files: input.files, exportClassification: input.exportClassification },
+      }),
+    getUploadSession: (sessionId: string) =>
+      call<UploadSession>({
+        method: "GET",
+        path: `/upload-sessions/${encodeURIComponent(sessionId)}`,
+      }),
+    project: (projectId: number) =>
+      call<{ exportClassification: ExportClassification | null }>({
+        method: "GET",
+        path: `/projects/${projectId}`,
       }),
     upload: async (upload: Upload, content: Uint8Array) => {
       const url = new URL(upload.uploadUrl);
       if (url.protocol !== "https:") throw new Error("CircuitHub returned an unsafe upload URL.");
-      // Presigned storage URLs use their own headers, never the CircuitHub bearer token.
+      // Session storage URLs take raw bytes, without headers or the API bearer token.
       const response = await fetchFn(url, {
         method: "PUT",
         signal,
-        headers: Object.fromEntries(upload.headers ?? []),
         body: content as NonNullable<RequestInit["body"]>,
       });
       if (!response.ok) throw new Error(`Could not upload ${upload.filename} to CircuitHub.`);
     },
-    create: (input: {
-      name: string;
-      workspace: string;
-      exportClassification: string;
-      files: { filename: string; objectKey: string }[];
-    }) =>
-      call<{ projectId: number; revisionId: number }>({
+    importUploadSession: (
+      sessionId: string,
+      target:
+        | { tag: "NewProject"; contents: string }
+        | { tag: "ExistingProject"; contents: number },
+    ) =>
+      call<SessionImported>({
         method: "POST",
-        path: "/projects",
-        body: {
-          ...input,
-          exportClassification: parseExportClassification(input.exportClassification),
-        },
-      }),
-    revision: (projectId: number, files: { filename: string; objectKey: string }[]) =>
-      call<{ projectId: number; revisionId: number }>({
-        method: "POST",
-        path: `/projects/${projectId}/revisions`,
-        body: {
-          files,
-        },
+        path: `/upload-sessions/${encodeURIComponent(sessionId)}/import`,
+        body: { target },
       }),
     status: (projectId: number) =>
       call<{ status: string }>({ method: "GET", path: `/projects/${projectId}/status` }),
@@ -223,7 +270,9 @@ export function createApi({
 
 export const isBoardMeasured = (board: Board) =>
   Boolean(
-    board.hasCamReport && (board.spec?.minPitchMM ?? 0) > 0 && board.spec?.minHoleSizeMM != null,
+    board.hasCamReport &&
+    (board.design?.minPitchMm ?? 0) > 0 &&
+    board.design?.minHoleSizeMm != null,
   );
 
 export function checkoutUrl(value: string | undefined): string | null {
@@ -242,8 +291,14 @@ export function checkoutUrl(value: string | undefined): string | null {
 }
 
 const isCircuitHubHttpError = Schema.is(CircuitHubHttpError);
+export const isUnfinishedImport = (error: unknown): boolean =>
+  isCircuitHubHttpError(error) && error.unfinishedImport === true;
+export const isAmbiguousImport = (error: unknown): boolean =>
+  !isCircuitHubHttpError(error) || error.status >= 500;
 export const isProjectNameConflict = (error: unknown): boolean =>
   isCircuitHubHttpError(error) &&
   (error.status === 400 || error.status === 409) &&
-  error.operation === "POST /projects" &&
-  /project.*nam.*(?:already exists|already taken|is taken)/i.test(error.detail ?? "");
+  (error.operation === "POST /projects" ||
+    /^POST \/upload-sessions\/[^/]+\/import$/.test(error.operation ?? "")) &&
+  (error.code === "PROJECT_NAME_TAKEN" ||
+    /project.*nam.*(?:already exists|already taken|is taken)/i.test(error.detail ?? ""));
