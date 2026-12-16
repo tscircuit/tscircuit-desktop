@@ -1,27 +1,28 @@
 Handles /order and /chip and adds an Add chip button and first-message hint to the composer.
 
 diff --git a/apps/web/src/components/chat/ChatComposer.tsx b/apps/web/src/components/chat/ChatComposer.tsx
-index eb01b8242e2dfaaead2e42b57e6e7508758e90fd..8abcfd81ad2bd6edcfa35f37d5163de35a5346f5 100644
+index 0e78efe422992491286c6da5c7e8672b75e4094a..987095757e83f371ac7cfe4cb969033e0f207e1e 100644
 --- a/apps/web/src/components/chat/ChatComposer.tsx
 +++ b/apps/web/src/components/chat/ChatComposer.tsx
-@@ -235,7 +235,7 @@ import { observeResize } from "~/lib/observeResize";
+@@ -262,8 +262,7 @@ import { observeResize } from "~/lib/observeResize";
  
  const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
  import { toastManager } from "../ui/toast";
+-import { m as resolveMessage } from "../../i18n/messages";
 -import { BuildingIcon, PlayIcon, ReplyIcon } from "lucide-react";
 +import { BuildingIcon, CpuIcon, PlayIcon, ReplyIcon } from "lucide-react";
  import { useNavigate } from "@tanstack/react-router";
  import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
  import { assistantCitationNavigation } from "../../lib/assistantCitationNavigation";
-@@ -263,6 +263,7 @@ import { useStableCallback } from "../../hooks/useStableCallback";
- import { usePanelAnimationSettings } from "../../panelAnimations";
- import { readEnvironmentScope, readPreparedConnection } from "../../state/session";
+@@ -302,6 +301,7 @@ import {
+   usePreparedConnection,
+ } from "../../state/session";
  import type { ReviewCommentContext } from "../../reviewCommentContext";
 +import { openOrderPane } from "../../tscircuit/orderActions";
  import { useComposerRestingTransition } from "./useComposerRestingTransition";
- import { ComposerCommandMenuLayer } from "./ComposerCommandMenuLayer";
- import { useRestingComposerControlsLayout } from "./useRestingComposerControlsLayout";
-@@ -382,6 +383,8 @@ export interface ChatComposerProps {
+ import {
+   ComposerCommandMenuLayer,
+@@ -447,6 +447,8 @@ export interface ChatComposerProps {
    keepFullHistory: boolean;
    onToggleKeepFullHistory: () => void;
    onUsageLimitsCommand?: (() => void) | undefined;
@@ -30,7 +31,15 @@ index eb01b8242e2dfaaead2e42b57e6e7508758e90fd..8abcfd81ad2bd6edcfa35f37d5163de3
    sideChatAvailable?: boolean;
    sideChatDisabledReason?: string | null;
    /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
-@@ -1105,6 +1108,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -567,6 +569,7 @@ const NO_PROVIDER_SKILLS: ServerProvider["skills"] = [];
+ const NO_PROVIDER_SLASH_COMMANDS: ServerProvider["slashCommands"] = [];
+ 
+ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps) {
++  const resolveMessage = useMessages();
+   const gt = useGT();
+   const m = useMessages();
+   const {
+@@ -1281,6 +1284,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      composerPreviewAnnotations.length === 0 &&
      composerReviewComments.length === 0;
    const linkedEnvironments = useLinkedEnvironments(environmentId);
@@ -40,7 +49,7 @@ index eb01b8242e2dfaaead2e42b57e6e7508758e90fd..8abcfd81ad2bd6edcfa35f37d5163de3
    const {
      items: composerMenuItems,
      isLoading: isComposerMenuLoading,
-@@ -1118,6 +1124,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -1294,6 +1300,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      pullRequestProjectId,
      pullRequestRepository,
      threadPullRequests,
@@ -48,7 +57,7 @@ index eb01b8242e2dfaaead2e42b57e6e7508758e90fd..8abcfd81ad2bd6edcfa35f37d5163de3
      sideChatAvailable: props.sideChatAvailable === true,
      sideChatDisabledReason: props.sideChatDisabledReason ?? null,
      freshSessionAvailable: props.onFreshSession !== undefined,
-@@ -1873,6 +1880,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -2148,6 +2155,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
      };
    };
  
@@ -68,7 +77,7 @@ index eb01b8242e2dfaaead2e42b57e6e7508758e90fd..8abcfd81ad2bd6edcfa35f37d5163de3
    const { onUsageLimitsCommand } = props;
    const onSelectComposerItem = (item: ComposerCommandItem) => {
      if (composerSelectLockRef.current) return;
-@@ -1899,6 +1919,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -2174,6 +2194,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
        return;
      }
      if (item.type === "slash-command") {
@@ -79,7 +88,7 @@ index eb01b8242e2dfaaead2e42b57e6e7508758e90fd..8abcfd81ad2bd6edcfa35f37d5163de3
        if (item.command === "model") {
          const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
            expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
-@@ -1910,6 +1934,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -2185,6 +2209,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
          }
          return;
        }
@@ -97,7 +106,7 @@ index eb01b8242e2dfaaead2e42b57e6e7508758e90fd..8abcfd81ad2bd6edcfa35f37d5163de3
        if (item.command === "clear") {
          const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
            expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
-@@ -2122,6 +2157,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -2464,6 +2499,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
        event?.preventDefault();
        return false;
      }
@@ -111,36 +120,35 @@ index eb01b8242e2dfaaead2e42b57e6e7508758e90fd..8abcfd81ad2bd6edcfa35f37d5163de3
 +      if (addChipAction) return invokeAddChip(0, text.length, text);
 +      toastManager.add({
 +        type: "warning",
-+        title: "Could not open Add chip",
-+        description: "Open a project thread with an available agent.",
++        title: resolveMessage(msg("Could not open Add chip")),
++        description: resolveMessage(msg("Open a project thread with an available agent.")),
 +      });
 +      return false;
 +    }
-     // A send while a pasted image is still compressing would strand that image:
-     // the turn snapshot wouldn't include it, and it would surface in the *next*
-     // draft instead.
-@@ -3405,7 +3455,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+     if (composerSendHeld) {
+       event?.preventDefault();
+       return false;
+@@ -4033,7 +4083,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                    ) : showProviderUnavailable ? (
-                     "Enable a provider in Settings"
+                     gt`Enable a provider in Settings`
                    ) : (
--                    "Ask anything..."
-+                    `Ask anything...${addChipHint}`
+-                    gt`Ask anything...`
++                    gt`Ask anything...` + addChipHint
                    )}
                  </button>
                  {collapsedComposerImagePreviews}
-@@ -3589,7 +3639,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
-                             ? "Choose a project above to start a thread"
+@@ -4230,7 +4280,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+                             ? gt`Choose a project above to start a thread`
                              : showProviderUnavailable
-                               ? "Enable a provider in Settings to send a message"
--                              : (offeredPromptSuggestion ?? DEFAULT_COMPOSER_PLACEHOLDER)
+                               ? gt`Enable a provider in Settings to send a message`
+-                              : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
 +                              : (offeredPromptSuggestion ??
-+                                (addChipHint
-+                                  ? `${DEFAULT_COMPOSER_PLACEHOLDER}.${addChipHint}`
-+                                  : DEFAULT_COMPOSER_PLACEHOLDER))
++                                m(DEFAULT_COMPOSER_PLACEHOLDER) +
++                                  (addChipHint ? "." + addChipHint : ""))
                      }
                      placeholderSuffix={
                        offeredPromptSuggestion !== null ? (
-@@ -3656,8 +3709,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
+@@ -4315,8 +4367,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                      "hidden sm:flex",
                  )}
                >
@@ -154,7 +162,7 @@ index eb01b8242e2dfaaead2e42b57e6e7508758e90fd..8abcfd81ad2bd6edcfa35f37d5163de3
 +                        type="button"
 +                        variant="ghost"
 +                        size="icon-sm"
-+                        aria-label="Add chip"
++                        aria-label={resolveMessage(msg("Add chip"))}
 +                        onPointerDown={(event) => event.preventDefault()}
 +                        onClick={addChipAction}
 +                      >

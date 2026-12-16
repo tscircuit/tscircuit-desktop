@@ -1,16 +1,17 @@
 Register both the native KiCad picker and CircuitHub service with the trusted desktop IPC handlers.
 
 diff --git a/apps/desktop/src/ipc/DesktopIpcHandlers.ts b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
-index 9f2f68be615204bf2ffda87771833b445a6798d8..17248be312c5f8f8debc7299bc3444ed192303ab 100644
+index 0326af51dbad2b0ebe804c9d2f400a0d04682a9c..0f2f981e030b9c3c59236c79044ebe2830da13e6 100644
 --- a/apps/desktop/src/ipc/DesktopIpcHandlers.ts
 +++ b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
-@@ -1,3 +1,5 @@
+@@ -1,4 +1,6 @@
+ import { startFileDrag } from "./methods/fileDrag.ts";
 +import { pickAltiumFile, pickKiCadFile } from "../tscircuit/pickNativeDesignFile.ts";
 +import { installCircuithub } from "../tscircuit/circuithub/ipc.ts";
  import * as Effect from "effect/Effect";
  
  import { receiveProviderAuthCallback, cancelProviderAuthCallback } from "./methods/providerAuth.ts";
-@@ -88,6 +90,7 @@ import {
+@@ -98,6 +100,7 @@ import {
  export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers")(function* () {
    const ipc = yield* DesktopIpc.DesktopIpc;
    yield* installNotificationBadge();
@@ -18,12 +19,12 @@ index 9f2f68be615204bf2ffda87771833b445a6798d8..17248be312c5f8f8debc7299bc3444ed
    yield* PreviewIpc.installPreviewEventForwarding();
  
    yield* ipc.handle(AppActivationIpc.setReady);
-@@ -144,6 +147,8 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
+@@ -158,6 +161,8 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
    yield* ipc.handle(setWslDistro);
    yield* ipc.handle(setWslOnly);
  
 +  yield* ipc.handle(pickKiCadFile);
 +  yield* ipc.handle(pickAltiumFile);
    yield* ipc.handle(pickFolder);
+   yield* ipc.handle(toLocalBackendPath);
    yield* ipc.handle(pickProjectFavicon);
-   yield* ipc.handle(pickThemeFiles);

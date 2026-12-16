@@ -1,28 +1,28 @@
 Lists the Desktop commands for opening native designs, ordering a board, requesting a chip, and reporting an autorouter bug.
 
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index 68049f1f8430ec417c2f25df8d64b26f8f6f10c3..41ae667255b067158277fe5959efd7ba9ca82da4 100644
+index 64b3c91863d5acb1a7c65a624f8e3953dc9fbdfc..3577e7436e095f458064c4616c5b14d41d1fb003 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
-@@ -247,6 +247,9 @@ import {
- } from "./CommandPaletteAddProject";
- import { useCommandPaletteThreadItems } from "./CommandPaletteThreadItems";
+@@ -266,6 +266,9 @@ import {
+ } from "./CommandPaletteThreadItems";
+ import { useCommandPaletteSettingsItems } from "./CommandPaletteSettingsItems";
  import { useCommandPaletteThemeItems } from "./CommandPaletteThemeItems";
 +import { useAutorouterReportItem } from "../tscircuit/autorouterReportCommand";
 +import { dispatchMenuAction } from "../shortcuts/dispatcher";
 +import { orderPaletteItem } from "../tscircuit/orderCommands";
  import {
-   CommandPaletteVirtualizedResults,
-   scrollCommandPaletteRowIntoView,
-@@ -517,6 +520,7 @@ function OpenCommandPaletteDialog(props: {
-   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-   const providersByEnvironment = useEnvironmentProviders();
-   const { changeThemeItem, changeAppearanceItem, themeEditorItem } = useCommandPaletteThemeItems();
+   PORT_FORWARD_GROUP_PREFIX,
+   useCommandPalettePortForwardItem,
+@@ -594,6 +597,7 @@ function OpenCommandPaletteDialog(props: {
+     activeThread: activeThread ?? null,
+     query: deferredQuery,
+   });
 +  const autorouterReportItem = useAutorouterReportItem();
    const currentView = viewStack.at(-1)?.view ?? null;
    const threadSearchQuery = currentView === null && !isActionsOnly ? deferredQuery : "";
    const [browseGeneration, setBrowseGeneration] = useState(0);
-@@ -1348,6 +1352,11 @@ function OpenCommandPaletteDialog(props: {
+@@ -1529,6 +1533,11 @@ function OpenCommandPaletteDialog(props: {
      });
    }
  
@@ -34,7 +34,7 @@ index 68049f1f8430ec417c2f25df8d64b26f8f6f10c3..41ae667255b067158277fe5959efd7ba
    if (activeThreadKey !== null && supportsThreadFind) {
      actionItems.push({
        kind: "action",
-@@ -1591,6 +1600,26 @@ function OpenCommandPaletteDialog(props: {
+@@ -1781,6 +1790,26 @@ function OpenCommandPaletteDialog(props: {
      },
    };
    actionItems.push(addProjectAction);
@@ -42,7 +42,7 @@ index 68049f1f8430ec417c2f25df8d64b26f8f6f10c3..41ae667255b067158277fe5959efd7ba
 +    actionItems.push({
 +      kind: "action",
 +      value: "action:open-altium-file",
-+      title: "Open Altium File",
++      title: gt`Open Altium File`,
 +      searchTerms: ["Altium Designer", "PcbDoc", "SchDoc", "PrjPcb", "PCB", "schematic"],
 +      icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
 +      run: async () => dispatchMenuAction("open-altium-file"),
@@ -52,7 +52,7 @@ index 68049f1f8430ec417c2f25df8d64b26f8f6f10c3..41ae667255b067158277fe5959efd7ba
 +    actionItems.push({
 +      kind: "action",
 +      value: "action:open-kicad-file",
-+      title: "Open KiCad File",
++      title: gt`Open KiCad File`,
 +      searchTerms: ["KiCad", "PCB", "schematic", "footprint", "symbol library"],
 +      icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
 +      run: async () => dispatchMenuAction("open-kicad-file"),

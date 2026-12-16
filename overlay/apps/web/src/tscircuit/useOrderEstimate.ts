@@ -1,3 +1,5 @@
+import { m } from "~/i18n/messages";
+import { msg } from "gt-react";
 import { useEffect, useState } from "react";
 import type { OrderRequest, OrderResponsePayload } from "./orderRequest";
 
@@ -36,7 +38,7 @@ export function useOrderEstimate<T>(input: {
           estimate === null
             ? {
                 status: "failed",
-                message: "The estimate came back in a form this app cannot read.",
+                message: m(msg("The estimate came back in a form this app cannot read.")),
               }
             : { status: "ready", estimate },
         );
@@ -44,7 +46,8 @@ export function useOrderEstimate<T>(input: {
       (cause: unknown) =>
         settle({
           status: "failed",
-          message: cause instanceof Error ? cause.message : "The estimate could not be made.",
+          message:
+            cause instanceof Error ? cause.message : m(msg("The estimate could not be made.")),
         }),
     );
     return () => {

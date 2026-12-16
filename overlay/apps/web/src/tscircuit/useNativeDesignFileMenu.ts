@@ -1,3 +1,4 @@
+import { useMessages, msg } from "gt-react";
 import {
   DESKTOP_APP_ACTIVATION_PROTOCOL_VERSION,
   DesktopAppActivationPlatform,
@@ -40,6 +41,7 @@ async function openNativeFile(
 }
 
 export function useNativeDesignFileMenu(workspace: LocalWorkspace) {
+  const resolveMessage = useMessages();
   const picking = useRef(false);
   const open = useEffectEvent((format: DesignFormat) => {
     const bridge = window.desktopBridge;
@@ -49,8 +51,11 @@ export function useNativeDesignFileMenu(workspace: LocalWorkspace) {
       .catch((error: unknown) => {
         toastManager.add({
           type: "error",
-          title: `Couldn’t open the ${format} file`,
-          description: error instanceof Error ? error.message : "The file could not be opened.",
+          title: resolveMessage(msg`Couldn’t open the ${{ format: String(format) }} file`),
+          description:
+            error instanceof Error
+              ? error.message
+              : resolveMessage(msg("The file could not be opened.")),
         });
       })
       .finally(() => {

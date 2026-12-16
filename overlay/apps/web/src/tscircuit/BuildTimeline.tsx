@@ -1,3 +1,5 @@
+import { m } from "~/i18n/messages";
+import { msg, T, useMessages } from "gt-react";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { RefObject, SyntheticEvent } from "react";
@@ -53,6 +55,7 @@ function HistoricalPreview({
   shown: boolean;
   report: (update: PreviewReport) => void;
 }) {
+  const resolveMessage = useMessages();
   const path = `timeline-${encodeURIComponent(build.id)}.circuit.json`;
   const { id: buildId, text: buildText } = build;
   const reportLoad = useEffectEvent(report);
@@ -136,7 +139,7 @@ function HistoricalPreview({
         ref={frameRef}
         src={frame.src}
         sandbox={frame.sandbox}
-        title="Saved build preview"
+        title={resolveMessage(msg("Saved build preview"))}
         className="size-full border-0"
       />
     </div>
@@ -230,8 +233,8 @@ export function useRecordTimelineBuild(input: {
       void saveTimelineBuild({ environmentId, cwd, entryFile, build }).catch(() => {
         toastManager.add({
           type: "error",
-          title: "Could not save build history",
-          description: "This keyframe is available in the current session.",
+          title: m(msg("Could not save build history")),
+          description: m(msg("This keyframe is available in the current session.")),
         });
       });
     };
@@ -260,6 +263,7 @@ export function BuildTimeline(props: {
   steps: readonly TimelineBuild[];
   screen: TimelineView;
 }) {
+  const resolveMessage = useMessages();
   const { cwd, environmentId, steps, screen } = props;
   const { open } = props;
   const [cursor, setCursor] = useState<number | null>(null);
@@ -295,8 +299,11 @@ export function BuildTimeline(props: {
   // Live uses completed snapshots too, so rebuilding cannot clear the visible board.
   const selectedPreview = previews.find((preview) => preview.build.id === selected?.id);
   const selectedStatus = selectedPreview?.status;
-  const nextShown =
-    !selected ? null : selectedPreview?.status === "ready" ? selectedPreview.slot : shown;
+  const nextShown = !selected
+    ? null
+    : selectedPreview?.status === "ready"
+      ? selectedPreview.slot
+      : shown;
   if (nextShown !== shown) setShown(nextShown);
 
   // Fill the hidden buffer, never replacing the board currently on screen.
@@ -345,11 +352,13 @@ export function BuildTimeline(props: {
             <span className="mr-auto">{selectedTime}</span>
             {selected && selectedStatus !== "ready" && (
               <span role="status">
-                {selectedStatus === "failed" ? "Build unavailable" : "Loading build…"}
+                {selectedStatus === "failed"
+                  ? resolveMessage(msg("Build unavailable"))
+                  : resolveMessage(msg("Loading build…"))}
               </span>
             )}
             <button type="button" disabled={atLive} onClick={() => setCursor(null)}>
-              Back to live
+              <T>Back to live</T>
             </button>
           </div>
           {steps.length ? (
@@ -364,7 +373,7 @@ export function BuildTimeline(props: {
                 <input
                   className={styles.slider}
                   type="range"
-                  aria-label="Scrub builds"
+                  aria-label={resolveMessage(msg("Scrub builds"))}
                   min={0}
                   max={last}
                   step="any"
@@ -385,7 +394,9 @@ export function BuildTimeline(props: {
               </div>
             </>
           ) : (
-            <p>No completed builds for this file yet.</p>
+            <p>
+              <T>No completed builds for this file yet.</T>
+            </p>
           )}
         </div>
       </div>

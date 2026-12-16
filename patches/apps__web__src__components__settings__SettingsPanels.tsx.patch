@@ -1,32 +1,31 @@
 Same correction as the welcome screen, for the privacy row in Settings: usage data is off by default in this build.
-Remove the Mobile app row because tscircuit does not ship an iOS or Android app.
 
 diff --git a/apps/web/src/components/settings/SettingsPanels.tsx b/apps/web/src/components/settings/SettingsPanels.tsx
-index 4ab1569f6e3cf7c8f88373f657390a497e419121..f20e914775eb5f83f682933366bc850fcb87174d 100644
+index 1a88972f1c437d3431c3ae93f662397b374e0234..99eb726993a285bfe42087f08d44012fa0d6afcd 100644
 --- a/apps/web/src/components/settings/SettingsPanels.tsx
 +++ b/apps/web/src/components/settings/SettingsPanels.tsx
-@@ -34,7 +34,6 @@ import * as Schema from "effect/Schema";
+@@ -39,7 +39,6 @@ import * as Schema from "effect/Schema";
  import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../../branding";
  import { AboutVersionTitle } from "./AboutVersionTitle";
  import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
 -import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
  import {
    canCheckForUpdate,
-   getDesktopUpdateButtonTooltip,
-@@ -2306,7 +2305,6 @@ export function AboutSettingsPanel() {
+   getDesktopUpdateActionError,
+@@ -2524,7 +2523,6 @@ export function AboutSettingsPanel() {
              />
            </>
          )}
 -        <MobileAppSettingsRow />
          {primaryEnvironmentId === null ? null : (
            <SettingsRow
-             {...searchableSetting("welcome-page")}
-@@ -2325,7 +2323,7 @@ export function AboutSettingsPanel() {
-           {...searchableSetting("privacy-policy")}
+             {...setting("welcome-page")}
+@@ -2543,7 +2541,7 @@ export function AboutSettingsPanel() {
+           {...setting("privacy-policy")}
            description={
              telemetryOff === undefined
--              ? "How we handle your data, including the anonymous usage data tscircuit desktop collects."
-+              ? "What this app sends from your computer. Usage data is off unless you turn it on."
-               : `How we handle your data. ${telemetryOff}`
+-              ? gt`How we handle your data, including the pseudonymous product usage data tscircuit desktop collects.`
++              ? gt`What this app sends from your computer. Usage data is off unless you turn it on.`
+               : gt`How we handle your data. ${{ telemetryOff }}`
            }
            control={

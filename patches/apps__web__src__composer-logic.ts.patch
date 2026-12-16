@@ -1,11 +1,11 @@
 Adds /order and /chip to the desktop composer's built-in commands.
 
 diff --git a/apps/web/src/composer-logic.ts b/apps/web/src/composer-logic.ts
-index 37fef411897fcb339148421be0e3504166aae1da..a40817ef79d225944d4843bacedbb1d6579416b3 100644
+index 1b3a16fd3154e71ef42c4a7db89c2f760c4dbbaf..68c6f39da07fa19a8438c5e1e4e5c361a5ca12b7 100644
 --- a/apps/web/src/composer-logic.ts
 +++ b/apps/web/src/composer-logic.ts
-@@ -18,7 +18,7 @@ import {
- import { resolveShortcutCommand, type ShortcutEventLike } from "./keybindings";
+@@ -26,7 +26,7 @@ import {
+ } from "./keybindings";
  
  export type ComposerTriggerKind = "path" | "pull-request" | "slash-command" | "skill";
 -export type ComposerSlashCommand = "model" | "side" | "btw" | "clear";

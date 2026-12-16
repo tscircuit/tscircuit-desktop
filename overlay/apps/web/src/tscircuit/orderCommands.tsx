@@ -1,3 +1,5 @@
+import { m } from "~/i18n/messages";
+import { msg } from "gt-react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { ShoppingCart } from "lucide-react";
 
@@ -10,7 +12,7 @@ export const ORDER_SLASH_COMMAND_ITEM = {
   type: "slash-command",
   command: "order",
   label: "/order",
-  description: "Get the files and a price to have a board made",
+  description: m(msg("Get the files and a price to have a board made")),
 } as const;
 
 /** "Order board" in the command palette. */
@@ -28,7 +30,7 @@ export const orderPaletteItem = (threadRef: ScopedThreadRef): CommandPaletteActi
     "jlcpcb",
     "circuithub",
   ],
-  title: "Order board",
+  title: m(msg("Order board")),
   icon: <ShoppingCart className={ITEM_ICON_CLASS} />,
   run: async () => {
     openOrderPane(threadRef);

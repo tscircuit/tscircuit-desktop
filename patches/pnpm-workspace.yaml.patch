@@ -1,10 +1,10 @@
 Supplies missing KiCad runtime imports and keeps only the runtime dependencies needed by the bundled Altium converter.
 
 diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
-index c93a9b4ad7f4979e6d156ce366ec8e3623ae3916..7a7387e34ebb03e2332e8eff7df2068135ab5039 100644
+index a4fb2fe4c9698211ad85ae04456765362192bee9..5800a0c43000e3ad50d32ebdff10428b07f29fa3 100644
 --- a/pnpm-workspace.yaml
 +++ b/pnpm-workspace.yaml
-@@ -99,6 +99,17 @@ catalog:
+@@ -103,6 +103,17 @@ catalog:
    unified: 11.0.5
  
  overrides:
@@ -22,7 +22,7 @@ index c93a9b4ad7f4979e6d156ce366ec8e3623ae3916..7a7387e34ebb03e2332e8eff7df20681
    # Pin every patched package, including transitive dependencies, so lockfile-free
    # release installs cannot drift past the patch. Update these with patchedDependencies.
    react-native-image-viewing: 0.2.2
-@@ -213,6 +224,15 @@ overrides:
+@@ -222,6 +233,15 @@ overrides:
    "@vercel/config>zod": 4.6.7
  
  packageExtensions:
@@ -37,11 +37,11 @@ index c93a9b4ad7f4979e6d156ce366ec8e3623ae3916..7a7387e34ebb03e2332e8eff7df20681
 +      zod: ^3.25.76
    "@clerk/expo@*":
      dependencies:
-       "@expo/config-plugins": 58.0.12
-@@ -323,3 +343,6 @@ minimumReleaseAgeExclude:
-   - "@anthropic-ai/claude-agent-sdk@0.3.321"
-   - "@pierre/diffs@1.7.0-beta.3"
-   - "@pierre/highlights@0.5.0"
+       "@expo/config-plugins": 58.0.13
+@@ -414,3 +434,6 @@ minimumReleaseAgeExclude:
+   - gt-react-native@12.0.0-samsara.15
+   - gt-react@12.0.0-samsara.15
+   - gt@3.0.0-samsara.16
 +  - "@tscircuit/circuit-json-util@0.0.137"
 +  - circuit-json@0.0.564
 +  - kicad-to-circuit-json@0.0.155

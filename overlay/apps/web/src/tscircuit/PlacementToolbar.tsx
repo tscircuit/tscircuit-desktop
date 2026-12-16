@@ -1,3 +1,4 @@
+import { msg, useMessages, T } from "gt-react";
 import {
   EllipsisIcon,
   HandIcon,
@@ -14,11 +15,11 @@ import { Button } from "~/components/ui/button";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "~/components/ui/menu";
 
 const modes = [
-  { id: "select", label: "Select", shortcut: "B", Icon: SquareDashedMousePointerIcon },
-  { id: "pan", label: "Pan", shortcut: "Q", Icon: HandIcon },
-  { id: "move", label: "Move", shortcut: "W", Icon: MoveIcon },
-  { id: "rotate", label: "Rotate", shortcut: "E", Icon: RotateCwIcon },
-  { id: "outline", label: "Edit board outline", Icon: ScanIcon },
+  { id: "select", label: msg("Select"), shortcut: "B", Icon: SquareDashedMousePointerIcon },
+  { id: "pan", label: msg("Pan"), shortcut: "Q", Icon: HandIcon },
+  { id: "move", label: msg("Move"), shortcut: "W", Icon: MoveIcon },
+  { id: "rotate", label: msg("Rotate"), shortcut: "E", Icon: RotateCwIcon },
+  { id: "outline", label: msg("Edit board outline"), Icon: ScanIcon },
 ] as const;
 
 export type PlacementMode = (typeof modes)[number]["id"];
@@ -33,20 +34,20 @@ export interface PlacementControls {
 
 const moreTools = [
   [
-    { id: "frame-selection", label: "Frame selected", needsSelection: true },
-    { id: "fit", label: "Frame all" },
-    { id: "part-search", label: "Find component" },
-    { id: "select-all", label: "Select all on this side" },
-    { id: "select-none", label: "Clear selection", needsSelection: true },
+    { id: "frame-selection", label: msg("Frame selected"), needsSelection: true },
+    { id: "fit", label: msg("Frame all") },
+    { id: "part-search", label: msg("Find component") },
+    { id: "select-all", label: msg("Select all on this side") },
+    { id: "select-none", label: msg("Clear selection"), needsSelection: true },
   ],
   [
-    { id: "pivot", label: "Toggle handle position" },
-    { id: "precision", label: "Transform…", needsSelection: true },
-    { id: "rotate-selection", label: "Rotate by angle…", needsSelection: true },
-    { id: "flip-selection", label: "Flip board side", needsSelection: true },
-    { id: "design-board-size", label: "Edit board…" },
-    { id: "design-reset", label: "Reset preview" },
-    { id: "help", label: "Controls and shortcuts" },
+    { id: "pivot", label: msg("Toggle handle position") },
+    { id: "precision", label: msg("Transform…"), needsSelection: true },
+    { id: "rotate-selection", label: msg("Rotate by angle…"), needsSelection: true },
+    { id: "flip-selection", label: msg("Flip board side"), needsSelection: true },
+    { id: "design-board-size", label: msg("Edit board…") },
+    { id: "design-reset", label: msg("Reset preview") },
+    { id: "help", label: msg("Controls and shortcuts") },
   ],
 ] as const;
 
@@ -63,21 +64,22 @@ export function PlacementToolbar({
   runTool: (control: string) => void;
   sendPrompt: () => void;
 }) {
+  const resolveMessage = useMessages();
   // Let the menu finish handling the click before the editor takes focus.
   const runMenuTool = (id: string) => queueMicrotask(() => runTool(id));
 
   return (
     <div
       role="group"
-      aria-label="Placement tools"
+      aria-label={resolveMessage(msg("Placement tools"))}
       className="flex h-9 shrink-0 items-center gap-2 border-border/60 border-b bg-background px-2"
     >
       <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
         <Button
           size="icon-xs"
           variant="ghost"
-          aria-label="Undo"
-          title="Undo"
+          aria-label={resolveMessage(msg("Undo"))}
+          title={resolveMessage(msg("Undo"))}
           disabled={!controls.canUndo}
           onClick={() => runTool("undo")}
         >
@@ -86,8 +88,8 @@ export function PlacementToolbar({
         <Button
           size="icon-xs"
           variant="ghost"
-          aria-label="Redo"
-          title="Redo"
+          aria-label={resolveMessage(msg("Redo"))}
+          title={resolveMessage(msg("Redo"))}
           disabled={!controls.canRedo}
           onClick={() => runTool("redo")}
         >
@@ -99,9 +101,13 @@ export function PlacementToolbar({
             key={id}
             size="icon-xs"
             variant={controls.mode === id ? "secondary" : "ghost"}
-            aria-label={label}
+            aria-label={resolveMessage(label)}
             aria-pressed={controls.mode === id}
-            title={"shortcut" in mode ? `${label} (${mode.shortcut})` : label}
+            title={
+              "shortcut" in mode
+                ? `${resolveMessage(label)} (${mode.shortcut})`
+                : resolveMessage(label)
+            }
             disabled={!controls.ready}
             onClick={() => runTool(id === "select" ? id : `design-mode-${id}`)}
           >
@@ -114,8 +120,8 @@ export function PlacementToolbar({
               <Button
                 size="icon-xs"
                 variant="ghost"
-                aria-label="More placement tools"
-                title="More placement tools"
+                aria-label={resolveMessage(msg("More placement tools"))}
+                title={resolveMessage(msg("More placement tools"))}
                 disabled={!controls.ready}
               >
                 <EllipsisIcon aria-hidden />
@@ -129,7 +135,7 @@ export function PlacementToolbar({
                 disabled={"needsSelection" in tool && !controls.hasSelection}
                 onClick={() => runMenuTool(tool.id)}
               >
-                {tool.label}
+                {resolveMessage(tool.label)}
               </MenuItem>
             ))}
             <MenuSeparator />
@@ -139,7 +145,7 @@ export function PlacementToolbar({
                 disabled={"needsSelection" in tool && !controls.hasSelection}
                 onClick={() => runMenuTool(tool.id)}
               >
-                {tool.label}
+                {resolveMessage(tool.label)}
               </MenuItem>
             ))}
           </MenuPopup>
@@ -149,11 +155,15 @@ export function PlacementToolbar({
         size="xs"
         variant="outline"
         disabled={!canSend}
-        title={copyOnly ? "Copy placement prompt" : "Add the prompt to the chat draft"}
+        title={
+          copyOnly
+            ? resolveMessage(msg("Copy placement prompt"))
+            : resolveMessage(msg("Add the prompt to the chat draft"))
+        }
         onClick={sendPrompt}
       >
         <SendIcon aria-hidden />
-        Send prompt
+        <T>Send prompt</T>
       </Button>
     </div>
   );

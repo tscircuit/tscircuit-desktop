@@ -1,22 +1,35 @@
 Shows "tscircuit desktop" on full-page screens (sign-in, errors) in place of the T3 logo and "Code".
 
 diff --git a/apps/web/src/components/ui/standalone-page.tsx b/apps/web/src/components/ui/standalone-page.tsx
-index 3eaec9e231fa99f167b7a2af123ffbef4d188acf..a5656c638792a74ab05411de4247719737eb8bd1 100644
+index 8e3d1ef1f5c1abac8fb8e78743512a25cca0700e..ede849532e23d2f5c8888f54e77e36c0d47ec6e7 100644
 --- a/apps/web/src/components/ui/standalone-page.tsx
 +++ b/apps/web/src/components/ui/standalone-page.tsx
-@@ -1,6 +1,5 @@
+@@ -1,7 +1,6 @@
++import { useMessages, msg } from "gt-react";
  import type { ReactNode } from "react";
  
 -import { T3Wordmark } from "../T3Wordmark";
- 
+-
  export function StandalonePage({ children }: { readonly children: ReactNode }) {
    return (
-@@ -24,8 +23,8 @@ export function StandalonePageHeader({
+     // The page owns scrolling because root cannot scroll; safe centering keeps oversized cards top-aligned.
+@@ -20,13 +19,17 @@ export function StandalonePageHeader({
+   readonly title: ReactNode;
+   readonly description: ReactNode;
+ }) {
++  const resolveMessage = useMessages();
+   return (
      <>
        <div className="flex items-baseline justify-between gap-3 text-muted-foreground">
-         <span className="flex items-baseline gap-1.5" role="img" aria-label="tscircuit desktop">
+-        <span className="flex items-baseline gap-1.5" role="img" aria-label="tscircuit desktop">
 -          <T3Wordmark className="h-3 w-auto shrink-0 text-foreground" aria-hidden />
+-          {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
 -          <span className="text-lg font-medium tracking-tight">Code</span>
++        <span
++          className="flex items-baseline gap-1.5"
++          role="img"
++          aria-label={resolveMessage(msg("tscircuit desktop"))}
++        >
 +          <span className="text-lg font-medium tracking-tight text-foreground">tscircuit</span>
 +          <span className="text-lg font-medium tracking-tight">desktop</span>
          </span>

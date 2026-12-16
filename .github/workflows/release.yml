@@ -100,6 +100,10 @@ jobs:
       VIEWER_TSCIRCUIT_VERSION: ${{ needs.version.outputs.tscircuit }}
     steps:
       - uses: actions/checkout@v4
+      # T3's Apple Speech helper requires the macOS 26 SDK; macos-15 defaults to Xcode 16.
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
       - uses: actions/setup-node@v4
         with:
           node-version: 24

@@ -13,16 +13,16 @@ const CACHE_DIR_LINE = /^updaterCacheDirName: .*$/m;
 module.exports = async (context) => {
   await prepareServerCompileCache(context);
 
-  const feedPath = path.join(
-    context.packager.getResourcesDir(context.appOutDir),
-    "app-update.yml",
-  );
+  const feedPath = path.join(context.packager.getResourcesDir(context.appOutDir), "app-update.yml");
   // A build without an update feed has no such file.
   if (!fs.existsSync(feedPath)) return;
   const feed = fs.readFileSync(feedPath, "utf8");
   if (!CACHE_DIR_LINE.test(feed)) {
     throw new Error(`No updaterCacheDirName to replace in ${feedPath}`);
   }
-  fs.writeFileSync(feedPath, feed.replace(CACHE_DIR_LINE, `updaterCacheDirName: ${UPDATER_CACHE_DIR}`));
+  fs.writeFileSync(
+    feedPath,
+    feed.replace(CACHE_DIR_LINE, `updaterCacheDirName: ${UPDATER_CACHE_DIR}`),
+  );
   console.log(`[tscircuit-after-pack] Updater cache folder: ${UPDATER_CACHE_DIR}`);
 };

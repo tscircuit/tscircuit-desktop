@@ -1,19 +1,19 @@
 Opens a selected KiCad file in a local chat in the file’s own folder.
 
 diff --git a/apps/web/src/hooks/useOpenLocalWorkspace.ts b/apps/web/src/hooks/useOpenLocalWorkspace.ts
-index 626dd5e1ef25c1c491026f20db5d14cef05393a9..7a347921b7cbe0e0fbd0661fe780c7bf1d08626e 100644
+index a2b69e7cf571994f1ade902fda28fae2a47afe8a..3ea390c02d4166e4cdd26ac2ab287fdcb921c409 100644
 --- a/apps/web/src/hooks/useOpenLocalWorkspace.ts
 +++ b/apps/web/src/hooks/useOpenLocalWorkspace.ts
-@@ -6,6 +6,7 @@ import {
- import type { DesktopAppActivationRequest } from "@t3tools/contracts";
+@@ -9,6 +9,7 @@ import { msg } from "gt-react";
  
  import { handleDesktopAppActivationRequest } from "../desktopAppActivation";
+ import { m } from "../i18n/messages";
 +import { useRightPanelStore } from "../rightPanelStore";
  import { newProjectId } from "../lib/utils";
  import { readProjects, waitForProject } from "../state/entities";
- import { usePrimaryEnvironment } from "../state/environments";
-@@ -37,7 +38,7 @@ export function useOpenLocalWorkspace() {
-     primaryEnvironment.serverConfig !== null &&
+ import { useEnvironment } from "../state/environments";
+@@ -39,7 +40,7 @@ export function useOpenLocalWorkspace() {
+     localEnvironment.serverConfig !== null &&
      shellHasSnapshot;
  
 -  const open = (request: DesktopAppActivationRequest) =>
@@ -21,17 +21,7 @@ index 626dd5e1ef25c1c491026f20db5d14cef05393a9..7a347921b7cbe0e0fbd0661fe780c7bf
      handleDesktopAppActivationRequest(request, {
        getTarget: () => {
          if (
-@@ -70,14 +71,16 @@ export function useOpenLocalWorkspace() {
-         });
-         if (result._tag === "Failure") {
-           const error = squashAtomCommandFailure(result);
--          throw error instanceof Error ? error : new Error("tscircuit desktop could not add the project.");
-+          throw error instanceof Error
-+            ? error
-+            : new Error("tscircuit desktop could not add the project.");
-         }
-         return projectId;
-       },
+@@ -81,7 +82,7 @@ export function useOpenLocalWorkspace() {
        waitForProject: async (projectRef) => {
          await waitForProject(projectRef);
        },
@@ -40,9 +30,9 @@ index 626dd5e1ef25c1c491026f20db5d14cef05393a9..7a347921b7cbe0e0fbd0661fe780c7bf
          const project = readProjects().find(
            (candidate) =>
              candidate.environmentId === projectRef.environmentId &&
-@@ -90,7 +93,21 @@ export function useOpenLocalWorkspace() {
+@@ -94,7 +95,21 @@ export function useOpenLocalWorkspace() {
              input: { projectId: projectRef.projectId, archived: false },
-           }).then((result) => reportProjectFailure("Failed to unarchive project", result));
+           }).then((result) => reportProjectFailure(m(msg("Failed to unarchive project")), result));
          }
 -        return openThread(projectRef);
 +        if (!fileName) return openThread(projectRef);

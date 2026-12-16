@@ -1,5 +1,8 @@
+import { GTProvider } from "gt-react";
+import type { ReactNode } from "react";
+import { initializeI18n } from "../../src/i18n/initializeI18n";
 import { effectiveQuoteState } from "../../src/tscircuit/circuithubQuote";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToStaticMarkup as renderMarkup } from "react-dom/server";
 import { expect, it } from "vite-plus/test";
 import type { CircuithubQuoteResult } from "@t3tools/contracts";
 import {
@@ -7,6 +10,15 @@ import {
   quoteOrigin,
   quoteShipDates,
 } from "../../src/tscircuit/CircuithubQuoteDetails";
+
+initializeI18n();
+function renderToStaticMarkup(node: ReactNode) {
+  return renderMarkup(
+    <GTProvider locale="en" translations={{}}>
+      {node}
+    </GTProvider>,
+  );
+}
 
 type Quote = CircuithubQuoteResult["quotes"][number];
 const offer: Quote["offers"][number] = {

@@ -1,10 +1,10 @@
 Identifies the third-party licenses for the native KiCad and Altium converters and includes notices omitted from their dependency tarballs.
 
 diff --git a/third-party-licenses.config.json b/third-party-licenses.config.json
-index 66eed772bebbf701b6d5bff4a9418eb441d70be8..accad150e37a240b66cb0c77a275ab2cd11a1bc9 100644
+index 753ddfc3ed669ee9530d6f2f662a5f773dc3a800..3c28df02e47691cf909b90db65396840326f6476 100644
 --- a/third-party-licenses.config.json
 +++ b/third-party-licenses.config.json
-@@ -229,6 +229,28 @@
+@@ -241,6 +241,28 @@
      }
    ],
    "packageOverrides": [

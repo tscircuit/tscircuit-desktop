@@ -1,3 +1,5 @@
+import { m } from "~/i18n/messages";
+import { msg } from "gt-react";
 import { CircuitBoard, ShoppingCart } from "lucide-react";
 
 export function CircuitTabIcon() {
@@ -20,8 +22,8 @@ export function tscircuitSurfaceActions(
   if (!onAddTab) return [];
   return [
     {
-      label: "Circuit",
-      description: "Preview the project's tscircuit board.",
+      label: msg("Circuit"),
+      description: msg("Preview the project's tscircuit board."),
       icon: CircuitBoard,
       shortcut: "C",
       available: true,
@@ -29,8 +31,8 @@ export function tscircuitSurfaceActions(
       onClick: () => onAddTab("circuit"),
     },
     {
-      label: "Order",
-      description: "Get the files to have the board made.",
+      label: msg("Order"),
+      description: msg("Get the files to have the board made."),
       icon: ShoppingCart,
       shortcut: "O",
       available: true,
@@ -38,8 +40,8 @@ export function tscircuitSurfaceActions(
       onClick: () => onAddTab("order"),
     },
     {
-      label: "CircuitHub estimate",
-      description: "Compare estimated manufacturing costs.",
+      label: m(msg("CircuitHub estimate")),
+      description: m(msg("Compare estimated manufacturing costs.")),
       icon: ShoppingCart,
       shortcut: "",
       available: true,
@@ -48,7 +50,7 @@ export function tscircuitSurfaceActions(
     },
     {
       label: "CircuitHub",
-      description: "Compare manufacturing quotes for this board.",
+      description: msg("Compare manufacturing quotes for this board."),
       icon: ShoppingCart,
       shortcut: "",
       available: true,

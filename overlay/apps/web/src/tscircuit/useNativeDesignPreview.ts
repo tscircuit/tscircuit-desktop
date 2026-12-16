@@ -1,3 +1,5 @@
+import { m } from "~/i18n/messages";
+import { msg } from "gt-react";
 import { md5 } from "@noble/hashes/legacy";
 import { altiumExtension } from "@t3tools/shared/altium";
 import type { AltiumDocumentLink } from "./convertAltium";
@@ -130,7 +132,9 @@ export function useNativeDesignPreview(input: {
       };
       worker.onmessage = (event: MessageEvent<KiCadResult | AltiumResult>) => onResult(event.data);
       worker.onerror = (event) =>
-        onResult({ error: event.message || "The design converter could not start." });
+        onResult({
+          error: event.message || m(msg("The design converter could not start.")),
+        });
       worker.postMessage(input, input.bytes ? [input.bytes] : []);
     };
     const load = () => {

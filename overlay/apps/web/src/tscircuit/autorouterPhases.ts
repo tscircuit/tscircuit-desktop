@@ -1,3 +1,5 @@
+import { m } from "~/i18n/messages";
+import { msg } from "gt-react";
 /**
  * tscircuit desktop: the autorouting phases of the run in the viewer, as
  * public/tscircuit-viewer/frame.html reports them, and how a bug report names one.
@@ -136,7 +138,7 @@ function routedAreaDetail(preview: RoutedAreaPreview | null): string {
 
 /** "<group#12 name=".power" />" reads as "power", and "<board#40 />" as "Board". */
 function scopeName(display: string | undefined): string {
-  if (display === undefined) return "Board";
+  if (display === undefined) return m(msg("Board"));
   const name = /name="\.?([^"]+)"/.exec(display)?.[1];
   if (name !== undefined) return name;
   const kind = /^<\s*([A-Za-z]+)/.exec(display)?.[1];

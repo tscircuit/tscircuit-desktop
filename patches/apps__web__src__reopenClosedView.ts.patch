@@ -1,7 +1,7 @@
 Reopen a closed Placement tab using its board snapshot for the current session.
 
 diff --git a/apps/web/src/reopenClosedView.ts b/apps/web/src/reopenClosedView.ts
-index 899a1b223ec712af56b8e45f39400af5cfaf8401..d1fd2efdfa4163954f28b8f16fcb30f6973a34c3 100644
+index 49a94902694c99adf8ef5f633fa24747d89d11f4..3ea4c2b37811383328b44cd4b0343103db16a9a5 100644
 --- a/apps/web/src/reopenClosedView.ts
 +++ b/apps/web/src/reopenClosedView.ts
 @@ -121,6 +121,10 @@ export async function reopenClosedView(

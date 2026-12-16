@@ -1,17 +1,26 @@
 The welcome screen said the app collects anonymous usage data. In this build that is off by default (see the AnalyticsService patch), so it says so.
 
 diff --git a/apps/web/src/components/onboarding/WelcomePage.tsx b/apps/web/src/components/onboarding/WelcomePage.tsx
-index 2785b100f319c1d56d51b71d64b45ec176c65f95..64fb7af347ec2585d90299c0704310e643b1e994 100644
+index 173e3ebe0d3ee3042bf9d3f9d78f99bbf24bacf5..d7c1fe9a103476f2b17741e683ab13e656e695bd 100644
 --- a/apps/web/src/components/onboarding/WelcomePage.tsx
 +++ b/apps/web/src/components/onboarding/WelcomePage.tsx
-@@ -327,8 +327,8 @@ function TelemetryNotice({ environmentId }: { readonly environmentId: Environmen
-   const telemetryOff = managedTelemetryOffMessage(useManagedPolicy(environmentId));
-   return (
+@@ -376,7 +376,7 @@ function TelemetryNotice({ environmentId }: { readonly environmentId: Environmen
      <p className="mt-auto pt-12 text-2xs leading-relaxed text-muted-foreground/70">
--      {telemetryOff ?? "tscircuit desktop collects anonymous usage data to improve the app."}{" "}
--      {telemetryOff === undefined ? "To opt out, see the" : "See the"}{" "}
-+      {telemetryOff ?? "tscircuit desktop does not collect usage data unless you turn it on."}{" "}
-+      See the{" "}
-       <a
-         className="underline decoration-current/40 underline-offset-2 hover:text-muted-foreground"
-         href={PRIVACY_POLICY_URL}
+       {telemetryOff === undefined ? (
+         <T>
+-          tscircuit desktop collects pseudonymous product usage data to improve the app. To opt out, see the{" "}
++          tscircuit desktop does not collect usage data unless you turn it on. See the{" "}
+           <a
+             className="underline decoration-current/40 underline-offset-2 hover:text-muted-foreground"
+             href={PRIVACY_POLICY_URL}
+@@ -873,8 +873,8 @@ function FindProjectsSection({
+           </span>
+           <span className="block text-xs text-muted-foreground">
+             <T>
+-              tscircuit desktop can read your <Var>{importSourcesLabel}</Var> session history to find the
+-              folders you worked in, and their git remotes.
++              tscircuit desktop can read your <Var>{importSourcesLabel}</Var> session history to
++              find the folders you worked in, and their git remotes.
+             </T>
+           </span>
+         </span>

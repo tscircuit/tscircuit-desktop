@@ -1,0 +1,135 @@
+Verify tscircuit signing and keychain identities, and preserve the Windows 100-file budget by excluding duplicate helpers and unsupported binaries while retaining the staged bindings.
+
+diff --git a/scripts/build-desktop-artifact.test.ts b/scripts/build-desktop-artifact.test.ts
+index 6688bfd06dded4468a07b3285392f60116623f37..372118c9de76c17883617ba3fdb7b59ca080e6a0 100644
+--- a/scripts/build-desktop-artifact.test.ts
++++ b/scripts/build-desktop-artifact.test.ts
+@@ -60,6 +60,7 @@ import {
+   WindowsPackagedPayloadValidationError,
+   stageCursorSdkPlatformPackages,
+   WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT,
++  WINDOWS_FILE_EXCLUSIONS,
+   WINDOWS_SERVER_ASAR_IGNORE_GLOBS,
+   WINDOWS_SERVER_ASAR_RESOURCE,
+   WSL_RUNTIME_ARCHIVE_EXTRA_RESOURCE,
+@@ -600,7 +601,11 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+         undefined,
+       );
+ 
+-      assert.nestedPropertyVal(linux, "linux.desktop.entry.StartupWMClass", "com.tscircuit.Desktop");
++      assert.nestedPropertyVal(
++        linux,
++        "linux.desktop.entry.StartupWMClass",
++        "com.tscircuit.Desktop",
++      );
+     }),
+   );
+ 
+@@ -833,6 +838,8 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+         });
+         const sourceDir = path.join(tempDir, "server");
+         const nativeFiles = [
++          "node_modules/@yuuang/ffi-rs-win32-ia32-msvc/ffi-rs.win32-ia32-msvc.node",
++          "node_modules/@yuuang/ffi-rs-win32-x64-msvc/ffi-rs.win32-x64-msvc.node",
+           "node_modules/node-pty/prebuilds/win32-x64/conpty/OpenConsole.exe",
+           "node_modules/node-pty/prebuilds/win32-arm64/conpty/OpenConsole.exe",
+           "node_modules/node-pty/third_party/conpty/1.0.0/win10-x64/OpenConsole.exe",
+@@ -851,6 +858,18 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+         yield* packWindowsServerAsar({ sourceDir, asarPath, arch: "x64" });
+         const unpackedRoot = `${asarPath}.unpacked`;
+ 
++        assert.isFalse(
++          yield* fs.exists(path.join(unpackedRoot, "node_modules/@yuuang/ffi-rs-win32-ia32-msvc")),
++        );
++        assert.isTrue(
++          yield* fs.exists(
++            path.join(
++              unpackedRoot,
++              "node_modules/@yuuang/ffi-rs-win32-x64-msvc/ffi-rs.win32-x64-msvc.node",
++            ),
++          ),
++        );
++
+         assert.isTrue(
+           yield* fs.exists(
+             path.join(
+@@ -886,6 +905,28 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+     ),
+   );
+ 
++  it("keeps supported Windows bindings and the standalone monitor while excluding duplicate or unsupported copies", () => {
++    const excludes = (file: string) =>
++      WINDOWS_FILE_EXCLUSIONS.some((glob) => NodePath.matchesGlob(file, glob.slice(1)));
++    for (const file of [
++      "apps/desktop/resources/resource-monitor/t3-resource-monitor.exe",
++      "apps/desktop/prod-resources/resource-monitor/t3-resource-monitor.exe",
++      "node_modules/@napi-rs/keyring-win32-x64-msvc/keyring.win32-x64-msvc.node",
++      "node_modules/@clerk/electron-passkeys-win32-x64-msvc/electron-passkeys.win32-x64-msvc.node",
++      "node_modules/@yuuang/ffi-rs-win32-ia32-msvc/ffi-rs.win32-ia32-msvc.node",
++    ])
++      assert.isTrue(excludes(file), file);
++    for (const file of [
++      "resources/resource-monitor/t3-resource-monitor.exe",
++      "node_modules/@napi-rs/keyring/index.js",
++      "node_modules/@napi-rs/keyring/keyring.win32-x64-msvc.node",
++      "node_modules/@clerk/electron-passkeys/index.js",
++      "node_modules/@clerk/electron-passkeys/electron-passkeys.win32-x64-msvc.node",
++      "node_modules/@yuuang/ffi-rs-win32-x64-msvc/ffi-rs.win32-x64-msvc.node",
++    ])
++      assert.isFalse(excludes(file), file);
++  });
++
+   it.effect("reports missing Windows toolchain capabilities before building", () =>
+     Effect.scoped(
+       Effect.gen(function* () {
+@@ -1561,9 +1602,12 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+       Effect.gen(function* () {
+         const fs = yield* FileSystem.FileSystem;
+         const stageDistDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-mac-payload-test-" });
+-        yield* fs.makeDirectory(`${stageDistDir}/mac-arm64/tscircuit desktop.app/Contents/Resources`, {
+-          recursive: true,
+-        });
++        yield* fs.makeDirectory(
++          `${stageDistDir}/mac-arm64/tscircuit desktop.app/Contents/Resources`,
++          {
++            recursive: true,
++          },
++        );
+         const error = yield* validateMacPackagedPayload({ stageDistDir }).pipe(Effect.flip);
+ 
+         assert.instanceOf(error, BundleNotSelfContainedError);
+@@ -1722,7 +1766,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+     );
+     assert.match(
+       entitlements,
+-      /<key>keychain-access-groups<\/key>\s*<array>\s*<string>ABC1234567\.com\.t3tools\.t3code\.webauthn<\/string>\s*<\/array>/u,
++      /<key>keychain-access-groups<\/key>\s*<array>\s*<string>ABC1234567\.com\.tscircuit\.desktop\.webauthn<\/string>\s*<\/array>/u,
+     );
+     assert.match(
+       entitlements,
+@@ -1784,7 +1828,10 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+     });
+     assert.instanceOf(invalidPublishableKeyError, InvalidMacPasskeyPublishableKeyError);
+     assert.ok(invalidPublishableKeyError.cause);
+-    assert.equal(invalidPublishableKeyError.message, "TSCIRCUIT_DESKTOP_CLERK_PUBLISHABLE_KEY is invalid.");
++    assert.equal(
++      invalidPublishableKeyError.message,
++      "TSCIRCUIT_DESKTOP_CLERK_PUBLISHABLE_KEY is invalid.",
++    );
+     assert.notProperty(invalidPublishableKeyError, "publishableKey");
+     assert.notInclude(invalidPublishableKeyError.message, "pk_test_%");
+   });
+@@ -1809,8 +1856,11 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+         );
+ 
+       const onWindows = yield* signedWinConfig("win32");
+-      assert.equal((onWindows.azureSignOptions as Record<string, unknown>).publisherName, "T3");
+-      assert.notProperty(onWindows, "signtoolOptions");
++      assert.notProperty(onWindows, "azureSignOptions");
++      const windowsSigning = onWindows.signtoolOptions as Record<string, unknown>;
++      assert.match(windowsSigning.sign as string, /scripts[\\/]tscircuit-windows[\\/]sign\.cjs$/);
++      assert.deepStrictEqual(windowsSigning.publisherName, ["tscircuit Inc"]);
++      assert.deepStrictEqual(windowsSigning.signingHashAlgorithms, ["sha256"]);
+ 
+       const onLinux = yield* signedWinConfig("linux");
+       assert.notProperty(onLinux, "azureSignOptions");

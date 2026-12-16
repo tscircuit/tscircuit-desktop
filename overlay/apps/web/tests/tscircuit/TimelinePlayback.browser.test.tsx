@@ -81,7 +81,9 @@ it.each(["pcb", "schematic"] as const)(
       </div>,
       { router: false },
     );
-    const slider = rendered.getByRole("slider", { name: "Scrub builds" }).element() as HTMLInputElement;
+    const slider = rendered
+      .getByRole("slider", { name: "Scrub builds" })
+      .element() as HTMLInputElement;
     expect(rendered.container.querySelector('[data-build-id="playback:23"]')).not.toBeNull();
     const seenFrames = new Set<HTMLIFrameElement>();
     for (const index of [22, 21, 12, 0, 18, 3, 23, 5, 22, 0]) {
@@ -164,6 +166,8 @@ it.each(["pcb", "schematic"] as const)(
     );
     expect(visible()?.dataset.buildId).toBe("playback:24");
     await vi.waitFor(() => expect(visible()?.dataset.buildId).toBe("playback:25"));
-    expect(rendered.container.querySelectorAll('iframe[title="Saved build preview"]')).toHaveLength(2);
+    expect(rendered.container.querySelectorAll('iframe[title="Saved build preview"]')).toHaveLength(
+      2,
+    );
   },
 );

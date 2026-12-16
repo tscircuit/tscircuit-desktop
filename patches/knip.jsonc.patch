@@ -1,17 +1,16 @@
 The isolated circuit viewer loads the bundled CLI estimator through a classic script tag.
 
 diff --git a/knip.jsonc b/knip.jsonc
-index e3589f643c3259fac880e60fb4b13b9af3c95d39..f5546856503f0c0e731127af3de8191853603af2 100644
+index fbedb30d6d3c0efc0c9b210692c3faca8598a576..ed614f0076d3c7904f13dec1cf1a9e2e689455ee 100644
 --- a/knip.jsonc
 +++ b/knip.jsonc
-@@ -100,8 +100,12 @@
-     },
+@@ -105,7 +105,12 @@
      "apps/web": {
        // Worktree setup (scripts/setup-worktree.ts) runs this directly, and evidence
--      // fixtures run under node.
--      "entry": ["scripts/warm-dep-cache.ts", "test/fixtures/**/*.mjs"],
-+      // fixtures run under node. The isolated viewer loads its estimator through a classic script tag.
+       // fixtures run under node.
+-      "entry": ["src/epubPreviewMain.tsx!", "scripts/warm-dep-cache.ts", "test/fixtures/**/*.mjs"],
 +      "entry": [
++        "src/epubPreviewMain.tsx!",
 +        "scripts/warm-dep-cache.ts",
 +        "test/fixtures/**/*.mjs",
 +        "public/tscircuit-viewer/circuithub-estimate.js!",

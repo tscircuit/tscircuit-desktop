@@ -1,19 +1,74 @@
 Remove the Mobile app entry from Settings search because the row is unavailable in tscircuit desktop.
 
 diff --git a/apps/web/src/components/settings/settingsSearch.ts b/apps/web/src/components/settings/settingsSearch.ts
-index c034d37863a30e3768df4427aebe801478fa54a6..9bfbfb67017c2e748f55c4279aec830fd83211fb 100644
+index c567c6d89882e2729499a7772749a240e3045fdb..60e749ca6f24609876de53c5cdf61bbf8750a9da 100644
 --- a/apps/web/src/components/settings/settingsSearch.ts
 +++ b/apps/web/src/components/settings/settingsSearch.ts
-@@ -887,12 +887,6 @@ export const SETTINGS_SEARCH_ITEMS = [
-     searchTerms: ["cli terminal shell path install command line"],
+@@ -569,7 +569,9 @@ export const SETTINGS_SEARCH_ITEMS = [
+     title: msg("Guest links"),
+     to: "/settings/labs",
+     scope: "environment",
+-    searchTerms: [msg("beta share guest invite link teammate watch tscircuit-desktop connect tunnel")],
++    searchTerms: [
++      msg("beta share guest invite link teammate watch tscircuit-desktop connect tunnel"),
++    ],
+   },
+   {
+     id: "linked-environments-beta",
+@@ -918,7 +920,9 @@ export const SETTINGS_SEARCH_ITEMS = [
+     title: msg("Submodules"),
+     to: "/settings/worktrees",
+     scope: "project-defaults",
+-    searchTerms: [msg("git submodule init recursive top-level none worktree tscircuit-desktop.json")],
++    searchTerms: [
++      msg("git submodule init recursive top-level none worktree tscircuit-desktop.json"),
++    ],
+   },
+   {
+     id: "start-from-origin",
+@@ -1006,12 +1010,6 @@ export const SETTINGS_SEARCH_ITEMS = [
+     searchTerms: [msg("cli terminal shell path install command line")],
      desktopOnly: true,
    },
 -  {
 -    id: "mobile-app",
--    title: "Mobile app",
+-    title: msg("Mobile app"),
 -    to: "/settings/about",
--    searchTerms: ["phone tablet iPhone iPad iOS Android App Store Google Play QR"],
+-    searchTerms: [msg("phone tablet iPhone iPad iOS Android App Store Google Play QR")],
 -  },
    {
      id: "welcome-page",
-     title: "Welcome page",
+     title: msg("Welcome page"),
+@@ -1387,7 +1385,9 @@ export const SETTINGS_SEARCH_ITEMS = [
+     title: msg("Actions"),
+     to: "/settings/projects",
+     scope: "project-defaults",
+-    searchTerms: [msg("commands scripts setup run dev server checkout worktree tscircuit-desktop.json import")],
++    searchTerms: [
++      msg("commands scripts setup run dev server checkout worktree tscircuit-desktop.json import"),
++    ],
+   },
+   {
+     id: "project-repositories",
+@@ -1464,7 +1464,9 @@ export const SETTINGS_SEARCH_ITEMS = [
+     to: "/settings/access",
+     targetId: "connections-environment",
+     searchTerms: [
+-      msg("tscircuit-desktop connect devices approve deny trust revoke pairing code security account"),
++      msg(
++        "tscircuit-desktop connect devices approve deny trust revoke pairing code security account",
++      ),
+     ],
+     cloudOnly: true,
+     managedTunnelOnly: true,
+@@ -1519,7 +1521,9 @@ export const SETTINGS_SEARCH_ITEMS = [
+     id: "remote-environments",
+     title: msg("Environments"),
+     to: "/settings/connections",
+-    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved tscircuit-desktop connect")],
++    searchTerms: [
++      msg("add pair backend host code ssh config agent tunnel saved tscircuit-desktop connect"),
++    ],
+   },
+   {
+     id: "load-balancing",

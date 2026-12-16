@@ -1,0 +1,24 @@
+Exercise our production and development protocols and reject T3 Code protocols, so authentication cannot return into the other installed app.
+
+diff --git a/packages/shared/src/providerAuthReturnUrl.test.ts b/packages/shared/src/providerAuthReturnUrl.test.ts
+index fd1a2f00374021a17fd1047e3413f9a01b0203cf..ed2f0c1e54ec5bbb03fb58107a05d06596d253db 100644
+--- a/packages/shared/src/providerAuthReturnUrl.test.ts
++++ b/packages/shared/src/providerAuthReturnUrl.test.ts
+@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
+ import { providerAuthReturnUrl } from "./providerAuthReturnUrl.ts";
+ 
+ describe("provider auth return destinations", () => {
+-  it.each(["t3code", "tscircuit-desktop-dev"])(
++  it.each(["tscircuit-desktop", "tscircuit-desktop-dev"])(
+     "returns to %s Welcome and the selected settings instance",
+     (scheme) => {
+       expect(providerAuthReturnUrl(`${scheme}://app/welcome?code=secret#agents:machine-id`)).toBe(
+@@ -14,6 +14,8 @@ describe("provider auth return destinations", () => {
+     },
+   );
+   it.each([
++    "t3code://app/welcome",
++    "t3code-dev://app/welcome",
+     "tscircuit-desktop://attacker/welcome",
+     "tscircuit-desktop://app/welcome/../evil",
+     "https://attacker.example/welcome",

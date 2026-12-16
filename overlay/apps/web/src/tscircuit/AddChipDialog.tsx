@@ -1,3 +1,4 @@
+import { useMessages, msg, T } from "gt-react";
 import { fileAttachmentTooLargeMessage } from "@t3tools/client-runtime/state/attachments";
 import { FileTextIcon, UploadIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
@@ -62,6 +63,7 @@ export function AddChipDialog({
   readonly onClose: () => void;
   readonly onAdd: (request: AddChipRequest) => Promise<string | null>;
 }) {
+  const resolveMessage = useMessages();
   const nameId = useId();
   const datasheetUrlId = useId();
   const spiceHintId = useId();
@@ -85,9 +87,9 @@ export function AddChipDialog({
     const file = files?.[0];
     if (submitting || fileLimit === null || !file) return;
     if (files.length !== 1 || !/\.pdf$/i.test(file.name)) {
-      setFileError("Choose one PDF datasheet.");
+      setFileError(resolveMessage(msg("Choose one PDF datasheet.")));
     } else if (file.size === 0) {
-      setFileError("This PDF is empty.");
+      setFileError(resolveMessage(msg("This PDF is empty.")));
     } else if (file.size > fileLimit) {
       setFileError(fileAttachmentTooLargeMessage(file.name, fileLimit));
     } else {
@@ -127,26 +129,33 @@ export function AddChipDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle>Add chip</DialogTitle>
+            <DialogTitle>
+              <T>Add chip</T>
+            </DialogTitle>
           </DialogHeader>
           <DialogPanel>
             <div className="space-y-1.5">
               <Label htmlFor={nameId}>
-                Name <span className="text-xs font-normal text-muted-foreground">Optional</span>
+                <T>Name </T>
+                <span className="text-xs font-normal text-muted-foreground">
+                  <T>Optional</T>
+                </span>
               </Label>
               <Input
                 id={nameId}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="e.g. LM358B"
+                placeholder={resolveMessage(msg("e.g. LM358B"))}
                 maxLength={160}
                 disabled={submitting}
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor={datasheetUrlId}>
-                Datasheet URL{" "}
-                <span className="text-xs font-normal text-muted-foreground">Optional</span>
+                <T>Datasheet URL</T>{" "}
+                <span className="text-xs font-normal text-muted-foreground">
+                  <T>Optional</T>
+                </span>
               </Label>
               <Input
                 id={datasheetUrlId}
@@ -161,7 +170,7 @@ export function AddChipDialog({
               />
               {showUrlError ? (
                 <p id={`${datasheetUrlId}-error`} className="text-sm text-destructive">
-                  Enter a valid URL starting with https:// or http://.
+                  <T>Enter a valid URL starting with https:// or http://.</T>
                 </p>
               ) : null}
             </div>
@@ -214,7 +223,7 @@ export function AddChipDialog({
                         setSubmitError(null);
                       }}
                     >
-                      Remove
+                      <T>Remove</T>
                     </Button>
                   </div>
                 ) : (
@@ -225,13 +234,13 @@ export function AddChipDialog({
                     onClick={() => input.current?.click()}
                   >
                     <UploadIcon />
-                    Upload datasheet
+                    <T>Upload datasheet</T>
                   </Button>
                 )}
               </div>
               {fileLimit === null && !datasheet ? (
                 <p className="text-sm text-muted-foreground">
-                  PDF uploads are unavailable on this connection.
+                  <T>PDF uploads are unavailable on this connection.</T>
                 </p>
               ) : null}
               {fileError ? (
@@ -248,10 +257,10 @@ export function AddChipDialog({
                   onCheckedChange={(checked) => setSpice(checked === true)}
                   aria-describedby={spiceHintId}
                 />
-                Generate SPICE model
+                <T>Generate SPICE model</T>
               </label>
               <span id={spiceHintId} className="text-xs text-muted-foreground">
-                May take longer
+                <T>May take longer</T>
               </span>
             </div>
             {submitError ? (
@@ -262,10 +271,10 @@ export function AddChipDialog({
           </DialogPanel>
           <DialogFooter>
             <DialogClose render={<Button variant="outline" />} disabled={submitting}>
-              Cancel
+              <T>Cancel</T>
             </DialogClose>
             <Button type="submit" disabled={!canAdd || submitting}>
-              {submitting ? "Sending…" : "Generate"}
+              {submitting ? resolveMessage(msg("Sending…")) : resolveMessage(msg("Generate"))}
             </Button>
           </DialogFooter>
         </form>

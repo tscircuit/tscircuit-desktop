@@ -1,3 +1,4 @@
+import { T, useMessages } from "gt-react";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -24,6 +25,7 @@ export function CircuitViewHelpDialog(props: {
   readonly onClose: () => void;
   readonly onAddToPrompt: (prompt: string) => void;
 }) {
+  const resolveMessage = useMessages();
   const { help } = props;
   return (
     <Dialog
@@ -35,24 +37,24 @@ export function CircuitViewHelpDialog(props: {
       {help === null ? null : (
         <DialogPopup className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>{help.title}</DialogTitle>
-            <DialogDescription>{help.description}</DialogDescription>
+            <DialogTitle>{resolveMessage(help.title)}</DialogTitle>
+            <DialogDescription>{resolveMessage(help.description)}</DialogDescription>
           </DialogHeader>
           <DialogPanel>
             <pre className="wrap-anywhere whitespace-pre-wrap rounded-lg border bg-muted/40 p-3 font-mono text-xs leading-relaxed">
               <code>{help.code}</code>
             </pre>
             <p className="text-muted-foreground text-sm">
-              Or ask the agent to do it. This adds to your prompt:{" "}
+              <T>Or ask the agent to do it. This adds to your prompt:</T>{" "}
               <span className="text-foreground">{help.prompt}</span>
             </p>
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={props.onClose}>
-              Close
+              <T>Close</T>
             </Button>
             <Button type="button" onClick={() => props.onAddToPrompt(help.prompt)}>
-              Add to prompt
+              <T>Add to prompt</T>
             </Button>
           </DialogFooter>
         </DialogPopup>

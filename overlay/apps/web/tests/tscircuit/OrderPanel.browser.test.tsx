@@ -33,7 +33,7 @@ vi.mock(import("../../src/tscircuit/projectFsMap"), async (original) => ({
 }));
 vi.mock(import("../../src/tscircuit/viewerFrame"), () => ({
   viewerFrame: () => ({
-    src: "about:blank",
+    src: "about:blank#viewer",
     sandbox: "allow-scripts allow-same-origin",
     targetOrigin: "*",
   }),
@@ -50,37 +50,55 @@ import { readCircuithubEstimate } from "../../src/tscircuit/circuithubEstimate";
 import { requestFromViewer } from "../../src/tscircuit/orderRequest";
 import { useRunFrameController } from "../../src/tscircuit/useRunFrameController";
 
-it("accepts a viewer that becomes ready before passive effects run", async () => {
-  const dispatch = vi.fn();
-  function EarlyReadyViewer() {
-    const { frameRef, frame, status } = useRunFrameController({
-      fsMap: null,
-      mainComponentPath: null,
-      screen: "bom",
-      dispatch,
-    });
-    useLayoutEffect(() => {
-      window.dispatchEvent(
-        new MessageEvent("message", {
-          source: frameRef.current!.contentWindow,
-          data: {
-            runframe_type: "runframe_ready_to_receive",
-            runframe_capabilities: ["show_header", "active_tab", "render_events"],
-          },
-        }),
+it.each(["layout", "ref"] as const)(
+  "accepts an early viewer-ready message during %s",
+  async (timing) => {
+    const dispatch = vi.fn();
+    function EarlyReadyViewer() {
+      const { frameRef, frame, status } = useRunFrameController({
+        fsMap: null,
+        mainComponentPath: null,
+        screen: "bom",
+        dispatch,
+      });
+      const announceReady = (element: HTMLIFrameElement | null) => {
+        if (element === null || element.getAttribute("src") === "about:blank") return;
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            source: element.contentWindow,
+            data: {
+              runframe_type: "runframe_ready_to_receive",
+              runframe_capabilities: ["show_header", "active_tab", "render_events"],
+            },
+          }),
+        );
+      };
+      useLayoutEffect(() => {
+        if (timing === "layout") announceReady(frameRef.current);
+      }, [frame.src, frameRef]);
+      const attach = (element: HTMLIFrameElement | null) => {
+        frameRef.current = element;
+        if (timing !== "ref" || element === null) return;
+        const observer = new MutationObserver(() => announceReady(element));
+        observer.observe(element, { attributes: true, attributeFilter: ["src"] });
+        announceReady(element);
+        return () => {
+          observer.disconnect();
+          frameRef.current = null;
+        };
+      };
+      return (
+        <>
+          <iframe ref={attach} src={frame.src} sandbox={frame.sandbox} title="Early viewer" />
+          <output data-testid="viewer-status">{status}</output>
+        </>
       );
-    }, [frameRef]);
-    return (
-      <>
-        <iframe ref={frameRef} src={frame.src} title="Early viewer" />
-        <output data-testid="viewer-status">{status}</output>
-      </>
-    );
-  }
-  // The iframe can announce readiness as soon as its cached script executes.
-  await using screen = await render(<EarlyReadyViewer />, { router: false });
-  expect(screen.getByTestId("viewer-status").element().textContent).toBe("ready");
-});
+    }
+    // The iframe can announce readiness as soon as its cached script executes.
+    await using screen = await render(<EarlyReadyViewer />, { router: false });
+    await expect.element(screen.getByTestId("viewer-status")).toHaveTextContent("ready");
+  },
+);
 
 const board = [
   { type: "pcb_board", width: 30, height: 20, num_layers: 2 },

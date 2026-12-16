@@ -33,7 +33,7 @@ T3 Code writes its name in about 1,200 places. Carrying those as patches would c
 
 ## Run it
 
-You need the Node version T3 Code pins (currently 26.12.1; `setup` tells you if yours differs) and pnpm. On Linux the desktop build also needs `libsecret-1-dev`.
+You need the Node version T3 Code pins (currently 26.13.1; `setup` tells you if yours differs) and pnpm. On Linux the desktop build also needs `libsecret-1-dev`.
 
 ```sh
 npm run setup   # fetch T3 Code at the pin, apply overlay + patches, install

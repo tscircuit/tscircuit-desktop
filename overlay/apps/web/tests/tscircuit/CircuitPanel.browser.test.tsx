@@ -142,9 +142,7 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
   await expect.element(timeline).toBeDisabled();
   await expect.element(timeline).not.toHaveAttribute("title");
   await page.getByTestId("timeline-tooltip-trigger").hover();
-  await expect
-    .element(page.getByText("Needs 2 different builds", { exact: true }))
-    .toBeVisible();
+  await expect.element(page.getByText("Needs 2 different builds", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "PCB", exact: true }).hover();
   await expect
     .element(screen.getByRole("button", { name: "Build timeline" }))

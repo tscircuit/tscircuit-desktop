@@ -1,3 +1,5 @@
+import { m } from "~/i18n/messages";
+import { msg } from "gt-react";
 /**
  * tscircuit desktop: what the app asks of tscircuit's registry API. A session
  * for the user, by the browser sign-in that `tsci login` uses, and a public
@@ -65,7 +67,9 @@ const refused = (reply: Reply) => {
   return {
     kind: "failed" as const,
     message:
-      typeof message === "string" ? message : `The tscircuit registry answered ${reply.status}.`,
+      typeof message === "string"
+        ? message
+        : m(msg`The tscircuit registry answered ${{ value0: String(reply.status) }}.`),
   };
 };
 
@@ -74,7 +78,7 @@ const failure = (error: unknown, signal: AbortSignal) => {
   if (signal.aborted) throw error;
   return {
     kind: "failed" as const,
-    message: error instanceof Error ? error.message : "The request failed.",
+    message: error instanceof Error ? error.message : m(msg("The request failed.")),
   };
 };
 
@@ -116,7 +120,10 @@ export async function signInToTscircuit(
     const pageToken = field(page, "login_page_auth_token");
     const url = field(page, "url");
     if (typeof pageId !== "string" || typeof pageToken !== "string" || typeof url !== "string") {
-      return { kind: "failed", message: "The tscircuit registry did not offer a sign-in page." };
+      return {
+        kind: "failed",
+        message: m(msg("The tscircuit registry did not offer a sign-in page.")),
+      };
     }
     await options.openUrl(url);
     const forPage = { login_page_id: pageId };
@@ -138,7 +145,7 @@ export async function signInToTscircuit(
     const token = field(field(exchanged.body, "session"), "token");
     return typeof token === "string"
       ? { kind: "signed_in", token }
-      : { kind: "failed", message: "The tscircuit registry did not return a session." };
+      : { kind: "failed", message: m(msg("The tscircuit registry did not return a session.")) };
   } catch (error) {
     return failure(error, options.signal);
   }
@@ -172,7 +179,7 @@ export async function createAutorouterBugReport(
     const id = field(field(reply.body, "autorouting_bug_report"), "autorouting_bug_report_id");
     return typeof id === "string"
       ? { kind: "created", url: `${BUG_REPORT_VIEW_URL}${encodeURIComponent(id)}` }
-      : { kind: "failed", message: "The tscircuit registry did not return a report." };
+      : { kind: "failed", message: m(msg("The tscircuit registry did not return a report.")) };
   } catch (error) {
     return failure(error, input.signal);
   }
