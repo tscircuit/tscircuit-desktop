@@ -1,4 +1,5 @@
 // @effect-diagnostics globalTimers:off -- Abortable native fetch workflow schedules its import polling outside Effect fibers.
+import { offerPrice } from "./offer-price.ts";
 import * as Schema from "effect/Schema";
 import { CircuithubQuoteResult as QuoteResultSchema } from "@t3tools/contracts";
 import type {
@@ -373,28 +374,32 @@ export function createCircuithubService(options: Options) {
             docsUrl: circuithubDocsUrl(feedback.docsUrl),
           })),
           orderable: result.orderable === true,
-          offers: result.offers.map((offer) => ({
-            id: offer.id,
-            service: offer.service,
-            checkoutUrl: checkoutUrl(offer.checkoutUrl),
-            total: offer.price.manufacturingTotal,
-            unitPrice: offer.price.manufacturingUnitPrice ?? null,
-            ships: offer.shipDate?.latest ?? offer.shipDate?.earliest ?? null,
-            shipDate: offer.shipDate
-              ? {
-                  earliest: offer.shipDate.earliest ?? null,
-                  latest: offer.shipDate.latest ?? null,
-                }
-              : null,
-            fabricationCountry: offer.fabricationCountry ?? null,
-            assemblyLine: offer.assemblyLine ?? null,
-            breakdown: {
-              lineItems: offer.price.lineItems ?? null,
-              manufacturingSubtotal: offer.price.manufacturingSubtotal ?? null,
-              discounts: offer.price.discounts ?? null,
-              excludes: offer.price.excludes ?? ["shipping", "tax"],
-            },
-          })),
+          offers: result.offers.map((offer) => {
+            const price = offerPrice(offer.price);
+            return {
+              id: offer.id,
+              service: offer.service,
+              checkoutUrl: checkoutUrl(offer.checkoutUrl),
+              total: price.total,
+              unitPrice: price.unitPrice,
+              ships: offer.shipDate?.latest ?? offer.shipDate?.earliest ?? null,
+              shipDate: offer.shipDate
+                ? {
+                    earliest: offer.shipDate.earliest ?? null,
+                    latest: offer.shipDate.latest ?? null,
+                  }
+                : null,
+              fabricationCountry: offer.fabricationCountry ?? null,
+              assemblyLine: offer.assemblyLine ?? null,
+              breakdown: {
+                lineItems: offer.price.lineItems ?? null,
+                // Keep the persisted contract compatible with previously saved quotes.
+                manufacturingSubtotal: price.lineItemsTotal,
+                discounts: offer.price.discounts ?? null,
+                excludes: offer.price.excludes ?? ["shipping", "tax"],
+              },
+            };
+          }),
           blockers: (result.blockers ?? []).map((blocker) => blocker.code),
           blockerDetails: (result.blockers ?? []).map((blocker) => ({
             code: blocker.code,

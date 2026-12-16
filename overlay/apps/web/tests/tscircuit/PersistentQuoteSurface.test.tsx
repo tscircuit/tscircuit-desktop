@@ -275,13 +275,13 @@ it.each(["browser", "native"])(
     const records: import("../../src/tscircuit/quoteHistory").SavedQuote[] = [];
     let failSave = mode === "browser";
     const history = {
-      load: vi.fn(async () => [...records]),
+      load: vi.fn(async () => JSON.parse(JSON.stringify(records))),
       save: vi.fn(async (record: import("../../src/tscircuit/quoteHistory").SavedQuote) => {
         if (failSave) {
           failSave = false;
           throw new Error("Read-only project");
         }
-        records.unshift(record);
+        records.unshift(JSON.parse(JSON.stringify(record)));
       }),
     };
     let uploads = 0;
@@ -304,7 +304,22 @@ it.each(["browser", "native"])(
           ...quote,
           quote: {
             ...quote.quote!,
-            quotes: quote.quote!.quotes.map((entry) => ({ ...entry, id: 2 })),
+            quotes: quote.quote!.quotes.map((entry) => ({
+              ...entry,
+              id: 2,
+              offers: entry.offers.map((offer) => ({
+                ...offer,
+                // Normalized new API fields retain the existing persisted shape.
+                total: "87.650",
+                unitPrice: null,
+                breakdown: {
+                  lineItems: null,
+                  manufacturingSubtotal: "100.00",
+                  discounts: null,
+                  excludes: ["shipping", "tax"],
+                },
+              })),
+            })),
           },
         };
       return response;
@@ -377,6 +392,13 @@ it.each(["browser", "native"])(
     expect(records).toHaveLength(2);
     expect(records[0]?.sourceHash).toBe("hash-a");
     expect(records[0]?.result.quotes[0]?.id).toBe(2);
+    expect(records[0]?.result.quotes[0]?.offers[0]).toMatchObject({
+      total: "87.650",
+      unitPrice: null,
+      breakdown: { manufacturingSubtotal: "100.00" },
+    });
+    expect(container.textContent).toContain("$87.65");
+    expect(records[1]?.result.quotes[0]?.offers[0]?.total).toBe("125");
     expect(records[1]?.result.quotes[0]?.id).toBe(1);
     expect(container.textContent).toContain("Design changed.");
     await act(async () => button("Quote new revision").click());
@@ -385,6 +407,8 @@ it.each(["browser", "native"])(
     expect(records[0]).toMatchObject({ sourceHash: "hash-b", result: { revisionId: 25 } });
     expect(records[1]?.result.revisionId).toBe(24);
     expect(container.textContent).toContain("Project 12 · revision 25");
+    expect(records[0]?.result.quotes[0]?.offers[0]?.total).toBe("125");
+    expect(records[1]?.result.quotes[0]?.offers[0]?.total).toBe("87.650");
     expect(container.textContent).not.toContain("Design changed.");
     await act(async () =>
       container

@@ -43,6 +43,8 @@ function setup(
     provisional?: boolean;
     manual?: boolean;
     rich?: boolean;
+    price?: Record<string, unknown>;
+    productType?: string;
     quoteFailure?: number;
     bomFailure?: boolean;
     onQuote?: (options: { quantity: number; signal: AbortSignal | null | undefined }) => void;
@@ -163,6 +165,8 @@ function setup(
         quantity: body.quantity,
         status: options.manual ? "manual_quote_required" : "ready",
         state: "current",
+        currency: "EUR",
+        type: options.productType,
         ...(options.rich
           ? {
               revisionNumber: 3,
@@ -212,7 +216,8 @@ function setup(
                 fabricationCountry: options.rich ? "US" : null,
                 assemblyLine: options.rich ? "us_grid" : null,
                 shipDate: { earliest: "2026-12-08", latest: "2026-12-10" },
-                price: {
+                type: options.productType,
+                price: options.price ?? {
                   manufacturingTotal: "125.50",
                   manufacturingUnitPrice: "25.10",
                   ...(options.rich
@@ -928,3 +933,98 @@ it.each(["new", "legacy", "dual"] as const)(
     }
   },
 );
+
+describe("CircuitHub pricing migration through the shared browser/native service", () => {
+  const old = {
+    manufacturingTotal: "774.450",
+    manufacturingSubtotal: "1180.00",
+    manufacturingUnitPrice: "77.45",
+  };
+  const current = { subtotal: "774.450", lineItemsTotal: "1180.00", unitPrice: "77.45" };
+  it.each([old, current, { ...old, ...current }])(
+    "preserves exact prices through refresh and serialization: %j",
+    async (price) => {
+      const { service, calls } = setup({ price, productType: "future_product" });
+      try {
+        const response = decodeResponse(
+          await service.request({
+            action: "refresh",
+            projectId: 12,
+            revisionId: 24,
+            quantities: [5],
+          }),
+        );
+        expect(response.ok).toBe(true);
+        const saved = decodeResponse(JSON.parse(JSON.stringify(response)));
+        expect(saved.quote?.revisionId).toBe(24);
+        expect(saved.quote?.quotes[0]).toMatchObject({
+          currency: "EUR",
+          type: "future_product",
+          offers: [
+            {
+              total: "774.450",
+              unitPrice: "77.45",
+              breakdown: { manufacturingSubtotal: "1180.00", lineItems: null, discounts: null },
+            },
+          ],
+        });
+        expect(calls.find((call) => call.url.endsWith("/quotes"))?.body).toBe(
+          JSON.stringify({ revisionId: 24, quantity: 5 }),
+        );
+        expect(calls.some((call) => call.url.endsWith("/upload-urls"))).toBe(false);
+      } finally {
+        service.close();
+      }
+    },
+  );
+  it("preserves explicit zero and null fields over deprecated aliases", async () => {
+    const { service } = setup({
+      price: { ...old, subtotal: "0", unitPrice: null, lineItemsTotal: null, lineItems: null },
+    });
+    try {
+      const response = decodeResponse(
+        await service.request({
+          action: "refresh",
+          projectId: 12,
+          revisionId: 24,
+          quantities: [5],
+        }),
+      );
+      expect(response.quote?.quotes[0]?.offers[0]).toMatchObject({
+        total: "0",
+        unitPrice: null,
+        breakdown: { manufacturingSubtotal: null, lineItems: null },
+      });
+    } finally {
+      service.close();
+    }
+  });
+  it.each([
+    {},
+    ...[null, "", "oops", "NaN", "Infinity", "1e3", "-1", 0].map((subtotal) => ({
+      ...old,
+      subtotal,
+    })),
+  ])("rejects malformed or missing totals without saving invalid prices %j", async (price) => {
+    const { service } = setup({ price });
+    try {
+      const response = decodeResponse(
+        await service.request({
+          action: "refresh",
+          projectId: 12,
+          revisionId: 24,
+          quantities: [5],
+        }),
+      );
+      expect(response.ok).toBe(false);
+      expect(response.error).toContain("invalid offer subtotal");
+      expect(response.quote).toMatchObject({
+        revisionId: 24,
+        quotes: [],
+        pendingQuantities: [5],
+      });
+    } finally {
+      service.close();
+    }
+  });
+});

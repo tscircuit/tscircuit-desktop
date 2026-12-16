@@ -86,8 +86,11 @@ export interface Quote extends CircuithubQuoteMetadata {
     service: string;
     checkoutUrl?: string;
     price: Partial<CircuithubPriceBreakdown> & {
-      manufacturingTotal: string;
-      manufacturingUnitPrice?: string;
+      subtotal?: string | null;
+      lineItemsTotal?: string | null;
+      unitPrice?: string | null;
+      manufacturingTotal?: string | null;
+      manufacturingUnitPrice?: string | null;
     };
     fabricationCountry?: string | null;
     assemblyLine?: string | null;
