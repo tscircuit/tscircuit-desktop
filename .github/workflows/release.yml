@@ -251,6 +251,10 @@ jobs:
           release="$GITHUB_WORKSPACE/.t3code/release"
           ls -la "$release"
           appimage="$release/tscircuit-desktop-$VERSION-x86_64.AppImage"
+          # Update-enabled AppImages need a fixed name for in-place updates.
+          if [ -f "$release/latest-linux.yml" ]; then
+            appimage="$release/tscircuit-desktop-x86_64.AppImage"
+          fi
           deb="$release/tscircuit-desktop-$VERSION-amd64.deb"
 
           # Under T3 Code's names the .deb would replace an installed T3 Code.
