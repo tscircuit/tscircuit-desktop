@@ -13,7 +13,10 @@ export async function captureReviewPreview({
   landingPath: string
 }) {
   const browser = await chromium.launch()
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    recordVideo: { dir: screenshots, size: { width: 1440, height: 900 } },
+  })
   try {
     page.setDefaultTimeout(45_000)
     await page.goto(url).catch((error: Error) => {
@@ -28,6 +31,13 @@ export async function captureReviewPreview({
     await schematic.click()
     await page.frameLocator('iframe[title="Circuit preview"]').getByText("R1", { exact: true }).waitFor()
     await page.screenshot({ path: join(screenshots, "01-circuit-review.png"), animations: "disabled" })
+    const timelineHint = page.getByTestId("timeline-tooltip-trigger")
+    const tooltip = page.getByText("Needs 2 different builds", { exact: true })
+    await timelineHint.hover()
+    await tooltip.waitFor()
+    await page.screenshot({ path: join(screenshots, "08-timeline-tooltip.png"), animations: "disabled" })
+    await schematic.hover()
+    await tooltip.waitFor({ state: "hidden" })
 
     const composer = page.getByRole("textbox")
     await composer.fill("/chip")
@@ -64,6 +74,8 @@ export async function captureReviewPreview({
     await page.screenshot({ path: join(screenshots, "capture-failed.png") }).catch(() => {})
     throw error
   } finally {
+    await page.close()
+    await page.video()?.saveAs(join(screenshots, "preview-motion.webm"))
     await browser.close()
   }
 }
