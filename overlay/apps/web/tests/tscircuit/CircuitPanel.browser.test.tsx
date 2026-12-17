@@ -131,9 +131,7 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
   );
 
   await expect.element(placementButton).toBeEnabled();
-  await expect
-    .element(page.getByText("Needs 1 PCB board", { exact: true }))
-    .not.toBeInTheDocument();
+  await vi.waitFor(() => expect(document.querySelector('[data-slot="tooltip-popup"]')).toBeNull());
 
   const tools = screen.getByRole("group", { name: "Circuit tools" });
   const editPlacement = tools.getByRole("button", { name: "Edit Placement", exact: true });
