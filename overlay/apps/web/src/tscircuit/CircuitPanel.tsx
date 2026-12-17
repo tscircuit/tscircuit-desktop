@@ -698,32 +698,6 @@ function CircuitPane(props: CircuitPaneProps) {
     !viewerFailed &&
     placementCounts?.pcb_board === 1 &&
     !placementCounts.pcb_panel;
-  const placementDisabled = !supportsPlacement || placementSource === null || openingPlacement;
-
-  const timelineHint = !cwd
-    ? resolveMessage(msg("Open a project folder"))
-    : notice !== null
-      ? resolveMessage(msg("Circuit is loading"))
-      : props.reporting
-        ? resolveMessage(msg("Close the report first"))
-        : steps.length < 2
-          ? resolveMessage(msg("Needs 2 different builds"))
-          : timelineOpen
-            ? resolveMessage(msg("Hide timeline"))
-            : resolveMessage(msg("Show timeline"));
-  const placementHint = !cwd
-    ? resolveMessage(msg("Open a project folder"))
-    : notice !== null
-      ? resolveMessage(msg("Circuit is loading"))
-      : viewerFailed
-        ? resolveMessage(msg("Reload the circuit viewer"))
-        : openingPlacement
-          ? resolveMessage(msg("Opening placement…"))
-          : placementCounts?.pcb_panel
-            ? resolveMessage(msg("Select an individual board"))
-            : placementCounts?.pcb_board !== 1
-              ? resolveMessage(msg("Needs 1 PCB board"))
-              : resolveMessage(msg("Needs a completed build"));
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the iframe request when its board or viewer changes
   useEffect(() => {
@@ -840,57 +814,51 @@ function CircuitPane(props: CircuitPaneProps) {
           aria-label={
             showPlacementAction || showTimeline ? resolveMessage(msg("Circuit tools")) : undefined
           }
-          className="flex h-9 shrink-0 items-center gap-2 overflow-x-auto border-border/60 border-b px-2"
+          className="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-border/60 border-b px-2"
         >
           {showPlacementAction ? (
-            <Tooltip disabled={!placementDisabled}>
+            <Tooltip>
               <TooltipTrigger
-                data-testid="placement-tooltip-trigger"
-                render={<span className={timelineStyles.toolbarToggle} />}
-                tabIndex={placementDisabled ? 0 : undefined}
-              >
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  disabled={placementDisabled}
-                  onClick={() => void openPlacement()}
-                >
-                  <PencilIcon aria-hidden="true" className="size-3" />
-                  {openingPlacement
-                    ? resolveMessage(msg("Opening Placement…"))
-                    : resolveMessage(msg("Edit Placement"))}
-                </Button>
-              </TooltipTrigger>
-              <TooltipPopup side="bottom" variant="compact">
-                {placementHint}
+                render={
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    disabled={!supportsPlacement || placementSource === null || openingPlacement}
+                    onClick={() => void openPlacement()}
+                  >
+                    <PencilIcon aria-hidden="true" className="size-3.5" />
+                    {openingPlacement
+                      ? resolveMessage(msg("Opening Placement…"))
+                      : resolveMessage(msg("Edit Placement"))}
+                  </Button>
+                }
+              />
+              <TooltipPopup side="bottom">
+                <T>Opens in a Placement tab</T>
               </TooltipPopup>
             </Tooltip>
           ) : null}
           {showTimeline ? (
-            <Tooltip>
-              <TooltipTrigger
-                data-testid="timeline-tooltip-trigger"
-                render={<span className={timelineStyles.toolbarToggle} />}
-                tabIndex={canOpenTimeline ? undefined : 0}
+            <span className={timelineStyles.toolbarToggle}>
+              <Button
+                type="button"
+                size="xs"
+                variant={timelineOpen ? "secondary" : "ghost-muted"}
+                disabled={!canOpenTimeline}
+                title={
+                  steps.length < 2
+                    ? resolveMessage(msg("Available after two completed builds"))
+                    : undefined
+                }
+                aria-expanded={timelineOpen}
+                aria-controls={timelineId}
+                onClick={() => setTimelineOpen((open) => !open)}
               >
-                <Button
-                  type="button"
-                  size="xs"
-                  variant={timelineOpen ? "secondary" : "ghost-muted"}
-                  disabled={!canOpenTimeline}
-                  aria-expanded={timelineOpen}
-                  aria-controls={timelineId}
-                  onClick={() => setTimelineOpen((open) => !open)}
-                >
-                  <HistoryIcon aria-hidden="true" className="size-3" />
-                  <T>Timeline</T>
-                </Button>
-              </TooltipTrigger>
-              <TooltipPopup side="bottom" variant="compact">
-                {timelineHint}
-              </TooltipPopup>
-            </Tooltip>
+                <HistoryIcon aria-hidden="true" className="size-3.5" />
+                <T>Timeline</T>
+              </Button>
+            </span>
           ) : null}
         </div>
       ) : null}

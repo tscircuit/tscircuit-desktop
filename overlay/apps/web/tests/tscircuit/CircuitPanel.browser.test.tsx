@@ -1,5 +1,4 @@
 import "~/index.css";
-import { page } from "vite-plus/test/browser";
 import type { ComponentProps } from "react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -117,11 +116,6 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
   await vi.waitFor(() => expect(document.querySelectorAll("iframe")).toHaveLength(1));
   const frame = document.querySelector("iframe")!;
   await act(() => ready(frame));
-  await screen.getByRole("button", { name: "PCB", exact: true }).click();
-  const placementButton = page.getByRole("button", { name: "Edit Placement", exact: true });
-  await expect.element(placementButton).toBeDisabled();
-  await page.getByTestId("placement-tooltip-trigger").hover();
-  await expect.element(page.getByText("Needs 1 PCB board", { exact: true })).toBeVisible();
   await act(() => rendered(frame));
   await act(() =>
     send(frame, {
@@ -130,9 +124,6 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
     }),
   );
 
-  await expect.element(placementButton).toBeEnabled();
-  await expect.element(page.getByRole("tooltip")).not.toBeInTheDocument();
-
   const tools = screen.getByRole("group", { name: "Circuit tools" });
   const editPlacement = tools.getByRole("button", { name: "Edit Placement", exact: true });
   const timeline = tools.getByRole("button", { name: "Timeline", exact: true });
@@ -140,10 +131,6 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
   const pcbBounds = frame.getBoundingClientRect().toJSON();
   await expect.element(timeline).toHaveAttribute("aria-expanded", "false");
   await expect.element(timeline).toBeDisabled();
-  await expect.element(timeline).not.toHaveAttribute("title");
-  await page.getByTestId("timeline-tooltip-trigger").hover();
-  await expect.element(page.getByText("Needs 2 different builds", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "PCB", exact: true }).hover();
   await expect
     .element(screen.getByRole("button", { name: "Build timeline" }))
     .not.toBeInTheDocument();
