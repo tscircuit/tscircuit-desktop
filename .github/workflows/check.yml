@@ -56,9 +56,7 @@ jobs:
         if: steps.preview.outcome == 'success'
         with:
           name: ui-preview
-          path: |
-            ${{ runner.temp }}/ui-preview/*.png
-            ${{ runner.temp }}/ui-preview/*.webm
+          path: ${{ runner.temp }}/ui-preview/*.png
           if-no-files-found: error
           retention-days: 14
 
@@ -67,9 +65,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ui-preview-failure
-          path: |
-            ${{ runner.temp }}/ui-preview/*.png
-            ${{ runner.temp }}/ui-preview/*.webm
+          path: ${{ runner.temp }}/ui-preview/*.png
           if-no-files-found: error
           retention-days: 14
 
