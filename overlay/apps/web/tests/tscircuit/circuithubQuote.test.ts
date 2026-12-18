@@ -58,21 +58,39 @@ describe("CircuitHub recovery checkpoints", () => {
   it("retains unrequested pending quantities when retrying a subset", () => {
     expect(
       mergeCircuithubResults({
-        previous: { ...checkpoint, requestedQuantities: [1, 5, 10], pendingQuantities: [5, 10] },
+        previous: {
+          ...checkpoint,
+          importAssumptions: ["Imported BOM columns"],
+          requestedQuantities: [1, 5, 10],
+          pendingQuantities: [5, 10],
+        },
         incoming: checkpoint,
         requestedQuantities: [5],
         pendingQuantities: [],
       }),
-    ).toMatchObject({ requestedQuantities: [1, 5, 10], pendingQuantities: [10] });
+    ).toMatchObject({
+      importAssumptions: ["Imported BOM columns"],
+      requestedQuantities: [1, 5, 10],
+      pendingQuantities: [10],
+    });
   });
   it("does not carry recovery metadata into another revision", () => {
     expect(
       mergeCircuithubResults({
-        previous: { ...checkpoint, requestedQuantities: [1, 5, 10], pendingQuantities: [5, 10] },
+        previous: {
+          ...checkpoint,
+          importAssumptions: ["Imported BOM columns"],
+          requestedQuantities: [1, 5, 10],
+          pendingQuantities: [5, 10],
+        },
         incoming: { ...checkpoint, revisionId: 25 },
         requestedQuantities: [2],
         pendingQuantities: [2],
       }),
-    ).toMatchObject({ requestedQuantities: [2], pendingQuantities: [2] });
+    ).toMatchObject({
+      importAssumptions: undefined,
+      requestedQuantities: [2],
+      pendingQuantities: [2],
+    });
   });
 });

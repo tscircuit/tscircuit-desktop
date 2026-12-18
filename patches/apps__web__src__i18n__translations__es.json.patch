@@ -1,0 +1,60 @@
+Add the generated CircuitHub import-notes message used by the quote panel.
+
+diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
+index e4e311b6b8a2a6f63ee00aeb931408c89a5eb871..888f0fa726f3259832d86c99ba734a1fd6a8b9c0 100644
+--- a/apps/web/src/i18n/translations/es.json
++++ b/apps/web/src/i18n/translations/es.json
+@@ -2754,7 +2754,11 @@
+     ],
+     ")."
+   ],
+-  "c8b5aa11f271a13f": ["tscircuit desktop en ", ["host"], " estaba demasiado ocupado para responder."],
++  "c8b5aa11f271a13f": [
++    "tscircuit desktop en ",
++    ["host"],
++    " estaba demasiado ocupado para responder."
++  ],
+   "8abbb805af80b2a5": "Los datos de emparejamiento no son válidos.",
+   "f0d1a3ad1f6a872f": [
+     "Esa dirección lleva a ",
+@@ -13150,7 +13154,11 @@
+       "count",
+       "plural",
+       {
+-        "one": ["tscircuit desktop quitó ", ["count"], " carácter oculto. Lee el prompt antes de enviarlo."],
++        "one": [
++          "tscircuit desktop quitó ",
++          ["count"],
++          " carácter oculto. Lee el prompt antes de enviarlo."
++        ],
+         "other": [
+           "tscircuit desktop quitó ",
+           ["count"],
+@@ -16223,9 +16231,17 @@
+   "60edca873aeab5aa": "Estas bases de datos aún ocupan el espacio liberado al limpiar el historial. Ejecuta el comando en cada máquina para recuperarlo. Reinicia el servicio en segundo plano. Si la app de escritorio aloja el entorno, ciérrala primero.",
+   "63e94f9165c2d8be": [["amount"], " en ", ["environment"]],
+   "5e566004b35a229c": ["Recuperando ", ["amount"], " en ", ["environment"]],
+-  "b1212aaa86cd9e37": ["tscircuit desktop se reinicia allí y vuelve en unos ", ["minutes"], " min."],
++  "b1212aaa86cd9e37": [
++    "tscircuit desktop se reinicia allí y vuelve en unos ",
++    ["minutes"],
++    " min."
++  ],
+   "891e6a0042a5823d": ["No se pudo recuperar espacio en ", ["environment"]],
+-  "ef19ce3a31623053": ["Reinicia tscircuit desktop allí. Estará sin conexión unos ", ["minutes"], " min."],
++  "ef19ce3a31623053": [
++    "Reinicia tscircuit desktop allí. Estará sin conexión unos ",
++    ["minutes"],
++    " min."
++  ],
+   "127d03b4d22e1c7e": ["El último intento falló: ", ["reason"]],
+   "2b083cdcf213ce2f": "Recuperar",
+   "32441d85d8403ba4": "Copiar comando",
+@@ -22264,5 +22280,6 @@
+         "v": "v"
+       }
+     }
+-  ]
++  ],
++  "55c299251817faf2": "Import notes"
+ }

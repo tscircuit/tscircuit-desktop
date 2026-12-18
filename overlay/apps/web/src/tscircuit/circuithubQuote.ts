@@ -70,6 +70,8 @@ export function mergeCircuithubResults(options: {
   for (const quote of incoming.quotes) quotes.set(quote.quantity, quote);
   return {
     ...incoming,
+    importAssumptions:
+      incoming.importAssumptions ?? (sameRevision ? previous.importAssumptions : undefined),
     quotes: [...quotes.values()],
     requestedQuantities: [
       ...new Set([

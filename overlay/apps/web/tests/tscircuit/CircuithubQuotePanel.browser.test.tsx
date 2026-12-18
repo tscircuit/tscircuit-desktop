@@ -3,6 +3,7 @@ import { page } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 import type { DesktopBridge } from "@t3tools/contracts";
 import { render } from "../../test/render";
+import { formatImportAssumption } from "@t3tools/shared/circuithub/api";
 import { CircuithubQuotePanel } from "../../src/tscircuit/CircuithubQuotePanel";
 
 const { requestBrowser } = vi.hoisted(() => ({ requestBrowser: vi.fn() }));
@@ -112,7 +113,7 @@ it.each(["browser", "desktop"] as const)(
       quote: null,
       error:
         request.action === "create"
-          ? "CircuitHub rejected POST /projects (HTTP 400): Check project details"
+          ? "CircuitHub rejected POST /upload-sessions/session-1/import (HTTP 400): Check project details"
           : null,
       workspaces:
         request.action === "workspaces"
@@ -169,9 +170,12 @@ it.each(["browser", "desktop"] as const)(
     );
     await expect
       .element(
-        screen.getByText("CircuitHub rejected POST /projects (HTTP 400): Check project details", {
-          exact: true,
-        }),
+        screen.getByText(
+          "CircuitHub rejected POST /upload-sessions/session-1/import (HTTP 400): Check project details",
+          {
+            exact: true,
+          },
+        ),
       )
       .toBeVisible();
     await screen.getByRole("combobox", { name: "Board quantity", exact: true }).click();
@@ -187,7 +191,7 @@ it.each(["browser", "desktop"] as const)(
       expect.objectContaining({
         action: "create",
         workspace: "seveibar",
-        exportClassification: "NotExportControlled",
+        exportClassification: "not_export_controlled",
         quantities: [10],
       }),
     );
@@ -249,6 +253,13 @@ it("asks for a new project name, supports cancel and duplicate recovery, then re
               projectId: 12,
               revisionId,
               camReady: true,
+              ...(!priced
+                ? {
+                    importAssumptions: [{ tag: "BomColumns", contents: ["MPN"] }].map(
+                      formatImportAssumption,
+                    ),
+                  }
+                : {}),
               requestedQuantities: [5],
               pendingQuantities: priced ? [] : [5],
               quotes: priced
@@ -323,6 +334,9 @@ it("asks for a new project name, supports cancel and duplicate recovery, then re
       projectName: "board",
     }),
   );
+  await screen.getByText("Import notes", { exact: true }).click();
+  await expect.element(screen.getByText("BOM columns: MPN.", { exact: true })).toBeVisible();
+  expect(screen.container.textContent).not.toContain('"tag":"BomColumns"');
   const serviceCell = screen.getByRole("cell", { name: /^Standard\b/ });
   await expect.element(serviceCell).toBeVisible();
   expect(requestBrowser).toHaveBeenCalledWith({

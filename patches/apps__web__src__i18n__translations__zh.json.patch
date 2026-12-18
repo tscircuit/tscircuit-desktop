@@ -1,0 +1,55 @@
+Add the generated CircuitHub import-notes message used by the quote panel.
+
+diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
+index 5d166b9f94a0a5abf43a72001cb1ef00fe34e7f4..2c885b2cc04d1e1c4da8bb821a34688e089ce5cd 100644
+--- a/apps/web/src/i18n/translations/zh.json
++++ b/apps/web/src/i18n/translations/zh.json
+@@ -2253,7 +2253,11 @@
+     ["host"],
+     "。"
+   ],
+-  "c74f5d4944999841": ["此客户端需要更新的服务器。请更新 ", ["host"], " 上的 tscircuit desktop 后再连接。"],
++  "c74f5d4944999841": [
++    "此客户端需要更新的服务器。请更新 ",
++    ["host"],
++    " 上的 tscircuit desktop 后再连接。"
++  ],
+   "061db4286660c980": "此设备离线",
+   "7ada273df5553bca": "此设备仍在加载 T3 Connect 登录状态",
+   "bc1e9f13486ec3a5": [["host"], " 正在等待有人批准此设备"],
+@@ -4953,7 +4957,11 @@
+   "b6696b946a92478c": [["name"], "（设置，标为已搞定时）"],
+   "28876a1af0f91aaf": [["name"], "（设置）"],
+   "88cabe9d3d76aa3c": [["name"], "（标为已搞定时）"],
+-  "1d532ae8b2574e59": ["此提示词超过 ", ["maxLength"], " 个字符，因此 tscircuit desktop 未打开它。"],
++  "1d532ae8b2574e59": [
++    "此提示词超过 ",
++    ["maxLength"],
++    " 个字符，因此 tscircuit desktop 未打开它。"
++  ],
+   "6c259b0d84925fb1": "此提示词只包含隐藏字符，可能是恶意内容。tscircuit desktop 未打开它。",
+   "5ce2e1997e265e92": "此链接指向 tscircuit desktop 无法读取的 pull request。",
+   "7e2a2a42f64ae9aa": "此链接不包含提示词。",
+@@ -5460,7 +5468,13 @@
+   "71ef516a6e88d519": "无法加载 DPoP 证明密钥。",
+   "3f9563182b529c14": "无法签署 DPoP 证明。",
+   "ff1dd4ea3170126c": "无法检查中继客户端是否可用。",
+-  "a70625f38285bc8f": ["tscircuit desktop 无法在 ", ["platform"], "-", ["arch"], " 上自动安装中继客户端。"],
++  "a70625f38285bc8f": [
++    "tscircuit desktop 无法在 ",
++    ["platform"],
++    "-",
++    ["arch"],
++    " 上自动安装中继客户端。"
++  ],
+   "d65253205c9f4a93": "无法确认中继客户端的安装。",
+   "4a5bb477d80642f2": "中继客户端安装已取消。",
+   "a5f4d16e788288fe": "无法安装中继客户端。",
+@@ -20779,5 +20793,6 @@
+         "v": "v"
+       }
+     }
+-  ]
++  ],
++  "55c299251817faf2": "Import notes"
+ }

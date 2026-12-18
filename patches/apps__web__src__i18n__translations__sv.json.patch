@@ -1,0 +1,72 @@
+Add the generated CircuitHub import-notes message used by the quote panel.
+
+diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
+index b4121eec706478810ae01d559cc765341206acb6..1dd6d215ebc747612398f3911aa0291915a86f96 100644
+--- a/apps/web/src/i18n/translations/sv.json
++++ b/apps/web/src/i18n/translations/sv.json
+@@ -2683,7 +2683,11 @@
+   "5aa542d96a0586e4": "Vänta en minut. tscircuit desktop försöker igen av sig själv.",
+   "da20a85d67fc4a71": "Vänta några minuter. tscircuit desktop försöker igen av sig själv.",
+   "e3f82d69d5f4af68": "Om det fortsätter att misslyckas, kopiera diagnostiken och rapportera det.",
+-  "22c061bbf746d551": ["Se till att ", ["host"], " är vaken och att tscircuit desktop körs på den."],
++  "22c061bbf746d551": [
++    "Se till att ",
++    ["host"],
++    " är vaken och att tscircuit desktop körs på den."
++  ],
+   "39eb7a38b5f05efa": [
+     "Ett VPN eller en Tailscale-exitnod på ",
+     ["host"],
+@@ -2775,7 +2779,10 @@
+     ["host"],
+     " manuellt; det kan inte uppdatera sig självt."
+   ],
+-  "eb5348123c451d7e": [["host"], " kom inte tillbaka med en kompatibel version av tscircuit desktop."],
++  "eb5348123c451d7e": [
++    ["host"],
++    " kom inte tillbaka med en kompatibel version av tscircuit desktop."
++  ],
+   "967e098b5f1cd486": "Tillgänglig",
+   "7ca97056e5a14fad": "Offline",
+   "e5178e2feb17b236": "Ansluter...",
+@@ -13090,7 +13097,11 @@
+       "count",
+       "plural",
+       {
+-        "one": ["tscircuit desktop tog bort ", ["count"], " dolt tecken. Läs prompten innan du skickar den."],
++        "one": [
++          "tscircuit desktop tog bort ",
++          ["count"],
++          " dolt tecken. Läs prompten innan du skickar den."
++        ],
+         "other": [
+           "tscircuit desktop tog bort ",
+           ["count"],
+@@ -16159,9 +16170,17 @@
+   "60edca873aeab5aa": "Databaserna håller fortfarande utrymme som frigjorts av historikrensning. Kör kommandot på varje dator för att återta det. Det startar om bakgrundstjänsten. Avsluta skrivbordsappen först om den är värd för miljön.",
+   "63e94f9165c2d8be": [["amount"], " på ", ["environment"]],
+   "5e566004b35a229c": ["Återtar ", ["amount"], " på ", ["environment"]],
+-  "b1212aaa86cd9e37": ["tscircuit desktop där startar om och är tillbaka om cirka ", ["minutes"], " min."],
++  "b1212aaa86cd9e37": [
++    "tscircuit desktop där startar om och är tillbaka om cirka ",
++    ["minutes"],
++    " min."
++  ],
+   "891e6a0042a5823d": ["Kunde inte återta utrymme på ", ["environment"]],
+-  "ef19ce3a31623053": ["Startar om tscircuit desktop där. Det är offline i cirka ", ["minutes"], " min."],
++  "ef19ce3a31623053": [
++    "Startar om tscircuit desktop där. Det är offline i cirka ",
++    ["minutes"],
++    " min."
++  ],
+   "127d03b4d22e1c7e": ["Senaste försöket misslyckades: ", ["reason"]],
+   "2b083cdcf213ce2f": "Återta",
+   "32441d85d8403ba4": "Kopiera kommando",
+@@ -22128,5 +22147,6 @@
+         "v": "v"
+       }
+     }
+-  ]
++  ],
++  "55c299251817faf2": "Import notes"
+ }

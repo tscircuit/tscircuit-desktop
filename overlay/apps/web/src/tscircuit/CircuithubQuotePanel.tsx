@@ -48,7 +48,7 @@ import {
 
 const CLASSIFICATIONS = [
   { value: "EAR99", label: "EAR99" },
-  { value: "NotExportControlled", label: m(msg("Not export controlled")) },
+  { value: "not_export_controlled", label: m(msg("Not export controlled")) },
   { value: "other", label: m(msg("Other classification (ECCN)")) },
 ];
 const QUANTITIES = [
@@ -149,12 +149,16 @@ export function CircuithubQuotePanel(props: {
     setProjectId(String(record.result.projectId));
     setWorkspace(record.workspace);
     setProjectTitle(record.projectTitle);
+    const exportClassification =
+      record.exportClassification === "NotExportControlled"
+        ? "not_export_controlled"
+        : record.exportClassification;
     if (
       CLASSIFICATIONS.some(
-        (option) => option.value === record.exportClassification && option.value !== "other",
+        (option) => option.value === exportClassification && option.value !== "other",
       )
     ) {
-      setClassificationChoice(record.exportClassification);
+      setClassificationChoice(exportClassification);
     } else {
       setClassificationChoice("other");
       setCustomClassification(record.exportClassification);
@@ -1271,6 +1275,20 @@ export function CircuithubQuotePanel(props: {
                   </p>
                 ))}
             </div>
+          ) : null}
+          {result?.quote.importAssumptions?.length ? (
+            <details className="border-t px-4 py-3 text-xs text-muted-foreground">
+              <summary className="cursor-pointer">
+                <T>Import notes</T>
+              </summary>
+              <ul className="mt-2 space-y-2">
+                {[...new Set(result.quote.importAssumptions)].map((assumption) => (
+                  <li key={assumption} className="whitespace-pre-wrap break-words">
+                    {assumption}
+                  </li>
+                ))}
+              </ul>
+            </details>
           ) : null}
           <details className="border-t px-4 py-3 text-xs text-muted-foreground">
             <summary className="cursor-pointer">
