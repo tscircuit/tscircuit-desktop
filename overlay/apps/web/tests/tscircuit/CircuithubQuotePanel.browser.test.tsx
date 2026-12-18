@@ -3,6 +3,7 @@ import { page } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 import type { DesktopBridge } from "@t3tools/contracts";
 import { render } from "../../test/render";
+import { formatImportAssumption } from "@t3tools/shared/circuithub/api";
 import { CircuithubQuotePanel } from "../../src/tscircuit/CircuithubQuotePanel";
 
 const { requestBrowser } = vi.hoisted(() => ({ requestBrowser: vi.fn() }));
@@ -252,7 +253,13 @@ it("asks for a new project name, supports cancel and duplicate recovery, then re
               projectId: 12,
               revisionId,
               camReady: true,
-              ...(!priced ? { importAssumptions: ["Imported MPN column from BOM"] } : {}),
+              ...(!priced
+                ? {
+                    importAssumptions: [{ tag: "BomColumns", contents: ["MPN"] }].map(
+                      formatImportAssumption,
+                    ),
+                  }
+                : {}),
               requestedQuantities: [5],
               pendingQuantities: priced ? [] : [5],
               quotes: priced
@@ -328,9 +335,8 @@ it("asks for a new project name, supports cancel and duplicate recovery, then re
     }),
   );
   await screen.getByText("Import notes", { exact: true }).click();
-  await expect
-    .element(screen.getByText("Imported MPN column from BOM", { exact: true }))
-    .toBeVisible();
+  await expect.element(screen.getByText("BOM columns: MPN.", { exact: true })).toBeVisible();
+  expect(screen.container.textContent).not.toContain('"tag":"BomColumns"');
   const serviceCell = screen.getByRole("cell", { name: /^Standard\b/ });
   await expect.element(serviceCell).toBeVisible();
   expect(requestBrowser).toHaveBeenCalledWith({

@@ -17,6 +17,7 @@ import {
   isUnfinishedImport,
   isAmbiguousImport,
   type SessionImported,
+  formatImportAssumption,
 } from "./api.ts";
 import { startLogin } from "./login.ts";
 import { createOAuthAccount } from "./oauth.ts";
@@ -314,9 +315,7 @@ export function createCircuithubService(options: Options) {
           throw new Error("CircuitHub returned an invalid project revision.");
         recovery = {
           ...revisionCheckpoint({ projectId, revisionId, quantities: request.quantities }),
-          importAssumptions: (imported.assumptions ?? []).map((assumption) =>
-            JSON.stringify(assumption),
-          ),
+          importAssumptions: (imported.assumptions ?? []).map(formatImportAssumption),
         };
         if (imported.importQueued === false)
           throw new Error(

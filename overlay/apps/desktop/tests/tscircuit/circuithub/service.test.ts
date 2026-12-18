@@ -816,7 +816,7 @@ it("recovers an imported revision after a server error and keeps import notes", 
   try {
     const response = decodeResponse(await service.request(input()));
     expect(response.ok).toBe(true);
-    expect(response.quote?.importAssumptions).toEqual(['{"tag":"BomColumns","contents":["MPN"]}']);
+    expect(response.quote?.importAssumptions).toEqual(["BOM columns: MPN."]);
     expect(calls.filter((call) => call.url.endsWith("/import"))).toHaveLength(1);
   } finally {
     service.close();
@@ -835,6 +835,32 @@ it("retains a created revision when import queuing fails without polling or pric
       pendingQuantities: [1, 5],
     });
     expect(calls.some((call) => /\/(status|board|quotes)$/.test(call.url))).toBe(false);
+  } finally {
+    service.close();
+  }
+});
+
+it("keeps import notes readable for successful imports and unknown assumptions", async () => {
+  const { service } = setup({
+    assumptions: [
+      { tag: "BomColumns", contents: ["MPN", "Manufacturer"] },
+      "  CircuitHub used the default BOM variant.  ",
+      { tag: "FutureAssumption", contents: { privateDetail: "machine data" } },
+      { tag: "BomColumns", contents: [null] },
+      null,
+    ],
+  });
+  try {
+    const response = decodeResponse(await service.request({ ...input(), prepareOnly: true }));
+    expect(response.ok).toBe(true);
+    expect(response.quote?.importAssumptions).toEqual([
+      "BOM columns: MPN, Manufacturer.",
+      "CircuitHub used the default BOM variant.",
+      ...Array(3).fill(
+        "CircuitHub applied an import assumption that this app does not recognize. Review the import in CircuitHub.",
+      ),
+    ]);
+    expect(JSON.stringify(response.quote?.importAssumptions)).not.toContain("privateDetail");
   } finally {
     service.close();
   }

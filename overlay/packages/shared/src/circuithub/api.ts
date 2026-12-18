@@ -302,3 +302,22 @@ export const isProjectNameConflict = (error: unknown): boolean =>
     /^POST \/upload-sessions\/[^/]+\/import$/.test(error.operation ?? "")) &&
   (error.code === "PROJECT_NAME_TAKEN" ||
     /project.*nam.*(?:already exists|already taken|is taken)/i.test(error.detail ?? ""));
+
+/** Import assumptions are vendor-authored notes, not JSON for users to interpret. */
+export function formatImportAssumption(assumption: unknown): string {
+  if (typeof assumption === "string" && assumption.trim()) return assumption.trim();
+  if (typeof assumption === "object" && assumption !== null && "tag" in assumption) {
+    if (assumption.tag === "BomColumns" && "contents" in assumption) {
+      const columns = assumption.contents;
+      if (
+        Array.isArray(columns) &&
+        columns.length > 0 &&
+        columns.every(
+          (column): column is string => typeof column === "string" && Boolean(column.trim()),
+        )
+      )
+        return `BOM columns: ${columns.map((column) => column.trim()).join(", ")}.`;
+    }
+  }
+  return "CircuitHub applied an import assumption that this app does not recognize. Review the import in CircuitHub.";
+}
