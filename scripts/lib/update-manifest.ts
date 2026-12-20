@@ -81,8 +81,10 @@ export function readManifest(text: string): {
     if (!entry) continue
     if (entry[1] || files.length === 0) files.push({})
     const file = files.at(-1)!
-    if (entry[2] === "size") file.size = Number(unquote(entry[3]!))
-    else file[entry[2] as "url" | "sha512"] = unquote(entry[3]!)
+    if (entry[2] === "size") {
+      const rawSize = unquote(entry[3]!)
+      file.size = /^\d+$/.test(rawSize) ? Number(rawSize) : Number.NaN
+    } else file[entry[2] as "url" | "sha512"] = unquote(entry[3]!)
   }
   return {
     version,
@@ -105,8 +107,13 @@ export function manifestProblems(manifestPath: string, expectedVersion: string):
   }
   if (files.length === 0) problems.push(`${name} lists no files`)
   for (const file of files) {
+    const isSiblingFileName =
+      file.url !== "" &&
+      file.url !== "." &&
+      file.url !== ".." &&
+      basename(file.url) === file.url
     const path = join(dirname(manifestPath), file.url)
-    if (file.url === "" || !existsSync(path)) {
+    if (!isSiblingFileName || !existsSync(path) || !statSync(path).isFile()) {
       problems.push(`${name} lists ${file.url || "a file with no name"}, which is not being published`)
       continue
     }

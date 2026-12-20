@@ -46,10 +46,12 @@ export function readRenames(file: string): Renames | null {
   const rules = config.rules.map((rule): Rule => {
     if (!rule.why?.trim()) fail(`A rule in ${file} is missing its "why": ${JSON.stringify(rule)}`)
     if (rule.from !== undefined && rule.pattern === undefined) {
+      if (rule.from === "") fail(`A rule in ${file} must have a non-empty "from": ${JSON.stringify(rule)}`)
       const { from, to } = rule
       return { label: from, apply: (text) => text.replaceAll(from, to), renamesPaths: true }
     }
     if (rule.pattern !== undefined && rule.from === undefined) {
+      if (rule.pattern === "") fail(`A rule in ${file} must have a non-empty "pattern": ${JSON.stringify(rule)}`)
       const pattern = new RegExp(rule.pattern, "g")
       return {
         label: rule.pattern,
