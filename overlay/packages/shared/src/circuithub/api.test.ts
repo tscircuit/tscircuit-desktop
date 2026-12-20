@@ -64,7 +64,7 @@ it.each([
             "Error in $.exportClassification: expected an Object, encountered String",
             { status: 400, headers: { "Content-Type": "text/plain;charset=utf-8" } },
           );
-        return Response.json({ sessionId: "session-1", uploadUrls: [] });
+        return Response.json({ sessionId: "session-1", uploadUrls: [], imported: null });
       },
     });
     await expect(
@@ -73,7 +73,7 @@ it.each([
         exportClassification: parseExportClassification(input),
         files: [{ filename: "board.kicad_pcb", size: 6 }],
       }),
-    ).resolves.toEqual({ sessionId: "session-1", uploadUrls: [] });
+    ).resolves.toEqual({ sessionId: "session-1", uploadUrls: [], imported: null });
   },
 );
 
@@ -138,3 +138,72 @@ it.each([
 ])("reads CAM measurements from board.design: $design", ({ measured, ...board }) => {
   expect(isBoardMeasured(board)).toBe(measured);
 });
+
+it("prefers new IDs over deprecated aliases without changing the internal revision fields", async () => {
+  const api = createApi({
+    auth: TOKEN,
+    signal: new AbortController().signal,
+    fetch: async (_url, init) =>
+      Response.json(
+        init?.method === "GET"
+          ? {
+              id: "session-new",
+              sessionId: "session-old",
+              uploadUrls: null,
+              imported: { projectId: 12, id: 24, revisionId: 99 },
+              importRequirements: { assumptions: [] },
+            }
+          : {
+              revision: { projectId: 12, id: 24, revisionId: 99 },
+              project: { projectId: 90, revisionId: 99 },
+              importQueued: false,
+              assumptions: [],
+            },
+      ),
+  });
+  expect(await api.getUploadSession("session-new")).toMatchObject({
+    sessionId: "session-new",
+    imported: { projectId: 12, revisionId: 24 },
+  });
+  expect(
+    await api.importUploadSession("session-new", { tag: "ExistingProject", contents: 12 }),
+  ).toEqual({ project: { projectId: 12, revisionId: 24 }, importQueued: false, assumptions: [] });
+});
+
+it.each([null, "", 0])(
+  "rejects invalid new session IDs instead of falling back to an alias: %j",
+  async (id) => {
+    const api = createApi({
+      auth: TOKEN,
+      signal: new AbortController().signal,
+      fetch: async () => Response.json({ id, sessionId: "legacy", imported: null, uploadUrls: [] }),
+    });
+    await expect(
+      api.createUploadSession({
+        workspace: "team",
+        files: [],
+        exportClassification: { tag: "EAR99" },
+      }),
+    ).rejects.toThrow("invalid upload session");
+  },
+);
+
+it.each([undefined, null, 0, -1, 1.5, "24"])(
+  "rejects invalid new revision IDs instead of falling back to an alias: %j",
+  async (id) => {
+    const api = createApi({
+      auth: TOKEN,
+      signal: new AbortController().signal,
+      fetch: async () =>
+        Response.json({
+          revision: { projectId: 12, id, ...(id === undefined ? {} : { revisionId: 24 }) },
+          project: { projectId: 12, revisionId: 24 },
+          assumptions: [],
+          importQueued: true,
+        }),
+    });
+    await expect(
+      api.importUploadSession("session", { tag: "ExistingProject", contents: 12 }),
+    ).rejects.toThrow("invalid project revision");
+  },
+);

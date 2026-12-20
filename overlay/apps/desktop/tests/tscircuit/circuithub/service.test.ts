@@ -49,6 +49,7 @@ function setup(
     duplicateName?: boolean;
     importResponses?: (Response | Error)[];
     sessionImported?: boolean;
+    idShape?: "new" | "legacy" | "dual";
     importQueued?: boolean;
     assumptions?: unknown[];
     projectClassification?: { tag: "EAR99" } | null;
@@ -56,6 +57,16 @@ function setup(
   } = {},
 ) {
   const calls: { url: string; method: string; headers: Headers; body: unknown }[] = [];
+  const idShape = options.idShape ?? "legacy";
+  const revision = {
+    projectId: 12,
+    ...(idShape !== "legacy" ? { id: 24 } : {}),
+    ...(idShape !== "new" ? { revisionId: 24 } : {}),
+  };
+  const sessionIds = {
+    ...(idShape !== "legacy" ? { id: "session-1" } : {}),
+    ...(idShape !== "new" ? { sessionId: "session-1" } : {}),
+  };
   let quoteFailed = false;
   let stored = options.initialToken === undefined ? TOKEN : options.initialToken;
   const fetchFn: typeof fetch = async (url, init) => {
@@ -92,15 +103,19 @@ function setup(
       );
     if (endpoint === "/v1/upload-sessions/session-1")
       return json({
-        imported: options.sessionImported ? { projectId: 12, revisionId: 24 } : null,
+        ...sessionIds,
+        imported: options.sessionImported ? revision : null,
         importRequirements: { assumptions: options.assumptions ?? [] },
       });
     if (endpoint === "/v1/upload-sessions")
       return json({
-        sessionId: "session-1",
+        ...sessionIds,
+        imported: null,
+        importRequirements: { assumptions: options.assumptions ?? [] },
         uploadUrls: input().files.map((file) => ({
           filename: file.filename,
-          fileId: `id-${file.filename}`,
+          ...(idShape !== "legacy" ? { id: `id-${file.filename}` } : {}),
+          ...(idShape !== "new" ? { fileId: `id-${file.filename}` } : {}),
           size: new TextEncoder().encode(file.content).length,
           uploadUrl: `https://storage.example/${file.filename}`,
         })),
@@ -119,7 +134,8 @@ function setup(
       return (
         reply ??
         json({
-          project: { projectId: 12, revisionId: 24 },
+          ...(idShape !== "legacy" ? { revision } : {}),
+          ...(idShape !== "new" ? { project: revision } : {}),
           importQueued: options.importQueued ?? true,
           assumptions: options.assumptions ?? [],
         })
@@ -822,23 +838,26 @@ it("recovers an imported revision after a server error and keeps import notes", 
     service.close();
   }
 });
-it("retains a created revision when import queuing fails without polling or pricing it", async () => {
-  const { service, calls } = setup({ importQueued: false });
-  try {
-    const response = decodeResponse(await service.request(input()));
-    expect(response.ok).toBe(false);
-    expect(response.error).toMatch(/could not queue.*Contact CircuitHub/);
-    expect(response.quote).toMatchObject({
-      projectId: 12,
-      revisionId: 24,
-      quotes: [],
-      pendingQuantities: [1, 5],
-    });
-    expect(calls.some((call) => /\/(status|board|quotes)$/.test(call.url))).toBe(false);
-  } finally {
-    service.close();
-  }
-});
+it.each(["new", "legacy", "dual"] as const)(
+  "retains a created revision when import queuing fails without polling or pricing it (%s)",
+  async (idShape) => {
+    const { service, calls } = setup({ importQueued: false, idShape });
+    try {
+      const response = decodeResponse(await service.request(input()));
+      expect(response.ok).toBe(false);
+      expect(response.error).toMatch(/could not queue.*Contact CircuitHub/);
+      expect(response.quote).toMatchObject({
+        projectId: 12,
+        revisionId: 24,
+        quotes: [],
+        pendingQuantities: [1, 5],
+      });
+      expect(calls.some((call) => /\/(status|board|quotes)$/.test(call.url))).toBe(false);
+    } finally {
+      service.close();
+    }
+  },
+);
 
 it("keeps import notes readable for successful imports and unknown assumptions", async () => {
   const { service } = setup({
@@ -865,3 +884,27 @@ it("keeps import notes readable for successful imports and unknown assumptions",
     service.close();
   }
 });
+
+it.each(["new", "legacy", "dual"] as const)(
+  "creates and quotes the same revision using %s upload-session IDs",
+  async (idShape) => {
+    const { service, calls } = setup({ idShape });
+    try {
+      const response = decodeResponse(await service.request(input()));
+      expect(response.ok).toBe(true);
+      expect(response.quote).toMatchObject({ projectId: 12, revisionId: 24 });
+      expect(response.quote?.quotes.map((quote) => quote.quantity)).toEqual([1, 5]);
+      expect(calls.filter((call) => call.url.endsWith("/import"))).toHaveLength(1);
+      expect(
+        calls
+          .filter((call) => call.url.endsWith("/quotes"))
+          .map((call) => JSON.parse(String(call.body))),
+      ).toEqual([
+        { revisionId: 24, quantity: 1 },
+        { revisionId: 24, quantity: 5 },
+      ]);
+    } finally {
+      service.close();
+    }
+  },
+);

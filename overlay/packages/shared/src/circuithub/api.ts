@@ -25,6 +25,55 @@ export interface SessionImported {
   importQueued: boolean | undefined;
   assumptions: unknown[];
 }
+interface RevisionResponse {
+  projectId: number;
+  id?: number;
+  revisionId?: number;
+}
+type UploadSessionResponse = Omit<UploadSession, "sessionId" | "imported"> & {
+  id?: string;
+  sessionId?: string;
+  imported: RevisionResponse | null;
+};
+type SessionImportedResponse = Omit<SessionImported, "project"> & {
+  revision?: RevisionResponse;
+  project?: RevisionResponse;
+};
+
+// Normalize vendor aliases at the boundary; saved quotes continue to use revisionId.
+function normalizeRevision(revision: RevisionResponse | undefined): Revision {
+  const revisionId = revision && ("id" in revision ? revision.id : revision.revisionId);
+  if (
+    !revision ||
+    !Number.isSafeInteger(revision.projectId) ||
+    revision.projectId < 1 ||
+    typeof revisionId !== "number" ||
+    !Number.isSafeInteger(revisionId) ||
+    revisionId < 1
+  )
+    throw new Error("CircuitHub returned an invalid project revision.");
+  return { projectId: revision.projectId, revisionId };
+}
+
+function normalizeUploadSession(session: UploadSessionResponse): UploadSession {
+  const sessionId = "id" in session ? session.id : session.sessionId;
+  if (typeof sessionId !== "string" || !sessionId.trim())
+    throw new Error("CircuitHub returned an invalid upload session.");
+  return {
+    ...session,
+    sessionId,
+    imported: session.imported == null ? null : normalizeRevision(session.imported),
+  };
+}
+
+function normalizeSessionImported(imported: SessionImportedResponse): SessionImported {
+  return {
+    project: normalizeRevision("revision" in imported ? imported.revision : imported.project),
+    importQueued: imported.importQueued,
+    assumptions: imported.assumptions,
+  };
+}
+
 export interface Quote extends CircuithubQuoteMetadata {
   id: number;
   quantity: number;
@@ -221,16 +270,16 @@ export function createApi({
       files: { filename: string; size: number }[];
       exportClassification: ExportClassification;
     }) =>
-      call<UploadSession>({
+      call<UploadSessionResponse>({
         method: "POST",
         path: `/upload-sessions?workspace=${encodeURIComponent(input.workspace)}`,
         body: { files: input.files, exportClassification: input.exportClassification },
-      }),
+      }).then(normalizeUploadSession),
     getUploadSession: (sessionId: string) =>
-      call<UploadSession>({
+      call<UploadSessionResponse>({
         method: "GET",
         path: `/upload-sessions/${encodeURIComponent(sessionId)}`,
-      }),
+      }).then(normalizeUploadSession),
     project: (projectId: number) =>
       call<{ exportClassification: ExportClassification | null }>({
         method: "GET",
@@ -253,11 +302,11 @@ export function createApi({
         | { tag: "NewProject"; contents: string }
         | { tag: "ExistingProject"; contents: number },
     ) =>
-      call<SessionImported>({
+      call<SessionImportedResponse>({
         method: "POST",
         path: `/upload-sessions/${encodeURIComponent(sessionId)}/import`,
         body: { target },
-      }),
+      }).then(normalizeSessionImported),
     status: (projectId: number) =>
       call<{ status: string }>({ method: "GET", path: `/projects/${projectId}/status` }),
     board: (revisionId: number) =>
