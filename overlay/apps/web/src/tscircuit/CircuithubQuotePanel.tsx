@@ -116,6 +116,7 @@ export function CircuithubQuotePanel(props: {
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [workspaceRefresh, setWorkspaceRefresh] = useState(0);
   const [projectId, setProjectId] = useState("");
+  const classificationRequired = projectId.trim() === "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{
@@ -425,7 +426,7 @@ export function CircuithubQuotePanel(props: {
         )
           throw new Error("Enter a valid CircuitHub project ID.");
         if (!workspace.trim()) throw new Error("Enter your CircuitHub workspace slug.");
-        if (!classification.trim())
+        if (existingProject === null && !classification.trim())
           throw new Error("Choose an export classification before uploading this design.");
         const files = await props.files();
         if (attempt !== quoteAttempt.current) return;
@@ -872,11 +873,12 @@ export function CircuithubQuotePanel(props: {
                   </label>
                   <div className="flex flex-col gap-2">
                     <label htmlFor={`${id}-classification`}>
-                      <T>Export classification</T> <span aria-hidden>*</span>
+                      <T>Export classification</T>{" "}
+                      {classificationRequired ? <span aria-hidden>*</span> : null}
                     </label>
                     <Select
                       value={classificationChoice || null}
-                      required
+                      required={classificationRequired}
                       items={CLASSIFICATIONS}
                       disabled={busy}
                       onValueChange={(value) => {
@@ -886,7 +888,7 @@ export function CircuithubQuotePanel(props: {
                       <SelectTrigger
                         id={`${id}-classification`}
                         aria-label={resolveMessage(msg("Export classification"))}
-                        aria-required="true"
+                        aria-required={classificationRequired}
                       >
                         <SelectValue placeholder={resolveMessage(msg("Choose a classification"))} />
                       </SelectTrigger>
@@ -908,7 +910,7 @@ export function CircuithubQuotePanel(props: {
                           value={customClassification}
                           onChange={(event) => setCustomClassification(event.target.value)}
                           placeholder={resolveMessage(msg("ECCN, for example 3A001"))}
-                          required
+                          required={classificationRequired}
                           disabled={busy}
                         />
                       </>
@@ -936,7 +938,7 @@ export function CircuithubQuotePanel(props: {
                       !workspaces.some((choice) => choice.slug === workspace) ||
                       readOnly ||
                       boardQuantity === null ||
-                      !classification.trim()
+                      (classificationRequired && !classification.trim())
                     }
                     onClick={() => {
                       if (!projectId.trim()) {

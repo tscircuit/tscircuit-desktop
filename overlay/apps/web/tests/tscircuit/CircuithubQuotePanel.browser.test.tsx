@@ -95,7 +95,7 @@ it("makes the native authorization handler the primary desktop action", async ()
 });
 
 it.each(["browser", "desktop"] as const)(
-  "requires an explicit export classification and submits one quantity via %s",
+  "requires classification for new projects and permits project fallback via %s",
   async (runtime) => {
     using _bridge = withDesktopBridge(
       runtime === "desktop" ? { circuithub: requestBrowser } : undefined,
@@ -148,8 +148,26 @@ it.each(["browser", "desktop"] as const)(
     await screen.getByLabelText("Existing project ID (optional)").fill("123");
     await expect
       .element(screen.getByRole("button", { name: "Quote new revision", exact: true }))
-      .toBeDisabled();
+      .toBeEnabled();
+    await expect
+      .element(screen.getByRole("combobox", { name: "Export classification", exact: true }))
+      .toHaveAttribute("aria-required", "false");
+    await screen.getByRole("button", { name: "Quote new revision", exact: true }).click();
+    expect(requestBrowser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "create",
+        projectId: 123,
+        exportClassification: "",
+        quantities: [5],
+      }),
+    );
     await screen.getByLabelText("Existing project ID (optional)").fill("");
+    await expect
+      .element(screen.getByRole("button", { name: "Get quote", exact: true }))
+      .toBeDisabled();
+    await expect
+      .element(screen.getByRole("combobox", { name: "Export classification", exact: true }))
+      .toHaveAttribute("aria-required", "true");
     await expect
       .element(screen.getByRole("combobox", { name: "Board quantity", exact: true }))
       .toHaveTextContent("5");
