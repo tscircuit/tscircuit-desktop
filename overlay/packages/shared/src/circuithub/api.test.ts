@@ -166,7 +166,7 @@ it("prefers new IDs over deprecated aliases without changing the internal revisi
     imported: { projectId: 12, revisionId: 24 },
   });
   expect(
-    await api.importUploadSession("session-new", { tag: "ExistingProject", contents: 12 }),
+    await api.importUploadSession("session-new", { tag: "existing_project", contents: 12 }),
   ).toEqual({ project: { projectId: 12, revisionId: 24 }, importQueued: false, assumptions: [] });
 });
 
@@ -203,7 +203,19 @@ it.each([undefined, null, 0, -1, 1.5, "24"])(
         }),
     });
     await expect(
-      api.importUploadSession("session", { tag: "ExistingProject", contents: 12 }),
+      api.importUploadSession("session", { tag: "existing_project", contents: 12 }),
     ).rejects.toThrow("invalid project revision");
+  },
+);
+
+it.each(["NotExportControlled", "not_export_controlled"])(
+  "uses the current export declaration when revising a %s project",
+  async (tag) => {
+    const api = createApi({
+      auth: TOKEN,
+      signal: new AbortController().signal,
+      fetch: async () => Response.json({ exportClassification: { tag } }),
+    });
+    expect((await api.project(12)).exportClassification).toEqual({ tag: "not_export_controlled" });
   },
 );

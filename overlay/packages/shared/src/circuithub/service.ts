@@ -269,9 +269,9 @@ export function createCircuithubService(options: Options) {
         }
         const target =
           request.projectId !== null
-            ? { tag: "ExistingProject" as const, contents: request.projectId }
+            ? { tag: "existing_project" as const, contents: request.projectId }
             : {
-                tag: "NewProject" as const,
+                tag: "new_project" as const,
                 contents: (request.projectTitle ?? request.projectName).trim(),
               };
         progress = "CircuitHub is importing the design";

@@ -345,7 +345,7 @@ describe("CircuitHub integration", () => {
     });
     const imported = calls.find((call) => call.url.endsWith("/import"));
     expect(JSON.parse(String(imported?.body))).toEqual({
-      target: { tag: "NewProject", contents: "board" },
+      target: { tag: "new_project", contents: "board" },
     });
     expect(
       calls
@@ -612,7 +612,7 @@ it("uses the chosen CircuitHub project title without renaming KiCad export files
     );
     const created = calls.find((call) => call.url.endsWith("/import"));
     expect(JSON.parse(String(created?.body))).toMatchObject({
-      target: { tag: "NewProject", contents: "Motor controller v2" },
+      target: { tag: "new_project", contents: "Motor controller v2" },
     });
   } finally {
     service.close();
@@ -729,7 +729,7 @@ it("uploads a new revision using the existing project's classification when none
     );
     expect(response.ok).toBe(true);
     expect(JSON.parse(String(calls.find((call) => call.url.endsWith("/import"))?.body))).toEqual({
-      target: { tag: "ExistingProject", contents: 12 },
+      target: { tag: "existing_project", contents: 12 },
     });
     expect(calls.some((call) => call.url.endsWith("/projects/12"))).toBe(true);
     expect(
@@ -770,6 +770,24 @@ it.each(["ITAR_NOT_ACCEPTED", "ECCN_NOT_APPROVED"])(
 );
 it.each([
   { blockers: [{ tag: "Unfinished" }], code: "IMPORT_BLOCKED", retry: true },
+  { blockers: [{ tag: "unfinished" }], code: "IMPORT_BLOCKED", retry: true },
+  {
+    blockers: [
+      { tag: "unfinished" },
+      { tag: "confirmations_missing", contents: [{ fileId: "drill-file", filename: "drill.drl" }] },
+    ],
+    code: "IMPORT_BLOCKED",
+    retry: false,
+  },
+  {
+    blockers: [
+      { tag: "confirmations_missing", contents: [{ fileId: "drill-file", filename: "drill.drl" }] },
+    ],
+    code: "IMPORT_BLOCKED",
+    retry: false,
+  },
+  { blockers: [{ tag: "unfinished" }], code: "OTHER_ERROR", retry: false },
+  { blockers: [{ tag: "future_blocker" }], code: "IMPORT_BLOCKED", retry: false },
   {
     blockers: [{ tag: "Unfinished" }, { tag: "ConfirmationsMissing", contents: ["drill-file"] }],
     code: "IMPORT_BLOCKED",
@@ -863,6 +881,7 @@ it("keeps import notes readable for successful imports and unknown assumptions",
   const { service } = setup({
     assumptions: [
       { tag: "BomColumns", contents: ["MPN", "Manufacturer"] },
+      { tag: "bom_columns", contents: ["MPN"] },
       "  CircuitHub used the default BOM variant.  ",
       { tag: "FutureAssumption", contents: { privateDetail: "machine data" } },
       { tag: "BomColumns", contents: [null] },
@@ -874,6 +893,7 @@ it("keeps import notes readable for successful imports and unknown assumptions",
     expect(response.ok).toBe(true);
     expect(response.quote?.importAssumptions).toEqual([
       "BOM columns: MPN, Manufacturer.",
+      "BOM columns: MPN.",
       "CircuitHub used the default BOM variant.",
       ...Array(3).fill(
         "CircuitHub applied an import assumption that this app does not recognize. Review the import in CircuitHub.",

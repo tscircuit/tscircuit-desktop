@@ -255,7 +255,7 @@ it("asks for a new project name, supports cancel and duplicate recovery, then re
               camReady: true,
               ...(!priced
                 ? {
-                    importAssumptions: [{ tag: "BomColumns", contents: ["MPN"] }].map(
+                    importAssumptions: [{ tag: "bom_columns", contents: ["MPN"] }].map(
                       formatImportAssumption,
                     ),
                   }
@@ -336,7 +336,7 @@ it("asks for a new project name, supports cancel and duplicate recovery, then re
   );
   await screen.getByText("Import notes", { exact: true }).click();
   await expect.element(screen.getByText("BOM columns: MPN.", { exact: true })).toBeVisible();
-  expect(screen.container.textContent).not.toContain('"tag":"BomColumns"');
+  expect(screen.container.textContent).not.toContain('"tag":"bom_columns"');
   const serviceCell = screen.getByRole("cell", { name: /^Standard\b/ });
   await expect.element(serviceCell).toBeVisible();
   expect(requestBrowser).toHaveBeenCalledWith({

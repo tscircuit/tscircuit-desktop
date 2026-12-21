@@ -2,7 +2,8 @@ import type { CircuithubQuoteMetadata, CircuithubPriceBreakdown } from "@t3tools
 import * as Schema from "effect/Schema";
 /** CircuitHub v1 operations shared with tscircuit/cli's CircuitHub integration (MIT). */
 export interface Upload {
-  fileId: string;
+  id?: string;
+  fileId?: string;
   filename: string;
   uploadUrl: string;
   size: number;
@@ -220,7 +221,8 @@ export function createApi({
                   ? blocker.tag
                   : "Unknown",
               );
-              unfinishedImport = tags.length === 1 && tags[0] === "Unfinished";
+              unfinishedImport =
+                tags.length === 1 && (tags[0] === "unfinished" || tags[0] === "Unfinished");
               blockers = tags.slice(0, 20);
             }
           }
@@ -281,10 +283,18 @@ export function createApi({
         path: `/upload-sessions/${encodeURIComponent(sessionId)}`,
       }).then(normalizeUploadSession),
     project: (projectId: number) =>
-      call<{ exportClassification: ExportClassification | null }>({
+      call<{
+        exportClassification: ExportClassification | { tag: "NotExportControlled" } | null;
+      }>({
         method: "GET",
         path: `/projects/${projectId}`,
-      }),
+      }).then((project) => ({
+        ...project,
+        exportClassification:
+          project.exportClassification?.tag === "NotExportControlled"
+            ? { tag: "not_export_controlled" as const }
+            : project.exportClassification,
+      })),
     upload: async (upload: Upload, content: Uint8Array) => {
       const url = new URL(upload.uploadUrl);
       if (url.protocol !== "https:") throw new Error("CircuitHub returned an unsafe upload URL.");
@@ -299,8 +309,8 @@ export function createApi({
     importUploadSession: (
       sessionId: string,
       target:
-        | { tag: "NewProject"; contents: string }
-        | { tag: "ExistingProject"; contents: number },
+        | { tag: "new_project"; contents: string }
+        | { tag: "existing_project"; contents: number },
     ) =>
       call<SessionImportedResponse>({
         method: "POST",
@@ -356,7 +366,10 @@ export const isProjectNameConflict = (error: unknown): boolean =>
 export function formatImportAssumption(assumption: unknown): string {
   if (typeof assumption === "string" && assumption.trim()) return assumption.trim();
   if (typeof assumption === "object" && assumption !== null && "tag" in assumption) {
-    if (assumption.tag === "BomColumns" && "contents" in assumption) {
+    if (
+      (assumption.tag === "bom_columns" || assumption.tag === "BomColumns") &&
+      "contents" in assumption
+    ) {
       const columns = assumption.contents;
       if (
         Array.isArray(columns) &&

@@ -146,7 +146,7 @@ it("recovers new-only upload IDs once, saves quote files, and refreshes their re
       return Response.json({
         id: "session-new",
         imported: { projectId: 12, id: 24 },
-        importRequirements: { assumptions: [{ tag: "BomColumns", contents: ["MPN"] }] },
+        importRequirements: { assumptions: [{ tag: "bom_columns", contents: ["MPN"] }] },
       });
     if (path === "/v1/projects/12/status") return Response.json({ id: 12, status: "complete" });
     if (path === "/v1/revisions/24/board")
