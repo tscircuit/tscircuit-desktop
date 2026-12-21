@@ -152,6 +152,9 @@ it.each(["browser", "desktop"] as const)(
     await expect
       .element(screen.getByRole("combobox", { name: "Export classification", exact: true }))
       .toHaveAttribute("aria-required", "false");
+    await expect
+      .element(screen.getByRole("combobox", { name: "Export classification", exact: true }))
+      .toHaveTextContent("Use existing project classification");
     await screen.getByRole("button", { name: "Quote new revision", exact: true }).click();
     expect(requestBrowser).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -168,6 +171,9 @@ it.each(["browser", "desktop"] as const)(
     await expect
       .element(screen.getByRole("combobox", { name: "Export classification", exact: true }))
       .toHaveAttribute("aria-required", "true");
+    await expect
+      .element(screen.getByRole("combobox", { name: "Export classification", exact: true }))
+      .toHaveTextContent("Choose a classification");
     await expect
       .element(screen.getByRole("combobox", { name: "Board quantity", exact: true }))
       .toHaveTextContent("5");

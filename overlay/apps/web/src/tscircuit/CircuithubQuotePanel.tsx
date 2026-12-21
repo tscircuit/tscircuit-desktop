@@ -890,7 +890,13 @@ export function CircuithubQuotePanel(props: {
                         aria-label={resolveMessage(msg("Export classification"))}
                         aria-required={classificationRequired}
                       >
-                        <SelectValue placeholder={resolveMessage(msg("Choose a classification"))} />
+                        <SelectValue
+                          placeholder={
+                            classificationRequired
+                              ? resolveMessage(msg("Choose a classification"))
+                              : resolveMessage(msg("Use existing project classification"))
+                          }
+                        />
                       </SelectTrigger>
                       <SelectPopup>
                         {CLASSIFICATIONS.map((choice) => (
