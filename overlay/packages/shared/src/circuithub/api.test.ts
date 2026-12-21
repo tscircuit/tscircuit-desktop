@@ -219,3 +219,24 @@ it.each(["NotExportControlled", "not_export_controlled"])(
     expect((await api.project(12)).exportClassification).toEqual({ tag: "not_export_controlled" });
   },
 );
+
+it.each(["awaiting_upload", "AwaitingUpload", "future_file_status"])(
+  "accepts new-only session IDs with unconsumed file status %s",
+  async (status) => {
+    const api = createApi({
+      auth: TOKEN,
+      signal: new AbortController().signal,
+      fetch: async () =>
+        Response.json({
+          id: "session-new",
+          imported: null,
+          uploadUrls: null,
+          files: [{ id: "file-new", filename: "board.kicad_pcb", status }],
+          importRequirements: { assumptions: [] },
+        }),
+    });
+    const session = await api.getUploadSession("session-new");
+    expect(session.sessionId).toBe("session-new");
+    expect(session.imported).toBeNull();
+  },
+);
