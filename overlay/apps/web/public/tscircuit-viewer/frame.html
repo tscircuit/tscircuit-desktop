@@ -307,6 +307,37 @@
           throw lastError;
         };
 
+        const makeKicadProject = async (circuitJson, projectName) => {
+          const {
+            CircuitJsonToKicadPcbConverter,
+            CircuitJsonToKicadProConverter,
+            CircuitJsonToKicadSchConverter,
+          } = await loadConverter("circuit-json-to-kicad");
+          const schematicFilename = `${projectName}.kicad_sch`;
+          const pcbFilename = `${projectName}.kicad_pcb`;
+          const schematic = new CircuitJsonToKicadSchConverter(circuitJson);
+          schematic.runUntilFinished();
+          // Reserve the root filename before collecting the child sheets and their references.
+          const sheets = schematic.getOutputFiles({ schematicFilename });
+          const pcb = new CircuitJsonToKicadPcbConverter(circuitJson, { projectName });
+          const project = new CircuitJsonToKicadProConverter(circuitJson, {
+            projectName,
+            schematicFilename,
+            pcbFilename,
+            // A flat schematic can get its root UUID independently of the sheet plan.
+            schematicSheetPlan: {
+              ...schematic.schematicSheetPlan,
+              rootUuid: schematic.getOutput().uuid?.value ?? schematic.schematicSheetPlan.rootUuid,
+            },
+          });
+          pcb.runUntilFinished();
+          project.runUntilFinished();
+          const files = Object.fromEntries(sheets.map((file) => [file.filename, file.content]));
+          files[pcbFilename] = pcb.getOutputString();
+          files[`${projectName}.kicad_pro`] = project.getOutputString();
+          return { files };
+        };
+
         /**
          * Each returns what the reply carries. Files are a map of path to text,
          * made with the options of RunFrame's "Fabrication Files".
@@ -335,56 +366,8 @@
             });
             return { files: { "pick_and_place.csv": csv } };
           },
-          kicad_project: async (circuitJson, projectName) => {
-            const {
-              CircuitJsonToKicadPcbConverter,
-              CircuitJsonToKicadProConverter,
-              CircuitJsonToKicadSchConverter,
-            } = await loadConverter("circuit-json-to-kicad");
-            const output = (converter) => {
-              converter.runUntilFinished();
-              return converter.getOutputString();
-            };
-            const files = {
-              [`${projectName}.kicad_sch`]: output(new CircuitJsonToKicadSchConverter(circuitJson)),
-              [`${projectName}.kicad_pcb`]: output(
-                new CircuitJsonToKicadPcbConverter(circuitJson, { projectName }),
-              ),
-              [`${projectName}.kicad_pro`]: output(
-                new CircuitJsonToKicadProConverter(circuitJson, {
-                  projectName,
-                  schematicFilename: `${projectName}.kicad_sch`,
-                  pcbFilename: `${projectName}.kicad_pcb`,
-                }),
-              ),
-            };
-            return { files };
-          },
-          circuithub_project: async (circuitJson, projectName) => {
-            const {
-              CircuitJsonToKicadPcbConverter,
-              CircuitJsonToKicadProConverter,
-              CircuitJsonToKicadSchConverter,
-            } = await loadConverter("circuit-json-to-kicad");
-            const schematicFilename = `${projectName}.kicad_sch`;
-            const pcbFilename = `${projectName}.kicad_pcb`;
-            const schematic = new CircuitJsonToKicadSchConverter(circuitJson);
-            const pcb = new CircuitJsonToKicadPcbConverter(circuitJson, { projectName });
-            const project = new CircuitJsonToKicadProConverter(circuitJson, {
-              projectName,
-              schematicFilename,
-              pcbFilename,
-            });
-            for (const converter of [schematic, pcb, project]) converter.runUntilFinished();
-            const files = Object.fromEntries(
-              schematic
-                .getOutputFiles({ schematicFilename })
-                .map((file) => [file.filename, file.content]),
-            );
-            files[pcbFilename] = pcb.getOutputString();
-            files[`${projectName}.kicad_pro`] = project.getOutputString();
-            return { files };
-          },
+          kicad_project: makeKicadProject,
+          circuithub_project: makeKicadProject,
           circuithub_estimate: async (circuitJson) => {
             const estimator = globalThis.TSCIRCUIT_CIRCUITHUB_ESTIMATE;
             if (!estimator) throw new Error("The CircuitHub estimator could not be loaded.");
