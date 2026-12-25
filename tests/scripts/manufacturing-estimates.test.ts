@@ -8,6 +8,7 @@ const directory = resolve(import.meta.dirname, "../../overlay/apps/web/public/ts
 interface Reply {
   ok: boolean
   error_message?: string
+  files?: Record<string, string>
   estimate?: { quantity: number; placements: number; offers: { total: number; perBoard: number }[]; gridProto: { eligible: boolean } }
   quote?: { excluded_designators: string[] }
 }
@@ -18,7 +19,7 @@ const board = [
   ...[0, 1].map((x) => ({ type: "pcb_smtpad", pcb_component_id: "pcb", shape: "rect", x, y: 0, width: 0.6, height: 0.5 })),
 ]
 
-async function request(kind: string, circuitJson: unknown[]) {
+async function request(kind: string, circuitJson: unknown[], modules: Record<string, unknown> = {}) {
   const received = Promise.withResolvers<Reply>()
   const calls: Record<string, unknown>[] = []
   let handler: ((event: unknown) => void) | undefined
@@ -26,7 +27,7 @@ async function request(kind: string, circuitJson: unknown[]) {
   const context = createContext({
     self: {},
     window: { parent, addEventListener: (_name: string, callback: typeof handler) => { handler = callback } },
-    tscircuitDynamicModules: { "@tscircuit/circuit-json-to-jlcpcb-quote": {
+    tscircuitDynamicModules: { ...modules, "@tscircuit/circuit-json-to-jlcpcb-quote": {
       convertCircuitJsonToJlcpcbQuote: async (options: Record<string, unknown>) => {
         calls.push(options)
         return { order: { quantity: options.quantity, assembledQuantity: options.assembledQuantity ?? 0 },
@@ -76,3 +77,47 @@ test("JLCPCB explicitly prices five assembled boards and preserves excluded-part
   assert.equal(bare.calls[0]!.assembly, "none")
   assert.equal(bare.calls[0]!.assembledQuantity, undefined)
 })
+
+for (const kind of ["kicad_project", "circuithub_project"]) {
+  test(kind + " includes child schematics and indexes the exported sheets", async () => {
+    // The scripts suite runs without the app's dependencies. Mirror the converter's
+    // separate root-only and multi-file APIs, including a child named like the project.
+    const converter = {
+      CircuitJsonToKicadSchConverter: class {
+        schematicSheetPlan = { rootUuid: "plan-root", children: [{ sheetNodeUuid: "power" }] }
+        runUntilFinished() {}
+        getOutput() { return { uuid: { value: "written-root" } } }
+        getOutputString() { return "root" }
+        getOutputFiles({ schematicFilename }: { schematicFilename: string }) {
+          return [
+            { filename: schematicFilename, content: "root" },
+            { filename: "circuit_2.kicad_sch", content: "power sheet" },
+          ]
+        }
+      },
+      CircuitJsonToKicadPcbConverter: class {
+        runUntilFinished() {}
+        getOutputString() { return "pcb" }
+      },
+      CircuitJsonToKicadProConverter: class {
+        options: unknown
+        constructor(_input: unknown, options: unknown) { this.options = options }
+        runUntilFinished() {}
+        getOutputString() { return JSON.stringify(this.options) }
+      },
+    }
+    const { response } = await request(kind, board, { "circuit-json-to-kicad": converter })
+    assert.equal(response.ok, true, response.error_message)
+    assert.ok(response.files)
+    assert.equal(response.files["circuit.kicad_sch"], "root")
+    assert.equal(response.files["circuit_2.kicad_sch"], "power sheet")
+    assert.equal(response.files["circuit.kicad_pcb"], "pcb")
+    const project = JSON.parse(response.files["circuit.kicad_pro"]!)
+    assert.equal(project.schematicFilename, "circuit.kicad_sch")
+    assert.equal(project.pcbFilename, "circuit.kicad_pcb")
+    assert.deepEqual(project.schematicSheetPlan, {
+      rootUuid: "written-root",
+      children: [{ sheetNodeUuid: "power" }],
+    })
+  })
+}
