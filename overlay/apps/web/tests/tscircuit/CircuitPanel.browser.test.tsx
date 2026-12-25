@@ -115,6 +115,7 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
   );
   await vi.waitFor(() => expect(document.querySelectorAll("iframe")).toHaveLength(1));
   const frame = document.querySelector("iframe")!;
+  using stackupPosts = vi.spyOn(frame.contentWindow!, "postMessage");
   await act(() => ready(frame));
   await act(() => rendered(frame));
   await act(() =>
@@ -185,6 +186,23 @@ it("keeps the viewer in place and opens the same Placement tab from 3D and PCB",
   await vi.waitFor(() => expect(frame.getBoundingClientRect().height).toBeLessThan(250));
   Object.assign(container.style, { width: "680px", height: "800px" });
   await screen.getByRole("button", { name: "PCB", exact: true }).click();
+  expect(frame.getBoundingClientRect().height).toBe(pcbBounds.height);
+  await act(() =>
+    send(frame, {
+      runframe_type: "runframe_event",
+      runframe_event: {
+        type: "circuit_json_changed",
+        circuit_json_element_counts: { pcb_board: 1, pcb_stackup: 1 },
+      },
+    }),
+  );
+  await screen.getByRole("button", { name: "Stackup", exact: true }).click();
+  await vi.waitFor(() =>
+    expect(
+      stackupPosts.mock.calls.some(([message]) => message.runframe_props?.activeTab === "stackup"),
+    ).toBe(true),
+  );
+  expect(document.querySelector("iframe")).toBe(frame);
   expect(frame.getBoundingClientRect().height).toBe(pcbBounds.height);
 });
 
