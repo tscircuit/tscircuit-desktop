@@ -2,7 +2,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { useEffect, useState } from "react";
 
 import { keepUnchangedFiles } from "./CircuitPanel";
-import { type LoadedProject, loadProjectFsMap } from "./projectFsMap";
+import { type LoadedProject, loadProjectFsMap, pickEntryFile } from "./projectFsMap";
 
 const REFRESH_INTERVAL_MS = 3_000;
 /** Larger projects refresh on focus and after agent work, not on a timer. */
@@ -13,6 +13,7 @@ type ProjectFilesState =
   | {
       readonly status: "ready";
       readonly project: LoadedProject;
+      readonly requested: string | undefined;
       /** The workspace mutation this read was made for. */
       readonly revision: string | null;
     }
@@ -27,8 +28,9 @@ export function useProjectFiles(input: {
   readonly cwd: string | undefined;
   readonly visible: boolean;
   readonly workspaceMutationId: string | null;
+  readonly requested?: string | undefined;
 }): ProjectFilesState {
-  const { environmentId, cwd, visible, workspaceMutationId } = input;
+  const { environmentId, cwd, visible, workspaceMutationId, requested } = input;
   const [state, setState] = useState<ProjectFilesState>({ status: "loading" });
 
   const pollForEdits =
@@ -41,7 +43,7 @@ export function useProjectFiles(input: {
     const load = () => {
       if (loading) return;
       loading = true;
-      loadProjectFsMap(environmentId, cwd, abort.signal)
+      loadProjectFsMap(environmentId, cwd, abort.signal, requested)
         .then((loaded) => {
           if (abort.signal.aborted) return;
           setState((current) => {
@@ -49,15 +51,20 @@ export function useProjectFiles(input: {
               current.status === "ready" ? keepUnchangedFiles(current.project, loaded) : loaded;
             return current.status === "ready" &&
               current.project === project &&
+              current.requested === requested &&
               current.revision === workspaceMutationId
               ? current
-              : { status: "ready", project, revision: workspaceMutationId };
+              : { status: "ready", project, requested, revision: workspaceMutationId };
           });
         })
         .catch(() => {
           if (abort.signal.aborted) return;
           // A failed refresh keeps the last good read instead of blanking the board.
-          setState((current) => (current.status === "ready" ? current : { status: "failed" }));
+          setState((current) =>
+            current.status === "ready" && current.requested === requested
+              ? current
+              : { status: "failed" },
+          );
         })
         .finally(() => {
           loading = false;
@@ -71,7 +78,15 @@ export function useProjectFiles(input: {
       window.removeEventListener("focus", load);
       if (interval !== null) window.clearInterval(interval);
     };
-  }, [environmentId, cwd, workspaceMutationId, visible, pollForEdits]);
+  }, [environmentId, cwd, workspaceMutationId, visible, pollForEdits, requested]);
 
-  return state;
+  if (state.status !== "ready" || state.requested === requested) return state;
+
+  // Opening estimate details makes the implicit entry explicit. Keep the viewer
+  // mounted for that same board so the completed estimate survives the switch.
+  if (!state.project.truncated) {
+    const entry = pickEntryFile(state.project.fsMap);
+    if (entry !== null && (state.requested ?? entry) === (requested ?? entry)) return state;
+  }
+  return { status: "loading" };
 }

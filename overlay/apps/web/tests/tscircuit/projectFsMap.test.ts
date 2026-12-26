@@ -92,6 +92,28 @@ describe("pickFileToOrder", () => {
     );
   });
 
+  it("matches a chosen Windows path to the same workspace file as the preview", () => {
+    expect(
+      pickFileToOrder({
+        fsMap,
+        chosen: "boards\\motor.tsx",
+        circuitTabFile: "boards/led.tsx",
+        previewEntry: "boards/motor.tsx",
+      }),
+    ).toBe("boards/motor.tsx");
+  });
+
+  it("does not switch to another board when the selected file exceeded the preview limit", () => {
+    expect(
+      pickFileToOrder({
+        fsMap,
+        chosen: null,
+        circuitTabFile: "boards/large.tsx",
+        previewEntry: "boards/large.tsx",
+      }),
+    ).toBeNull();
+  });
+
   it("asks only when there is no Circuit tab and more than one circuit", () => {
     expect(pickFileToOrder({ fsMap, chosen: null, circuitTabFile: null })).toBeNull();
     expect(

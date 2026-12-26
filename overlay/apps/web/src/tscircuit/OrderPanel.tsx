@@ -118,7 +118,13 @@ export default function OrderPanel(props: {
   );
   const [choosing, setChoosing] = useState(false);
   const [viewerAttempt, setViewerAttempt] = useState(0);
-  const projectState = useProjectFiles({ environmentId, cwd, visible, workspaceMutationId });
+  const projectState = useProjectFiles({
+    environmentId,
+    cwd,
+    visible,
+    workspaceMutationId,
+    requested: (chosenFile ?? openCircuitFile)?.replaceAll("\\", "/"),
+  });
   const project = projectState.status === "ready" ? projectState.project : null;
   const candidates = project === null ? [] : circuitFileCandidates(project.fsMap);
   const entryFile =
@@ -128,6 +134,7 @@ export default function OrderPanel(props: {
           fsMap: project.fsMap,
           chosen: chosenFile,
           circuitTabFile: openCircuitFile,
+          previewEntry: project.previewEntry,
         });
 
   // A build of the sources as they are now is ordered as it is, without running them again.
@@ -168,6 +175,13 @@ export default function OrderPanel(props: {
             />
           ) : project === null ? (
             <Notice title={resolveMessage(msg("Reading project files"))} busy />
+          ) : project.truncated && project.previewEntry ? (
+            <Notice
+              title={resolveMessage(msg("Circuit exceeds the preview limits"))}
+              description={resolveMessage(
+                msg`Couldn’t load ${{ value0: project.previewEntry }} in full. Try opening a smaller circuit.`,
+              )}
+            />
           ) : (
             <Notice
               title={resolveMessage(msg("No circuit yet"))}

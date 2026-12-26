@@ -176,9 +176,10 @@ export function keepUnchangedFiles(current: LoadedProject, loaded: LoadedProject
     : loaded.hashedFiles;
   return fsMap === current.fsMap &&
     hashedFiles === current.hashedFiles &&
-    loaded.truncated === current.truncated
+    loaded.truncated === current.truncated &&
+    loaded.previewEntry === current.previewEntry
     ? current
-    : { fsMap, hashedFiles, truncated: loaded.truncated };
+    : { ...loaded, fsMap, hashedFiles };
 }
 
 type BuiltCircuit =
@@ -355,6 +356,7 @@ function LinkedDesignPanes(props: CircuitPanesProps & DesignCompanionInput) {
 
 function ProjectCircuitPanel(props: CircuitPanelProps) {
   const { environmentId, cwd, relativePath, visible, workspaceMutationId } = props;
+  const requested = relativePath?.replaceAll("\\", "/");
   const [projectState, setProjectState] = useState<ProjectState>({ status: "loading" });
 
   const project = projectState.status === "ready" ? projectState.project : null;
@@ -367,7 +369,7 @@ function ProjectCircuitPanel(props: CircuitPanelProps) {
     const load = () => {
       if (loading) return;
       loading = true;
-      loadProjectFsMap(environmentId, cwd, abort.signal)
+      loadProjectFsMap(environmentId, cwd, abort.signal, requested)
         .then((loaded) => {
           if (abort.signal.aborted) return;
           setProjectState((current) => {
@@ -399,16 +401,16 @@ function ProjectCircuitPanel(props: CircuitPanelProps) {
       window.removeEventListener("focus", load);
       if (interval !== null) window.clearInterval(interval);
     };
-  }, [environmentId, cwd, workspaceMutationId, visible, pollForEdits]);
+  }, [environmentId, cwd, workspaceMutationId, visible, pollForEdits, requested]);
 
-  const requested = relativePath?.replaceAll("\\", "/");
+  const target = requested ?? project?.previewEntry;
   const entryFile =
     project === null
       ? null
-      : requested === undefined
+      : target === undefined
         ? pickEntryFile(project.fsMap)
-        : isCircuitJsonPath(requested) || Object.hasOwn(project.fsMap, requested)
-          ? requested
+        : isCircuitJsonPath(target) || Object.hasOwn(project.fsMap, target)
+          ? target
           : null;
 
   const output =
@@ -610,6 +612,13 @@ function CircuitPane(props: CircuitPaneProps) {
     />
   ) : project === null ? (
     <Notice title={resolveMessage(msg("Reading project files"))} busy />
+  ) : entryFile === null && project.truncated && project.previewEntry ? (
+    <Notice
+      title={resolveMessage(msg("Circuit exceeds the preview limits"))}
+      description={resolveMessage(
+        msg`Couldn’t load ${{ value0: project.previewEntry }} in full. Try opening a smaller circuit.`,
+      )}
+    />
   ) : entryFile === null ? (
     <Notice
       title={resolveMessage(msg("No circuit yet"))}
