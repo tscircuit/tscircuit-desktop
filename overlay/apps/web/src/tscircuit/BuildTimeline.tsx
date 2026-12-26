@@ -255,6 +255,27 @@ export function useRecordTimelineBuild(input: {
   }, [scope, environmentId, cwd, entryFile, source, frameRef, targetOrigin]);
 }
 
+type TimelineCursor = {
+  id: string;
+  at: number;
+  fingerprint: string | null;
+  offset: number;
+};
+
+function cursorIndex(steps: readonly TimelineBuild[], screen: TimelineView, cursor: TimelineCursor) {
+  const index = steps.findIndex((step) => step.id === cursor.id);
+  if (index !== -1) return index;
+
+  // An evicted session build can reappear under its saved path.
+  const saved = steps.findIndex(
+    (step) => step.at === cursor.at && step.fingerprints[screen] === cursor.fingerprint,
+  );
+  if (saved !== -1) return saved;
+
+  // If the build has gone, stay in history rather than jumping to a newer revision.
+  return Math.max(0, steps.findLastIndex((step) => step.at < cursor.at));
+}
+
 export function BuildTimeline(props: {
   id: string;
   open: boolean;
@@ -266,12 +287,26 @@ export function BuildTimeline(props: {
   const resolveMessage = useMessages();
   const { cwd, environmentId, steps, screen } = props;
   const { open } = props;
-  const [cursor, setCursor] = useState<number | null>(null);
+  const [cursor, setCursor] = useState<TimelineCursor | null>(null);
   if (!open && cursor !== null) setCursor(null);
   const last = Math.max(0, steps.length - 1);
-  const position = cursor === null ? last : Math.min(cursor, last);
-  const nearest = Math.round(position);
-  const index = nearest;
+  const index = cursor === null ? last : cursorIndex(steps, screen, cursor);
+  const position = Math.max(0, Math.min(last, index + (cursor?.offset ?? 0)));
+
+  // History can gain older entries during a scrub. Keep the fraction relative
+  // to the nearest build so the ruler and the visible preview stay together.
+  const seek = (value: number) => {
+    const nearest = Math.round(value);
+    const step = steps[nearest];
+    if (!step) return;
+    setCursor({
+      id: step.id,
+      at: step.at,
+      fingerprint: step.fingerprints[screen],
+      offset: value - nearest,
+    });
+  };
+
   const atLive = index === last;
   const selected = steps[index];
   const selectedTime = selected && !atLive ? elapsedTime(selected.at - steps[0]!.at) : "Live";
@@ -380,7 +415,7 @@ export function BuildTimeline(props: {
                   value={position}
                   aria-valuetext={selectedTime}
                   onChange={(event) => {
-                    setCursor(event.currentTarget.valueAsNumber);
+                    seek(event.currentTarget.valueAsNumber);
                   }}
                   onPointerUp={finishScrub}
                   onKeyUp={finishScrub}
@@ -388,7 +423,7 @@ export function BuildTimeline(props: {
                     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
                     event.preventDefault();
                     const direction = event.key === "ArrowRight" ? 1 : -1;
-                    setCursor(Math.max(0, Math.min(last, nearest + direction)));
+                    seek(Math.max(0, Math.min(last, index + direction)));
                   }}
                 />
               </div>
