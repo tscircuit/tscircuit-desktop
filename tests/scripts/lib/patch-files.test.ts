@@ -16,6 +16,20 @@ test("a patch is named after the upstream file it changes", () => {
   assert.equal(upstreamPathOf(patchFileName(path)), path)
 })
 
+test("patch names distinguish literal underscores from directory separators", () => {
+  const paths = [
+    "views/panel.ts",
+    "views__panel.ts",
+    "views/_panel.ts",
+    "views_/panel.ts",
+    "views/__tests__/a__b.ts",
+    "views/%5F%25_panel.ts",
+  ]
+  assert.equal(patchFileName("views/_panel.ts"), "views___panel.ts.patch")
+  assert.equal(new Set(paths.map(patchFileName)).size, paths.length)
+  for (const path of paths) assert.equal(upstreamPathOf(patchFileName(path)), path)
+})
+
 test("the note above the diff is kept apart from the diff", () => {
   const patch = composePatch("Why this exists.\nSecond line.", DIFF)
   assert.equal(readNote(patch), "Why this exists.\nSecond line.")
