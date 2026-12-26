@@ -28,6 +28,7 @@ import { fail, step } from "./lib/exec.ts"
 import {
   composePatch,
   hasPlaceholderNote,
+  legacyPatchFileName,
   patchFileName,
   readNote,
 } from "./lib/patch-files.ts"
@@ -49,9 +50,9 @@ const wantedOverlay = new Map<string, Buffer>(
 const wantedPatches = new Map<string, string>(
   changes.patched.map((path) => {
     const fileName = patchFileName(path)
-    const existing = join(patchesDir, fileName)
-    const note = existsSync(existing) ? readNote(readFileSync(existing, "utf8")) : ""
-    return [fileName, composePatch(note, diffAgainstBase(path))]
+    const diff = diffAgainstBase(path)
+    const note = existingNote(fileName, legacyPatchFileName(path), diff)
+    return [fileName, composePatch(note, diff)]
   }),
 )
 
@@ -90,6 +91,21 @@ if (missingNotes.length > 0) {
   console.log(
     `\nAdd a note at the top of each new patch saying why it exists:\n${indent(missingNotes)}`,
   )
+}
+
+// An old name may match two paths. Only carry the note to the file the
+// patch actually changes, even when both files are exported together.
+function existingNote(fileName: string, legacyName: string, diff: string): string {
+  for (const name of new Set([fileName, legacyName])) {
+    const file = join(patchesDir, name)
+    if (!existsSync(file)) continue
+    const previous = readFileSync(file, "utf8")
+    const header = previous.match(/^diff --git .+$/m)?.[0]
+    if (header && !diff.startsWith(header + "\n")) continue
+    if (!header && name !== fileName) continue
+    return readNote(previous)
+  }
+  return ""
 }
 
 function listFiles(root: string): string[] {
