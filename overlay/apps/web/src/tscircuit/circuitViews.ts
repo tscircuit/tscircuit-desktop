@@ -10,6 +10,7 @@ export type RenderedViewId =
   | "pcb"
   | "schematic"
   | "cad"
+  | "stackup"
   | "system"
   | "bom"
   | "drawing"
@@ -24,6 +25,7 @@ const CIRCUIT_VIEWS: ReadonlyArray<{ readonly id: CircuitViewId; readonly label:
   { id: "pcb", label: "PCB" },
   { id: "schematic", label: msg("Schematic") },
   { id: "cad", label: "3D" },
+  { id: "stackup", label: msg("Stackup") },
   { id: "system", label: msg("System") },
   { id: "bom", label: "BOM" },
   { id: "drawing", label: msg("Drawings") },
@@ -34,6 +36,7 @@ const RENDERED_VIEWS: ReadonlyArray<RenderedViewId> = [
   "pcb",
   "schematic",
   "cad",
+  "stackup",
   "system",
   "bom",
   "drawing",
@@ -90,6 +93,7 @@ export function viewsWithContent(counts: ElementCounts): ReadonlySet<RenderedVie
   // Parts draw without a board around them: a file that is one module has none.
   if (hasContent(counts, "pcb_")) views.add("pcb");
   if (board) views.add("cad");
+  if (has(counts, "pcb_board") && has(counts, "pcb_stackup")) views.add("stackup");
   // The bill of materials has a row for each part that is placed.
   if (has(counts, "pcb_component")) views.add("bom");
   if (hasContent(counts, "drawing_")) views.add("drawing");
@@ -320,6 +324,23 @@ export default () => (
   </systemblock.page>
 )`,
     prompt: "Add TSX systemblock elements to populate the System view",
+  },
+  stackup: {
+    title: msg("This file has no physical PCB stackup"),
+    description: msg(
+      "Choose a fabricator preset and a supported board thickness to inspect the copper, dielectric, and solder mask layers.",
+    ),
+    example: `export default () => (
+  <board
+    width="20mm"
+    height="20mm"
+    layers={4}
+    thickness="1.6mm"
+    fabricatorPreset="jlcpcb_standard"
+  />
+)`,
+    prompt:
+      "Set a fabricator preset and supported board thickness on this board to populate the Stackup view",
   },
   bom: {
     title: msg("This file has no parts to list"),

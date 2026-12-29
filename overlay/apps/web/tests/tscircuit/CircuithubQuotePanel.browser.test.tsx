@@ -3,6 +3,7 @@ import { page } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 import type { DesktopBridge } from "@t3tools/contracts";
 import { render } from "../../test/render";
+import { formatImportAssumption } from "@t3tools/shared/circuithub/api";
 import { CircuithubQuotePanel } from "../../src/tscircuit/CircuithubQuotePanel";
 
 const { requestBrowser } = vi.hoisted(() => ({ requestBrowser: vi.fn() }));
@@ -94,7 +95,7 @@ it("makes the native authorization handler the primary desktop action", async ()
 });
 
 it.each(["browser", "desktop"] as const)(
-  "requires an explicit export classification and submits one quantity via %s",
+  "requires classification for new projects and permits project fallback via %s",
   async (runtime) => {
     using _bridge = withDesktopBridge(
       runtime === "desktop" ? { circuithub: requestBrowser } : undefined,
@@ -112,7 +113,7 @@ it.each(["browser", "desktop"] as const)(
       quote: null,
       error:
         request.action === "create"
-          ? "CircuitHub rejected POST /projects (HTTP 400): Check project details"
+          ? "CircuitHub rejected POST /upload-sessions/session-1/import (HTTP 400): Check project details"
           : null,
       workspaces:
         request.action === "workspaces"
@@ -147,8 +148,32 @@ it.each(["browser", "desktop"] as const)(
     await screen.getByLabelText("Existing project ID (optional)").fill("123");
     await expect
       .element(screen.getByRole("button", { name: "Quote new revision", exact: true }))
-      .toBeDisabled();
+      .toBeEnabled();
+    await expect
+      .element(screen.getByRole("combobox", { name: "Export classification", exact: true }))
+      .toHaveAttribute("aria-required", "false");
+    await expect
+      .element(screen.getByRole("combobox", { name: "Export classification", exact: true }))
+      .toHaveTextContent("Use existing project classification");
+    await screen.getByRole("button", { name: "Quote new revision", exact: true }).click();
+    expect(requestBrowser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "create",
+        projectId: 123,
+        exportClassification: "",
+        quantities: [5],
+      }),
+    );
     await screen.getByLabelText("Existing project ID (optional)").fill("");
+    await expect
+      .element(screen.getByRole("button", { name: "Get quote", exact: true }))
+      .toBeDisabled();
+    await expect
+      .element(screen.getByRole("combobox", { name: "Export classification", exact: true }))
+      .toHaveAttribute("aria-required", "true");
+    await expect
+      .element(screen.getByRole("combobox", { name: "Export classification", exact: true }))
+      .toHaveTextContent("Choose a classification");
     await expect
       .element(screen.getByRole("combobox", { name: "Board quantity", exact: true }))
       .toHaveTextContent("5");
@@ -169,9 +194,12 @@ it.each(["browser", "desktop"] as const)(
     );
     await expect
       .element(
-        screen.getByText("CircuitHub rejected POST /projects (HTTP 400): Check project details", {
-          exact: true,
-        }),
+        screen.getByText(
+          "CircuitHub rejected POST /upload-sessions/session-1/import (HTTP 400): Check project details",
+          {
+            exact: true,
+          },
+        ),
       )
       .toBeVisible();
     await screen.getByRole("combobox", { name: "Board quantity", exact: true }).click();
@@ -187,7 +215,7 @@ it.each(["browser", "desktop"] as const)(
       expect.objectContaining({
         action: "create",
         workspace: "seveibar",
-        exportClassification: "NotExportControlled",
+        exportClassification: "not_export_controlled",
         quantities: [10],
       }),
     );
@@ -249,6 +277,13 @@ it("asks for a new project name, supports cancel and duplicate recovery, then re
               projectId: 12,
               revisionId,
               camReady: true,
+              ...(!priced
+                ? {
+                    importAssumptions: [{ tag: "bom_columns", contents: ["MPN"] }].map(
+                      formatImportAssumption,
+                    ),
+                  }
+                : {}),
               requestedQuantities: [5],
               pendingQuantities: priced ? [] : [5],
               quotes: priced
@@ -323,6 +358,9 @@ it("asks for a new project name, supports cancel and duplicate recovery, then re
       projectName: "board",
     }),
   );
+  await screen.getByText("Import notes", { exact: true }).click();
+  await expect.element(screen.getByText("BOM columns: MPN.", { exact: true })).toBeVisible();
+  expect(screen.container.textContent).not.toContain('"tag":"bom_columns"');
   const serviceCell = screen.getByRole("cell", { name: /^Standard\b/ });
   await expect.element(serviceCell).toBeVisible();
   expect(requestBrowser).toHaveBeenCalledWith({

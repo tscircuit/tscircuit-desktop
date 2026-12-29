@@ -48,7 +48,7 @@ import {
 
 const CLASSIFICATIONS = [
   { value: "EAR99", label: "EAR99" },
-  { value: "NotExportControlled", label: m(msg("Not export controlled")) },
+  { value: "not_export_controlled", label: m(msg("Not export controlled")) },
   { value: "other", label: m(msg("Other classification (ECCN)")) },
 ];
 const QUANTITIES = [
@@ -116,6 +116,7 @@ export function CircuithubQuotePanel(props: {
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [workspaceRefresh, setWorkspaceRefresh] = useState(0);
   const [projectId, setProjectId] = useState("");
+  const classificationRequired = projectId.trim() === "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{
@@ -149,12 +150,16 @@ export function CircuithubQuotePanel(props: {
     setProjectId(String(record.result.projectId));
     setWorkspace(record.workspace);
     setProjectTitle(record.projectTitle);
+    const exportClassification =
+      record.exportClassification === "NotExportControlled"
+        ? "not_export_controlled"
+        : record.exportClassification;
     if (
       CLASSIFICATIONS.some(
-        (option) => option.value === record.exportClassification && option.value !== "other",
+        (option) => option.value === exportClassification && option.value !== "other",
       )
     ) {
-      setClassificationChoice(record.exportClassification);
+      setClassificationChoice(exportClassification);
     } else {
       setClassificationChoice("other");
       setCustomClassification(record.exportClassification);
@@ -421,7 +426,7 @@ export function CircuithubQuotePanel(props: {
         )
           throw new Error("Enter a valid CircuitHub project ID.");
         if (!workspace.trim()) throw new Error("Enter your CircuitHub workspace slug.");
-        if (!classification.trim())
+        if (existingProject === null && !classification.trim())
           throw new Error("Choose an export classification before uploading this design.");
         const files = await props.files();
         if (attempt !== quoteAttempt.current) return;
@@ -868,11 +873,12 @@ export function CircuithubQuotePanel(props: {
                   </label>
                   <div className="flex flex-col gap-2">
                     <label htmlFor={`${id}-classification`}>
-                      <T>Export classification</T> <span aria-hidden>*</span>
+                      <T>Export classification</T>{" "}
+                      {classificationRequired ? <span aria-hidden>*</span> : null}
                     </label>
                     <Select
                       value={classificationChoice || null}
-                      required
+                      required={classificationRequired}
                       items={CLASSIFICATIONS}
                       disabled={busy}
                       onValueChange={(value) => {
@@ -882,9 +888,15 @@ export function CircuithubQuotePanel(props: {
                       <SelectTrigger
                         id={`${id}-classification`}
                         aria-label={resolveMessage(msg("Export classification"))}
-                        aria-required="true"
+                        aria-required={classificationRequired}
                       >
-                        <SelectValue placeholder={resolveMessage(msg("Choose a classification"))} />
+                        <SelectValue
+                          placeholder={
+                            classificationRequired
+                              ? resolveMessage(msg("Choose a classification"))
+                              : resolveMessage(msg("Use existing project classification"))
+                          }
+                        />
                       </SelectTrigger>
                       <SelectPopup>
                         {CLASSIFICATIONS.map((choice) => (
@@ -904,7 +916,7 @@ export function CircuithubQuotePanel(props: {
                           value={customClassification}
                           onChange={(event) => setCustomClassification(event.target.value)}
                           placeholder={resolveMessage(msg("ECCN, for example 3A001"))}
-                          required
+                          required={classificationRequired}
                           disabled={busy}
                         />
                       </>
@@ -932,7 +944,7 @@ export function CircuithubQuotePanel(props: {
                       !workspaces.some((choice) => choice.slug === workspace) ||
                       readOnly ||
                       boardQuantity === null ||
-                      !classification.trim()
+                      (classificationRequired && !classification.trim())
                     }
                     onClick={() => {
                       if (!projectId.trim()) {
@@ -1271,6 +1283,20 @@ export function CircuithubQuotePanel(props: {
                   </p>
                 ))}
             </div>
+          ) : null}
+          {result?.quote.importAssumptions?.length ? (
+            <details className="border-t px-4 py-3 text-xs text-muted-foreground">
+              <summary className="cursor-pointer">
+                <T>Import notes</T>
+              </summary>
+              <ul className="mt-2 space-y-2">
+                {[...new Set(result.quote.importAssumptions)].map((assumption) => (
+                  <li key={assumption} className="whitespace-pre-wrap break-words">
+                    {assumption}
+                  </li>
+                ))}
+              </ul>
+            </details>
           ) : null}
           <details className="border-t px-4 py-3 text-xs text-muted-foreground">
             <summary className="cursor-pointer">

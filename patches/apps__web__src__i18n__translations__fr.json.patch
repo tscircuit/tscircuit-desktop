@@ -1,0 +1,65 @@
+Add the generated CircuitHub import-notes message used by the quote panel.
+
+diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
+index e10192311cbc866e5b765a28019f529aabcbce5d..d0240113efaabd1762f8f38d7c50d5014bf05840 100644
+--- a/apps/web/src/i18n/translations/fr.json
++++ b/apps/web/src/i18n/translations/fr.json
+@@ -2636,7 +2636,11 @@
+   "9cb566bb725d2984": ["Le tunnel de ", ["host"], " est encore en cours de configuration"],
+   "57dea97fc7fb406f": ["T3 Connect n’est pas activé sur ", ["host"]],
+   "ec84381209552a7a": ["Le tunnel de ", ["host"], " est hors ligne"],
+-  "ff7dd3aab2eb7853": ["Le tunnel fonctionne, mais tscircuit desktop sur ", ["host"], " n’a pas répondu"],
++  "ff7dd3aab2eb7853": [
++    "Le tunnel fonctionne, mais tscircuit desktop sur ",
++    ["host"],
++    " n’a pas répondu"
++  ],
+   "d5e292bd317ce0f5": ["tscircuit desktop sur ", ["host"], " a envoyé une réponse inattendue"],
+   "1eaee247ae41504e": ["L’adresse du tunnel de ", ["host"], " n’a pas pu être résolue"],
+   "e10f24b8aaffb6cc": ["La connexion sécurisée au tunnel de ", ["host"], " a échoué"],
+@@ -2691,7 +2695,11 @@
+   "5aa542d96a0586e4": "Patientez une minute. tscircuit desktop réessaie tout seul.",
+   "da20a85d67fc4a71": "Patientez quelques minutes. tscircuit desktop réessaie tout seul.",
+   "e3f82d69d5f4af68": "Si l’échec persiste, copiez les diagnostics et signalez-le.",
+-  "22c061bbf746d551": ["Vérifiez que ", ["host"], " est allumé et que tscircuit desktop y est lancé."],
++  "22c061bbf746d551": [
++    "Vérifiez que ",
++    ["host"],
++    " est allumé et que tscircuit desktop y est lancé."
++  ],
+   "39eb7a38b5f05efa": [
+     "Un VPN ou un nœud de sortie Tailscale sur ",
+     ["host"],
+@@ -2783,7 +2791,10 @@
+     ["host"],
+     " manuellement ; il ne peut pas se mettre à jour seul."
+   ],
+-  "eb5348123c451d7e": [["host"], " n’est pas revenu sur une version compatible de tscircuit desktop."],
++  "eb5348123c451d7e": [
++    ["host"],
++    " n’est pas revenu sur une version compatible de tscircuit desktop."
++  ],
+   "967e098b5f1cd486": "Disponible",
+   "7ca97056e5a14fad": "Hors ligne",
+   "e5178e2feb17b236": "Connexion...",
+@@ -16307,7 +16318,11 @@
+   "60edca873aeab5aa": "Ces bases de données occupent encore l’espace libéré par le nettoyage de l’historique. Lancez la commande sur chaque machine pour le récupérer. Elle redémarre le service en arrière-plan. Quittez d’abord l’app de bureau si elle héberge l’environnement.",
+   "63e94f9165c2d8be": [["amount"], " sur ", ["environment"]],
+   "5e566004b35a229c": ["Récupération de ", ["amount"], " sur ", ["environment"]],
+-  "b1212aaa86cd9e37": ["tscircuit desktop y redémarre et revient dans environ ", ["minutes"], " min."],
++  "b1212aaa86cd9e37": [
++    "tscircuit desktop y redémarre et revient dans environ ",
++    ["minutes"],
++    " min."
++  ],
+   "891e6a0042a5823d": ["Impossible de récupérer l’espace sur ", ["environment"]],
+   "ef19ce3a31623053": [
+     "Redémarre tscircuit desktop sur cette machine. Il sera hors ligne pendant environ ",
+@@ -22373,5 +22388,6 @@
+         "v": "v"
+       }
+     }
+-  ]
++  ],
++  "55c299251817faf2": "Import notes"
+ }

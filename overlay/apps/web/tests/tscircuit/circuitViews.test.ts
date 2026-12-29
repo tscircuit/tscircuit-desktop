@@ -32,6 +32,12 @@ describe("viewsWithContent", () => {
   it.each([
     ["a board with parts", BOARD, ["pcb", "cad", "bom", "schematic"]],
     ["a board with drawings", WITH_DRAWINGS, ["pcb", "cad", "bom", "schematic", "drawing"]],
+    [
+      "a board with a physical stackup",
+      { ...BOARD, pcb_stackup: 1 },
+      ["pcb", "cad", "stackup", "bom", "schematic"],
+    ],
+    ["a stackup without its board", { pcb_stackup: 1 }, ["pcb"]],
     ["a system diagram on its own", SYSTEM_ONLY, ["system"]],
     // A circuit with no parts still has a schematic group, and nothing in it.
     ["a system diagram and an empty schematic", { ...SYSTEM_ONLY, schematic_group: 1 }, ["system"]],
@@ -168,6 +174,7 @@ describe("the Drawings tab", () => {
       "pcb",
       "schematic",
       "cad",
+      "stackup",
       "system",
       "bom",
       "drawing",
@@ -200,6 +207,7 @@ it("opens on the saved view, unless it is one this version does not offer", () =
   expect(preferredViewFrom("schematic")).toBe("schematic");
   expect(preferredViewFrom("bom")).toBe("bom");
   expect(preferredViewFrom("simulation")).toBe("simulation");
+  expect(preferredViewFrom("stackup")).toBe("stackup");
   expect(preferredViewFrom(null)).toBe("pcb");
   // Saved by a version that had an Assembly tab.
   expect(preferredViewFrom("assembly")).toBe("pcb");
@@ -209,7 +217,7 @@ it("opens on the saved view, unless it is one this version does not offer", () =
 describe("unmutedViews", () => {
   it("mutes nothing before the first render, then only the views with nothing in them", () => {
     const { view } = initialCircuitPanelState("pcb");
-    expect(unmutedViews(view).size).toBe(7);
+    expect(unmutedViews(view).size).toBe(8);
     expect(unmutedViews(view).has("simulation")).toBe(true);
     expect([...unmutedViews({ ...view, counts: SYSTEM_ONLY })]).toEqual(["system"]);
   });
@@ -218,6 +226,8 @@ describe("unmutedViews", () => {
     const { view } = run([{ type: "circuit_rendered", counts: BOARD }]);
     expect(viewTabs(view).map(({ id }) => id)).toContain("simulation");
     expect(unmutedViews(view)).not.toContain("simulation");
+    expect(viewTabs(view).map(({ id }) => id)).toContain("stackup");
+    expect(unmutedViews(view)).not.toContain("stackup");
   });
 });
 

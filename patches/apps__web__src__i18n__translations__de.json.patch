@@ -1,0 +1,53 @@
+Add the generated CircuitHub import-notes message used by the quote panel.
+
+diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
+index 5cf537338adfd41e0f0019ae55d66c19a47e47d8..0fbcb802a8019700fb4cbcf70f7f86edcd03a1e7 100644
+--- a/apps/web/src/i18n/translations/de.json
++++ b/apps/web/src/i18n/translations/de.json
+@@ -2647,7 +2647,11 @@
+     ["host"],
+     " hat nicht geantwortet"
+   ],
+-  "d5e292bd317ce0f5": ["tscircuit desktop auf ", ["host"], " hat eine unerwartete Antwort gesendet"],
++  "d5e292bd317ce0f5": [
++    "tscircuit desktop auf ",
++    ["host"],
++    " hat eine unerwartete Antwort gesendet"
++  ],
+   "1eaee247ae41504e": ["Die Tunneladresse von ", ["host"], " konnte nicht aufgelöst werden"],
+   "e10f24b8aaffb6cc": ["Sichere Verbindung zum Tunnel von ", ["host"], " fehlgeschlagen"],
+   "89afd6fd3f7e1da0": ["Der Tunnel von ", ["host"], " hat die Verbindung abgelehnt"],
+@@ -2701,7 +2705,11 @@
+   "5aa542d96a0586e4": "Warte eine Minute. tscircuit desktop versucht es von selbst erneut.",
+   "da20a85d67fc4a71": "Warte ein paar Minuten. tscircuit desktop versucht es von selbst erneut.",
+   "e3f82d69d5f4af68": "Wenn es weiter fehlschlägt, kopiere die Diagnosedaten und melde den Fehler.",
+-  "22c061bbf746d551": ["Stelle sicher, dass ", ["host"], " wach ist und tscircuit desktop darauf läuft."],
++  "22c061bbf746d551": [
++    "Stelle sicher, dass ",
++    ["host"],
++    " wach ist und tscircuit desktop darauf läuft."
++  ],
+   "39eb7a38b5f05efa": [
+     "Ein VPN oder Tailscale-Exit-Node auf ",
+     ["host"],
+@@ -16301,7 +16309,11 @@
+     " Min. wieder da."
+   ],
+   "891e6a0042a5823d": ["Speicher auf ", ["environment"], " konnte nicht zurückgewonnen werden"],
+-  "ef19ce3a31623053": ["Startet tscircuit desktop dort neu. Es ist etwa ", ["minutes"], " Min. offline."],
++  "ef19ce3a31623053": [
++    "Startet tscircuit desktop dort neu. Es ist etwa ",
++    ["minutes"],
++    " Min. offline."
++  ],
+   "127d03b4d22e1c7e": ["Der letzte Versuch ist fehlgeschlagen: ", ["reason"]],
+   "2b083cdcf213ce2f": "Zurückgewinnen",
+   "32441d85d8403ba4": "Befehl kopieren",
+@@ -22332,5 +22344,6 @@
+         "v": "v"
+       }
+     }
+-  ]
++  ],
++  "55c299251817faf2": "Import notes"
+ }

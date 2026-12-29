@@ -1,0 +1,27 @@
+Add the generated CircuitHub import-notes message used by the quote panel.
+
+diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
+index 539f4a6f0f6f2b4d9c33b2eb59b1f516135f0574..726b2ffbebd6c22621d93fec99e7face2e167490 100644
+--- a/apps/web/src/i18n/translations/ru.json
++++ b/apps/web/src/i18n/translations/ru.json
+@@ -3336,7 +3336,11 @@
+   "78b74c9039fcde9a": "Изменять можно только сохранённые окружения с bearer-токеном.",
+   "3aebd53b885b54da": "Сохранённые bearer-учётные данные недоступны.",
+   "91944040850cf263": "Название окружения не может быть пустым.",
+-  "b621c5f18bf15dbe": ["Обновите tscircuit desktop на ", ["host"], " вручную: он не может обновиться сам."],
++  "b621c5f18bf15dbe": [
++    "Обновите tscircuit desktop на ",
++    ["host"],
++    " вручную: он не может обновиться сам."
++  ],
+   "eb5348123c451d7e": [["host"], " не вернулся с совместимой версией tscircuit desktop."],
+   "967e098b5f1cd486": "Доступно",
+   "7ca97056e5a14fad": "Не в сети",
+@@ -23749,5 +23753,6 @@
+         "v": "v"
+       }
+     }
+-  ]
++  ],
++  "55c299251817faf2": "Import notes"
+ }

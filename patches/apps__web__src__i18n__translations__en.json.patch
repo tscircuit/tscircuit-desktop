@@ -1,0 +1,55 @@
+Add the generated CircuitHub import-notes message used by the quote panel.
+
+diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
+index c2389f93cecbd240fae474ea0ccd5571a5e57f25..8d602f0e1a29ead7b805058d77d1cae45f516ea1 100644
+--- a/apps/web/src/i18n/translations/en.json
++++ b/apps/web/src/i18n/translations/en.json
+@@ -2624,7 +2624,13 @@
+     ["host"],
+     ", open Settings > Sharing & access and approve this device."
+   ],
+-  "f3e316ff9ac84c8f": ["Or run `tscircuit-desktop auth connect-device approve ", ["code"], "` on ", ["host"], "."],
++  "f3e316ff9ac84c8f": [
++    "Or run `tscircuit-desktop auth connect-device approve ",
++    ["code"],
++    "` on ",
++    ["host"],
++    "."
++  ],
+   "2cdb53a074eaf3e2": ["Update tscircuit desktop on ", ["host"], "."],
+   "1bac9f2b328d0f1a": [
+     "Turn on automatic date and time on this device and on ",
+@@ -2723,7 +2729,11 @@
+   "78b74c9039fcde9a": "Only saved bearer environments can be edited.",
+   "3aebd53b885b54da": "The saved bearer credential is unavailable.",
+   "91944040850cf263": "Environment label cannot be empty.",
+-  "b621c5f18bf15dbe": ["Update tscircuit desktop on ", ["host"], " manually; it cannot update itself."],
++  "b621c5f18bf15dbe": [
++    "Update tscircuit desktop on ",
++    ["host"],
++    " manually; it cannot update itself."
++  ],
+   "eb5348123c451d7e": [["host"], " did not come back on a compatible tscircuit desktop version."],
+   "967e098b5f1cd486": "Available",
+   "7ca97056e5a14fad": "Offline",
+@@ -16029,7 +16039,11 @@
+   "60edca873aeab5aa": "These databases still hold space freed by history cleanup. Run the command on each machine to reclaim it. It restarts the background service. Quit the desktop app first if it hosts the environment.",
+   "63e94f9165c2d8be": [["amount"], " on ", ["environment"]],
+   "5e566004b35a229c": ["Reclaiming ", ["amount"], " on ", ["environment"]],
+-  "b1212aaa86cd9e37": ["tscircuit desktop there restarts and is back in about ", ["minutes"], " min."],
++  "b1212aaa86cd9e37": [
++    "tscircuit desktop there restarts and is back in about ",
++    ["minutes"],
++    " min."
++  ],
+   "891e6a0042a5823d": ["Could not reclaim space on ", ["environment"]],
+   "ef19ce3a31623053": [
+     "Restarts tscircuit desktop there. It will be offline for about ",
+@@ -21974,5 +21988,6 @@
+         "v": "v"
+       }
+     }
+-  ]
++  ],
++  "55c299251817faf2": "Import notes"
+ }

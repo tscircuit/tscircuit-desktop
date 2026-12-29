@@ -1,0 +1,40 @@
+Add the generated CircuitHub import-notes message used by the quote panel.
+
+diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
+index 0f19ab5d6c83db77db8f4f0bff0a3f8add2605bf..0855551df22019e7eb191124a265d18f3af52786 100644
+--- a/apps/web/src/i18n/translations/pt-BR.json
++++ b/apps/web/src/i18n/translations/pt-BR.json
+@@ -2676,7 +2676,11 @@
+   "5aa542d96a0586e4": "Aguarde um minuto. O tscircuit desktop tenta novamente sozinho.",
+   "da20a85d67fc4a71": "Aguarde alguns minutos. O tscircuit desktop tenta novamente sozinho.",
+   "e3f82d69d5f4af68": "Se continuar falhando, copie o diagnóstico e relate o problema.",
+-  "22c061bbf746d551": ["Verifique se ", ["host"], " está ativo e com o tscircuit desktop em execução."],
++  "22c061bbf746d551": [
++    "Verifique se ",
++    ["host"],
++    " está ativo e com o tscircuit desktop em execução."
++  ],
+   "39eb7a38b5f05efa": [
+     "Uma VPN ou um exit node do Tailscale em ",
+     ["host"],
+@@ -2748,7 +2752,11 @@
+     ],
+     ")."
+   ],
+-  "c8b5aa11f271a13f": ["O tscircuit desktop em ", ["host"], " estava ocupado demais para responder."],
++  "c8b5aa11f271a13f": [
++    "O tscircuit desktop em ",
++    ["host"],
++    " estava ocupado demais para responder."
++  ],
+   "8abbb805af80b2a5": "Os detalhes de pareamento são inválidos.",
+   "f0d1a3ad1f6a872f": [
+     "Esse endereço leva a ",
+@@ -22278,5 +22286,6 @@
+         "v": "v"
+       }
+     }
+-  ]
++  ],
++  "55c299251817faf2": "Import notes"
+ }

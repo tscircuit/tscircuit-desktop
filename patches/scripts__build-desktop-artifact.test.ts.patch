@@ -1,7 +1,7 @@
 Verify tscircuit signing and keychain identities, and preserve the Windows 100-file budget by excluding duplicate helpers and unsupported binaries while retaining the staged bindings.
 
 diff --git a/scripts/build-desktop-artifact.test.ts b/scripts/build-desktop-artifact.test.ts
-index 6688bfd06dded4468a07b3285392f60116623f37..372118c9de76c17883617ba3fdb7b59ca080e6a0 100644
+index 6688bfd06dded4468a07b3285392f60116623f37..1b6a3472f5407ba5e5e8f99fec2282a400160374 100644
 --- a/scripts/build-desktop-artifact.test.ts
 +++ b/scripts/build-desktop-artifact.test.ts
 @@ -60,6 +60,7 @@ import {
@@ -25,35 +25,72 @@ index 6688bfd06dded4468a07b3285392f60116623f37..372118c9de76c17883617ba3fdb7b59c
      }),
    );
  
-@@ -833,6 +838,8 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+@@ -833,8 +838,14 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
          });
          const sourceDir = path.join(tempDir, "server");
          const nativeFiles = [
 +          "node_modules/@yuuang/ffi-rs-win32-ia32-msvc/ffi-rs.win32-ia32-msvc.node",
 +          "node_modules/@yuuang/ffi-rs-win32-x64-msvc/ffi-rs.win32-x64-msvc.node",
++          "node_modules/node-pty/build/Release/conpty/conpty.dll",
++          "node_modules/node-pty/build/Release/conpty/OpenConsole.exe",
++          "node_modules/node-pty/prebuilds/win32-x64/conpty/conpty.dll",
            "node_modules/node-pty/prebuilds/win32-x64/conpty/OpenConsole.exe",
            "node_modules/node-pty/prebuilds/win32-arm64/conpty/OpenConsole.exe",
++          "node_modules/node-pty/third_party/conpty/1.0.0/win10-x64/conpty.dll",
            "node_modules/node-pty/third_party/conpty/1.0.0/win10-x64/OpenConsole.exe",
-@@ -851,6 +858,18 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+           "node_modules/node-pty/third_party/conpty/1.0.0/win10-arm64/OpenConsole.exe",
+           "node_modules/node-pty/prebuilds/win32-x64/pty.node",
+@@ -847,18 +858,48 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+           yield* fs.writeFileString(nativePath, nativeFile.includes("linux") ? "\x7fELF" : "MZ");
+         }
+ 
++        const licenseFile = "node_modules/node-pty/third_party/conpty/LICENSE";
++        yield* fs.writeFileString(path.join(sourceDir, licenseFile), "ConPTY license");
+         const asarPath = path.join(tempDir, "server.asar");
          yield* packWindowsServerAsar({ sourceDir, asarPath, arch: "x64" });
          const unpackedRoot = `${asarPath}.unpacked`;
  
 +        assert.isFalse(
 +          yield* fs.exists(path.join(unpackedRoot, "node_modules/@yuuang/ffi-rs-win32-ia32-msvc")),
 +        );
-+        assert.isTrue(
-+          yield* fs.exists(
-+            path.join(
-+              unpackedRoot,
-+              "node_modules/@yuuang/ffi-rs-win32-x64-msvc/ffi-rs.win32-x64-msvc.node",
-+            ),
-+          ),
-+        );
-+
          assert.isTrue(
            yield* fs.exists(
              path.join(
-@@ -886,6 +905,28 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+               unpackedRoot,
+-              "node_modules/node-pty/prebuilds/win32-x64/conpty/OpenConsole.exe",
++              "node_modules/@yuuang/ffi-rs-win32-x64-msvc/ffi-rs.win32-x64-msvc.node",
+             ),
+           ),
+         );
++
++        for (const runtimeFile of [
++          "build/Release/conpty/conpty.dll",
++          "build/Release/conpty/OpenConsole.exe",
++          "prebuilds/win32-x64/conpty/conpty.dll",
++          "prebuilds/win32-x64/conpty/OpenConsole.exe",
++        ]) {
++          assert.isTrue(
++            yield* fs.exists(path.join(unpackedRoot, "node_modules/node-pty", runtimeFile)),
++            runtimeFile,
++          );
++        }
++        for (const buildInput of ["conpty.dll", "OpenConsole.exe"]) {
++          assert.isFalse(
++            yield* fs.exists(
++              path.join(
++                unpackedRoot,
++                "node_modules/node-pty/third_party/conpty/1.0.0/win10-x64",
++                buildInput,
++              ),
++            ),
++            buildInput,
++          );
++        }
++        assert.equal(extractFile(asarPath, licenseFile).toString(), "ConPTY license");
+         assert.isTrue(
+           yield* fs.exists(
+             path.join(unpackedRoot, "node_modules/node-pty/prebuilds/win32-x64/pty.node"),
+@@ -886,6 +927,35 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
      ),
    );
  
@@ -66,6 +103,8 @@ index 6688bfd06dded4468a07b3285392f60116623f37..372118c9de76c17883617ba3fdb7b59c
 +      "node_modules/@napi-rs/keyring-win32-x64-msvc/keyring.win32-x64-msvc.node",
 +      "node_modules/@clerk/electron-passkeys-win32-x64-msvc/electron-passkeys.win32-x64-msvc.node",
 +      "node_modules/@yuuang/ffi-rs-win32-ia32-msvc/ffi-rs.win32-ia32-msvc.node",
++      "node_modules/node-pty/third_party/conpty/1.0.0/win10-x64/conpty.dll",
++      "node_modules/node-pty/third_party/conpty/1.0.0/win10-x64/OpenConsole.exe",
 +    ])
 +      assert.isTrue(excludes(file), file);
 +    for (const file of [
@@ -75,6 +114,11 @@ index 6688bfd06dded4468a07b3285392f60116623f37..372118c9de76c17883617ba3fdb7b59c
 +      "node_modules/@clerk/electron-passkeys/index.js",
 +      "node_modules/@clerk/electron-passkeys/electron-passkeys.win32-x64-msvc.node",
 +      "node_modules/@yuuang/ffi-rs-win32-x64-msvc/ffi-rs.win32-x64-msvc.node",
++      "node_modules/node-pty/build/Release/conpty/conpty.dll",
++      "node_modules/node-pty/build/Release/conpty/OpenConsole.exe",
++      "node_modules/node-pty/prebuilds/win32-x64/conpty/conpty.dll",
++      "node_modules/node-pty/prebuilds/win32-x64/conpty/OpenConsole.exe",
++      "node_modules/node-pty/third_party/conpty/LICENSE",
 +    ])
 +      assert.isFalse(excludes(file), file);
 +  });
@@ -82,7 +126,7 @@ index 6688bfd06dded4468a07b3285392f60116623f37..372118c9de76c17883617ba3fdb7b59c
    it.effect("reports missing Windows toolchain capabilities before building", () =>
      Effect.scoped(
        Effect.gen(function* () {
-@@ -1561,9 +1602,12 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+@@ -1561,9 +1631,12 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
        Effect.gen(function* () {
          const fs = yield* FileSystem.FileSystem;
          const stageDistDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-mac-payload-test-" });
@@ -98,7 +142,7 @@ index 6688bfd06dded4468a07b3285392f60116623f37..372118c9de76c17883617ba3fdb7b59c
          const error = yield* validateMacPackagedPayload({ stageDistDir }).pipe(Effect.flip);
  
          assert.instanceOf(error, BundleNotSelfContainedError);
-@@ -1722,7 +1766,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+@@ -1722,7 +1795,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
      );
      assert.match(
        entitlements,
@@ -107,7 +151,7 @@ index 6688bfd06dded4468a07b3285392f60116623f37..372118c9de76c17883617ba3fdb7b59c
      );
      assert.match(
        entitlements,
-@@ -1784,7 +1828,10 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+@@ -1784,7 +1857,10 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
      });
      assert.instanceOf(invalidPublishableKeyError, InvalidMacPasskeyPublishableKeyError);
      assert.ok(invalidPublishableKeyError.cause);
@@ -119,7 +163,7 @@ index 6688bfd06dded4468a07b3285392f60116623f37..372118c9de76c17883617ba3fdb7b59c
      assert.notProperty(invalidPublishableKeyError, "publishableKey");
      assert.notInclude(invalidPublishableKeyError.message, "pk_test_%");
    });
-@@ -1809,8 +1856,11 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
+@@ -1809,8 +1885,11 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
          );
  
        const onWindows = yield* signedWinConfig("win32");

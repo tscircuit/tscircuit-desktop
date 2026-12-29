@@ -1,0 +1,65 @@
+Add the generated CircuitHub import-notes message used by the quote panel.
+
+diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
+index c45d3f92ac2b01a3074492e70cc8de9f5d7268fc..af8d8718e41477c637cce6e951c00674c67f3dd0 100644
+--- a/apps/web/src/i18n/translations/ko.json
++++ b/apps/web/src/i18n/translations/ko.json
+@@ -2310,7 +2310,11 @@
+   "9cb566bb725d2984": [["host"], "의 터널을 아직 설정하는 중입니다"],
+   "57dea97fc7fb406f": [["host"], "에서 T3 Connect가 켜져 있지 않습니다"],
+   "ec84381209552a7a": [["host"], "의 터널이 오프라인입니다"],
+-  "ff7dd3aab2eb7853": ["터널은 작동하지만 ", ["host"], "의 tscircuit desktop가 응답하지 않았습니다"],
++  "ff7dd3aab2eb7853": [
++    "터널은 작동하지만 ",
++    ["host"],
++    "의 tscircuit desktop가 응답하지 않았습니다"
++  ],
+   "d5e292bd317ce0f5": [["host"], "의 tscircuit desktop가 예상치 못한 응답을 보냈습니다"],
+   "1eaee247ae41504e": [["host"], "의 터널 주소를 확인할 수 없습니다"],
+   "e10f24b8aaffb6cc": [["host"], "의 터널에 대한 보안 연결에 실패했습니다"],
+@@ -2429,7 +2433,10 @@
+   "78b74c9039fcde9a": "저장된 bearer 환경만 편집할 수 있습니다.",
+   "3aebd53b885b54da": "저장된 bearer 자격 증명을 사용할 수 없습니다.",
+   "91944040850cf263": "환경 레이블은 비워 둘 수 없습니다.",
+-  "b621c5f18bf15dbe": [["host"], "의 tscircuit desktop는 스스로 업데이트할 수 없으니 직접 업데이트하세요."],
++  "b621c5f18bf15dbe": [
++    ["host"],
++    "의 tscircuit desktop는 스스로 업데이트할 수 없으니 직접 업데이트하세요."
++  ],
+   "eb5348123c451d7e": [["host"], "이(가) 호환되는 tscircuit desktop 버전으로 돌아오지 않았습니다."],
+   "967e098b5f1cd486": "사용 가능",
+   "7ca97056e5a14fad": "오프라인",
+@@ -5084,7 +5091,11 @@
+   "b6696b946a92478c": [["name"], "(설정, 정리 시)"],
+   "28876a1af0f91aaf": [["name"], "(설정)"],
+   "88cabe9d3d76aa3c": [["name"], "(정리 시)"],
+-  "1d532ae8b2574e59": ["이 프롬프트는 ", ["maxLength"], "자를 넘어 tscircuit desktop에서 열지 않았습니다."],
++  "1d532ae8b2574e59": [
++    "이 프롬프트는 ",
++    ["maxLength"],
++    "자를 넘어 tscircuit desktop에서 열지 않았습니다."
++  ],
+   "6c259b0d84925fb1": "이 프롬프트에는 숨겨진 문자만 있어 악성일 수 있습니다. tscircuit desktop에서 열지 않았습니다.",
+   "5ce2e1997e265e92": "이 링크는 tscircuit desktop가 읽을 수 없는 풀 리퀘스트를 가리킵니다.",
+   "7e2a2a42f64ae9aa": "이 링크에는 프롬프트가 없습니다.",
+@@ -15365,7 +15376,11 @@
+   "60edca873aeab5aa": "이 데이터베이스에는 기록 정리로 확보된 공간이 아직 남아 있습니다. 각 머신에서 명령을 실행해 공간을 회수하세요. 백그라운드 서비스가 다시 시작됩니다. 데스크톱 앱이 환경을 호스팅한다면 먼저 앱을 종료하세요.",
+   "63e94f9165c2d8be": [["environment"], "의 ", ["amount"]],
+   "5e566004b35a229c": [["environment"], "에서 ", ["amount"], " 회수 중"],
+-  "b1212aaa86cd9e37": ["해당 tscircuit desktop가 다시 시작되며 약 ", ["minutes"], "분 후 복구됩니다."],
++  "b1212aaa86cd9e37": [
++    "해당 tscircuit desktop가 다시 시작되며 약 ",
++    ["minutes"],
++    "분 후 복구됩니다."
++  ],
+   "891e6a0042a5823d": [["environment"], "에서 공간을 회수할 수 없습니다"],
+   "ef19ce3a31623053": [
+     "해당 tscircuit desktop를 다시 시작합니다. 약 ",
+@@ -21158,5 +21173,6 @@
+       }
+     },
+     "(으)로 업데이트"
+-  ]
++  ],
++  "55c299251817faf2": "Import notes"
+ }

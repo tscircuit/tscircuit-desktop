@@ -1,5 +1,10 @@
 import { expect, it } from "vite-plus/test";
-import { CircuitHubHttpError, createApi } from "./api.ts";
+import {
+  CircuitHubHttpError,
+  createApi,
+  parseExportClassification,
+  isBoardMeasured,
+} from "./api.ts";
 
 const TOKEN = "unit-test-bearer-secret";
 it.each([false, true])(
@@ -15,10 +20,10 @@ it.each([false, true])(
       fetch: async () => Response.json(body, { status: 400 }),
     });
     const error = await api
-      .create({ name: "board", workspace: "team", exportClassification: "EAR99", files: [] })
+      .createUploadSession({ workspace: "team", exportClassification: { tag: "EAR99" }, files: [] })
       .catch((cause: unknown) => cause);
     expect(error).toBeInstanceOf(CircuitHubHttpError);
-    expect(String(error)).toContain("POST /projects");
+    expect(String(error)).toContain("POST /upload-sessions");
     expect(String(error)).toContain("HTTP 400");
     expect(String(error)).toContain("VALIDATION_ERROR");
     expect(String(error)).toContain("Unsupported design format");
@@ -42,10 +47,12 @@ it("never echoes non-JSON error pages", async () => {
 
 it.each([
   { input: "EAR99", declaration: { tag: "EAR99" } },
-  { input: "NotExportControlled", declaration: { tag: "NotExportControlled" } },
-  { input: "3A001.a", declaration: { tag: "ECCN", contents: "3A001.a" } },
+  { input: "NotExportControlled", declaration: { tag: "not_export_controlled" } },
+  { input: "not_export_controlled", declaration: { tag: "not_export_controlled" } },
+  { input: "ITAR", declaration: { tag: "ITAR" } },
+  { input: "3A001.a", declaration: { tag: "ECCN", contents: "3A001.A" } },
 ])(
-  "creates a project using CircuitHub's tagged export declaration: $input",
+  "opens an upload session using CircuitHub's tagged export declaration: $input",
   async ({ input, declaration }) => {
     const api = createApi({
       auth: TOKEN,
@@ -57,17 +64,16 @@ it.each([
             "Error in $.exportClassification: expected an Object, encountered String",
             { status: 400, headers: { "Content-Type": "text/plain;charset=utf-8" } },
           );
-        return Response.json({ projectId: 12, revisionId: 24 });
+        return Response.json({ sessionId: "session-1", uploadUrls: [], imported: null });
       },
     });
     await expect(
-      api.create({
-        name: "board",
+      api.createUploadSession({
         workspace: "team",
-        exportClassification: input,
-        files: [{ filename: "board.kicad_pcb", objectKey: "uploaded/board.kicad_pcb" }],
+        exportClassification: parseExportClassification(input),
+        files: [{ filename: "board.kicad_pcb", size: 6 }],
       }),
-    ).resolves.toEqual({ projectId: 12, revisionId: 24 });
+    ).resolves.toEqual({ sessionId: "session-1", uploadUrls: [], imported: null });
   },
 );
 
@@ -120,5 +126,117 @@ it.each([
     await expect(api.workspaces()).rejects.toBeInstanceOf(CircuitHubHttpError);
     expect(requests).toBe(expectedRequests);
     expect(rejected).toEqual(expectedRequests === 2 ? [undefined, "cha_first"] : [undefined]);
+  },
+);
+
+it.each([
+  { hasCamReport: true, design: { minPitchMm: 0.15, minHoleSizeMm: 0.3 }, measured: true },
+  { hasCamReport: false, design: { minPitchMm: 0.15, minHoleSizeMm: 0.3 }, measured: false },
+  { hasCamReport: true, design: { minPitchMm: null, minHoleSizeMm: 0.3 }, measured: false },
+  { hasCamReport: true, design: { minPitchMm: 0.15, minHoleSizeMm: null }, measured: false },
+  { hasCamReport: true, design: {}, measured: false },
+])("reads CAM measurements from board.design: $design", ({ measured, ...board }) => {
+  expect(isBoardMeasured(board)).toBe(measured);
+});
+
+it("prefers new IDs over deprecated aliases without changing the internal revision fields", async () => {
+  const api = createApi({
+    auth: TOKEN,
+    signal: new AbortController().signal,
+    fetch: async (_url, init) =>
+      Response.json(
+        init?.method === "GET"
+          ? {
+              id: "session-new",
+              sessionId: "session-old",
+              uploadUrls: null,
+              imported: { projectId: 12, id: 24, revisionId: 99 },
+              importRequirements: { assumptions: [] },
+            }
+          : {
+              revision: { projectId: 12, id: 24, revisionId: 99 },
+              project: { projectId: 90, revisionId: 99 },
+              importQueued: false,
+              assumptions: [],
+            },
+      ),
+  });
+  expect(await api.getUploadSession("session-new")).toMatchObject({
+    sessionId: "session-new",
+    imported: { projectId: 12, revisionId: 24 },
+  });
+  expect(
+    await api.importUploadSession("session-new", { tag: "existing_project", contents: 12 }),
+  ).toEqual({ project: { projectId: 12, revisionId: 24 }, importQueued: false, assumptions: [] });
+});
+
+it.each([null, "", 0])(
+  "rejects invalid new session IDs instead of falling back to an alias: %j",
+  async (id) => {
+    const api = createApi({
+      auth: TOKEN,
+      signal: new AbortController().signal,
+      fetch: async () => Response.json({ id, sessionId: "legacy", imported: null, uploadUrls: [] }),
+    });
+    await expect(
+      api.createUploadSession({
+        workspace: "team",
+        files: [],
+        exportClassification: { tag: "EAR99" },
+      }),
+    ).rejects.toThrow("invalid upload session");
+  },
+);
+
+it.each([undefined, null, 0, -1, 1.5, "24"])(
+  "rejects invalid new revision IDs instead of falling back to an alias: %j",
+  async (id) => {
+    const api = createApi({
+      auth: TOKEN,
+      signal: new AbortController().signal,
+      fetch: async () =>
+        Response.json({
+          revision: { projectId: 12, id, ...(id === undefined ? {} : { revisionId: 24 }) },
+          project: { projectId: 12, revisionId: 24 },
+          assumptions: [],
+          importQueued: true,
+        }),
+    });
+    await expect(
+      api.importUploadSession("session", { tag: "existing_project", contents: 12 }),
+    ).rejects.toThrow("invalid project revision");
+  },
+);
+
+it.each(["NotExportControlled", "not_export_controlled"])(
+  "uses the current export declaration when revising a %s project",
+  async (tag) => {
+    const api = createApi({
+      auth: TOKEN,
+      signal: new AbortController().signal,
+      fetch: async () => Response.json({ exportClassification: { tag } }),
+    });
+    expect((await api.project(12)).exportClassification).toEqual({ tag: "not_export_controlled" });
+  },
+);
+
+it.each(["awaiting_upload", "AwaitingUpload", "future_file_status"])(
+  "accepts new-only session IDs with unconsumed file status %s",
+  async (status) => {
+    const api = createApi({
+      auth: TOKEN,
+      signal: new AbortController().signal,
+      fetch: async () =>
+        Response.json({
+          id: "session-new",
+          imported: null,
+          uploadUrls: null,
+          files: [{ id: "file-new", filename: "board.kicad_pcb", status }],
+          importRequirements: { assumptions: [] },
+        }),
+    });
+    const session = await api.getUploadSession("session-new");
+    expect(session.sessionId).toBe("session-new");
+    expect(session.imported).toBeNull();
   },
 );
