@@ -83,6 +83,21 @@ describe("pickFileToOrder", () => {
     ).toBe("boards/motor.tsx");
   });
 
+  it("keeps an explicit Circuit JSON outside the source listing, even with no TSX", () => {
+    const file = "dist/motor/circuit.json";
+    expect(pickFileToOrder({ fsMap, chosen: null, circuitTabFile: file })).toBe(file);
+    expect(pickFileToOrder({ fsMap: {}, chosen: file, circuitTabFile: null })).toBe(file);
+    expect(
+      pickFileToOrder({ fsMap, chosen: "out\\saved.circuit.json", circuitTabFile: "index.tsx" }),
+    ).toBe("out/saved.circuit.json");
+    expect(pickFileToOrder({ fsMap, chosen: "index.tsx", circuitTabFile: file })).toBe("index.tsx");
+  });
+
+  it("does not substitute the entry board for an unavailable explicit preview", () => {
+    expect(pickFileToOrder({ fsMap, chosen: null, circuitTabFile: "gone.tsx" })).toBeNull();
+    expect(pickFileToOrder({ fsMap, chosen: null, circuitTabFile: "dist/report.json" })).toBeNull();
+  });
+
   it("orders what the Circuit tab shows when nothing was chosen, or the choice is gone", () => {
     expect(pickFileToOrder({ fsMap, chosen: null, circuitTabFile: "boards/led.tsx" })).toBe(
       "boards/led.tsx",

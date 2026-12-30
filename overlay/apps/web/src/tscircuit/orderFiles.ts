@@ -109,7 +109,13 @@ const safeName = (name: string) =>
 
 /** Names the saved files after the file ordered, or after the project when that is just "index". */
 export function orderProjectName(entryFile: string, cwd: string): string {
-  const fileName = safeName(lastSegment(entryFile).replace(/(\.circuit)?\.[jt]sx?$/i, ""));
+  // tsci build writes dist/<entry>/circuit.json, including for nested boards.
+  const builtName = entryFile.match(
+    /(?:^|[\\/])dist[\\/](?:.*[\\/])?([^\\/]+)[\\/]circuit\.json$/i,
+  )?.[1];
+  const fileName = safeName(
+    builtName ?? lastSegment(entryFile).replace(/(\.circuit)?\.(?:[jt]sx?|json)$/i, ""),
+  );
   if (fileName !== "" && !GENERIC_ENTRY_NAMES.has(fileName.toLowerCase())) return fileName;
   return safeName(lastSegment(cwd)) || fileName || "circuit";
 }

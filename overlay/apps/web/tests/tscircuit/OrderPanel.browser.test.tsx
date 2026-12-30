@@ -12,7 +12,7 @@ const fixture = vi.hoisted(() => ({
 }));
 vi.mock(import("../../src/tscircuit/CircuitPanel"), async (original) => ({
   ...(await original()),
-  useBuiltCircuit: () =>
+  useBuiltCircuit: vi.fn(() =>
     fixture.storedBuild
       ? {
           status: "current" as const,
@@ -22,6 +22,7 @@ vi.mock(import("../../src/tscircuit/CircuitPanel"), async (original) => ({
           },
         }
       : { status: "none" as const },
+  ),
 }));
 vi.mock(import("../../src/tscircuit/projectFsMap"), async (original) => ({
   ...(await original()),
@@ -46,6 +47,8 @@ vi.mock(import("../../src/tscircuit/orderActions"), async (original) => ({
 import { useRightPanelStore } from "~/rightPanelStore";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import OrderPanel from "../../src/tscircuit/OrderPanel";
+import { useBuiltCircuit } from "../../src/tscircuit/CircuitPanel";
+import { setOrderFile } from "../../src/tscircuit/orderActions";
 import { readCircuithubEstimate } from "../../src/tscircuit/circuithubEstimate";
 import { requestFromViewer } from "../../src/tscircuit/orderRequest";
 import { useRunFrameController } from "../../src/tscircuit/useRunFrameController";
@@ -146,6 +149,54 @@ const estimate = (total: number) => ({
       },
     ],
   },
+});
+
+it("orders the saved result, never the entry board, even if the result becomes unreadable", async () => {
+  const path = "dist/motor/circuit.json";
+  const props = {
+    environmentId: "test" as EnvironmentId,
+    cwd: "/saved-builds",
+    visible: true,
+    threadRef: { environmentId: "test", threadId: "saved-builds" } as ScopedThreadRef,
+  };
+  useRightPanelStore.getState().open(props.threadRef, "order");
+  setOrderFile(props.threadRef, path);
+  fixture.storedBuild = true;
+  fixture.circuit = JSON.stringify(board);
+  await using screen = await render(<OrderPanel {...props} workspaceMutationId="first" />, {
+    router: false,
+  });
+  await expect.element(screen.getByText(`Order ${path}`)).toBeVisible();
+  expect(useBuiltCircuit).toHaveBeenCalledWith(
+    expect.objectContaining({ build: { path, sourceHash: null } }),
+  );
+  const frame = document.querySelector("iframe")!;
+  using posts = vi.spyOn(frame.contentWindow!, "postMessage");
+  await act(() =>
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        source: frame.contentWindow,
+        data: {
+          runframe_type: "runframe_ready_to_receive",
+          runframe_capabilities: ["show_header", "active_tab", "render_events"],
+        },
+      }),
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(posts.mock.calls.map(([data]) => data)).toContainEqual(
+      expect.objectContaining({ kind: "jlcpcb_quote", circuit_json_text: fixture.circuit }),
+    ),
+  );
+
+  fixture.circuit = "{";
+  await screen.rerender(<OrderPanel {...props} workspaceMutationId="partial" />);
+  await expect.element(screen.getByText("Couldn't read the selected Circuit JSON")).toBeVisible();
+  expect(document.querySelector("iframe")).toBeNull();
+  fixture.storedBuild = false;
+  await screen.rerender(<OrderPanel {...props} workspaceMutationId="deleted" />);
+  await screen.getByRole("button", { name: "Choose another circuit" }).click();
+  await expect.element(screen.getByText("Which circuit do you want to order?")).toBeVisible();
 });
 
 it("loads suppliers independently, shows five-board prices and rejects responses from an older design", async () => {
