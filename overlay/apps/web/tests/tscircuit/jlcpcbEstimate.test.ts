@@ -36,9 +36,56 @@ describe("readJlcpcbEstimate", () => {
         { label: "Parts", total: 0.01, note: "Parts for 2 boards (2 unique)" },
         { label: "Shipping, DHL Express (DDP)", total: 27.89, note: null },
       ],
+      partial: true,
+      panelDesignsAssumed: false,
+      missingPanelFee: false,
+      unconfirmedSpecialOffer: false,
+      excludedParts: true,
       unpricedDesignators: ["J1", "U3"],
       destinationNote: "Shipping and taxes assume delivery to the United States.",
     } satisfies JlcpcbEstimate);
+  });
+
+  it("keeps a design assumption separate from an incomplete price", () => {
+    const q = quote();
+    const bare = {
+      ...q,
+      order: { quantity: 5, panelDesignsAssumed: true },
+      excluded_designators: [],
+    };
+    expect(readJlcpcbEstimate({ quote: bare })).toMatchObject({
+      panelDesignsAssumed: true,
+      partial: false,
+      total: 57.41,
+    });
+    const summary = {
+      ...q.summary,
+      partial: true,
+      missingPanelFee: true,
+      unconfirmedSpecialOffer: true,
+    };
+    expect(readJlcpcbEstimate({ quote: { order: { quantity: 5 }, summary } })).toMatchObject({
+      partial: true,
+      panelDesignsAssumed: false,
+      missingPanelFee: true,
+      unconfirmedSpecialOffer: true,
+      unpricedDesignators: [],
+    });
+  });
+
+  it("honors a partial summary even without designators and ignores non-boolean flags", () => {
+    const q = quote();
+    const read = (flags: Record<string, unknown>) =>
+      readJlcpcbEstimate({
+        quote: { ...q, excluded_designators: [], summary: { ...q.summary, ...flags } },
+      });
+    expect(read({ partial: true })?.partial).toBe(true);
+    expect(read({ excludedParts: true })).toMatchObject({ partial: true, excludedParts: true });
+    expect(read({ missingPanelFee: true })?.partial).toBe(true);
+    expect(read({ unconfirmedSpecialOffer: true })?.partial).toBe(true);
+    expect(read({ partial: "false", missingPanelFee: 1, excludedParts: "true" })?.partial).toBe(
+      false,
+    );
   });
 
   it("gives no estimate for an answer it cannot read whole, since a partial one would come out low", () => {

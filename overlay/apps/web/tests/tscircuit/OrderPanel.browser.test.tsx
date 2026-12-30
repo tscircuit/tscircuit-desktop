@@ -298,6 +298,66 @@ it("loads suppliers independently, shows five-board prices and rejects responses
     .toBeVisible();
 });
 
+it.each([
+  { assumed: true, missingFee: false, total: 57.08, label: "Estimated total" },
+  { assumed: false, missingFee: true, total: 81.58, label: "Priced subtotal" },
+])(
+  "keeps JLCPCB pricing qualifications without excluded parts ($label)",
+  async ({ assumed, missingFee, total, label }) => {
+    fixture.circuit = JSON.stringify(board.slice(0, 1));
+    fixture.storedBuild = true;
+    const props = {
+      environmentId: "test" as EnvironmentId,
+      cwd: "/panel",
+      visible: true,
+      threadRef: { environmentId: "test", threadId: "panel" } as ScopedThreadRef,
+    };
+    await using screen = await render(<OrderPanel {...props} workspaceMutationId="panel" />, {
+      router: false,
+    });
+    await vi.waitFor(() => expect(document.querySelector("iframe")).not.toBeNull());
+    const frame = document.querySelector("iframe")!;
+    using posts = vi.spyOn(frame.contentWindow!, "postMessage");
+    const send = (data: unknown) =>
+      act(() =>
+        window.dispatchEvent(new MessageEvent("message", { source: frame.contentWindow, data })),
+      );
+    await send({
+      runframe_type: "runframe_ready_to_receive",
+      runframe_capabilities: ["show_header", "active_tab", "render_events"],
+    });
+    const request = () =>
+      posts.mock.calls.find(
+        ([data]) =>
+          data.tscircuit_desktop_type === "get_order_output" && data.kind === "jlcpcb_quote",
+      )?.[0];
+    await vi.waitFor(() => expect(request()).toBeDefined());
+    await send({
+      tscircuit_desktop_type: "order_output",
+      request_id: request()!.request_id,
+      ok: true,
+      quote: {
+        order: { quantity: 5, panelDesignsAssumed: assumed },
+        excluded_designators: [],
+        summary: {
+          partial: missingFee,
+          missingPanelFee: missingFee,
+          rows: [{ label: "PCB fabrication and shipping", total }],
+          grandTotal: { total },
+        },
+      },
+    });
+    const row = screen.getByRole("button", { name: /^JLCPCB/ });
+    await vi.waitFor(() => expect(row.element().textContent).toContain(`~$${total}`));
+    expect(row.element().textContent?.includes("Partial estimate")).toBe(missingFee);
+    await row.click();
+    await expect.element(screen.getByText(label, { exact: true })).toBeVisible();
+    const note = assumed ? "One design per panel is assumed." : "The PCB panel fee is excluded.";
+    await expect.element(screen.getByText(note, { exact: true })).toBeVisible();
+    expect(screen.container.textContent).not.toContain("no JLCPCB part was found");
+  },
+);
+
 it("refreshes estimates after every completed source build and waits while the next board is routing", async () => {
   fixture.storedBuild = false;
   fixture.source = "export default () => <board width={18} height={12} />";

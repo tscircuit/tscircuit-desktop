@@ -21,6 +21,13 @@ export interface JlcpcbEstimate {
   readonly lowTotal: number;
   readonly highTotal: number;
   readonly rows: ReadonlyArray<EstimateRow>;
+  /** The price omits a cost or depends on an unconfirmed PCB offer. */
+  readonly partial: boolean;
+  /** A single design was assumed, which by itself does not make the price partial. */
+  readonly panelDesignsAssumed: boolean;
+  readonly missingPanelFee: boolean;
+  readonly unconfirmedSpecialOffer: boolean;
+  readonly excludedParts: boolean;
   /** Parts JLCPCB could not be asked for, which the total leaves out. */
   readonly unpricedDesignators: ReadonlyArray<string>;
   /** Where the shipping and taxes are worked out for. */
@@ -59,6 +66,13 @@ export function readJlcpcbEstimate(payload: OrderResponsePayload): JlcpcbEstimat
   if (boards === null || boards < 1 || total === null || rows.length === 0) return null;
   if (!rows.every((row) => row !== null)) return null;
   const excluded = Array.isArray(quote.excluded_designators) ? quote.excluded_designators : [];
+  const unpricedDesignators = excluded
+    .slice(0, MAX_DESIGNATORS)
+    .flatMap((designator) => text(designator) ?? []);
+  // Older viewers only identified incomplete prices by listing unresolved parts.
+  const excludedParts = quote.summary.excludedParts === true || unpricedDesignators.length > 0;
+  const missingPanelFee = quote.summary.missingPanelFee === true;
+  const unconfirmedSpecialOffer = quote.summary.unconfirmedSpecialOffer === true;
   return {
     boards,
     assembledBoards: amount(quote.order.assembledQuantity) ?? 0,
@@ -66,9 +80,13 @@ export function readJlcpcbEstimate(payload: OrderResponsePayload): JlcpcbEstimat
     lowTotal: amount(grandTotal.lowTotal) ?? total,
     highTotal: amount(grandTotal.highTotal) ?? total,
     rows,
-    unpricedDesignators: excluded
-      .slice(0, MAX_DESIGNATORS)
-      .flatMap((designator) => text(designator) ?? []),
+    partial:
+      quote.summary.partial === true || excludedParts || missingPanelFee || unconfirmedSpecialOffer,
+    panelDesignsAssumed: quote.order.panelDesignsAssumed === true,
+    missingPanelFee,
+    unconfirmedSpecialOffer,
+    excludedParts,
+    unpricedDesignators,
     destinationNote: text(quote.destination_note),
   };
 }
