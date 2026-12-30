@@ -670,8 +670,7 @@ function OrderPage(props: {
                                 {outcome?.status === "ready"
                                   ? describeEstimateOrder(outcome.estimate)
                                   : resolveMessage(msg("5 assembled boards"))}
-                                {outcome?.status === "ready" &&
-                                outcome.estimate.unpricedDesignators.length > 0
+                                {outcome?.status === "ready" && outcome.estimate.partial
                                   ? resolveMessage(msg(" · Partial estimate"))
                                   : ""}
                               </span>
@@ -815,7 +814,7 @@ function JlcpcbPriceDetails(props: { readonly outcome: EstimateOutcome<JlcpcbEst
           </Fragment>
         ))}
         <dt className="border-t pt-1 font-medium">
-          {unpriced.length
+          {estimate.partial
             ? resolveMessage(msg("Priced subtotal"))
             : resolveMessage(msg("Estimated total"))}
         </dt>
@@ -828,6 +827,26 @@ function JlcpcbPriceDetails(props: { readonly outcome: EstimateOutcome<JlcpcbEst
           <T>Likely between</T> {formatUsd(estimate.lowTotal)} and {formatUsd(estimate.highTotal)}.
         </p>
       )}
+      {estimate.panelDesignsAssumed ? (
+        <p className="text-muted-foreground">
+          <T>One design per panel is assumed.</T>
+        </p>
+      ) : null}
+      {estimate.missingPanelFee ? (
+        <p>
+          <T>The PCB panel fee is excluded.</T>
+        </p>
+      ) : null}
+      {estimate.unconfirmedSpecialOffer ? (
+        <p>
+          <T>Eligibility for the PCB special offer is unconfirmed.</T>
+        </p>
+      ) : null}
+      {estimate.excludedParts && unpriced.length === 0 ? (
+        <p>
+          <T>Some parts are excluded from the price.</T>
+        </p>
+      ) : null}
       {unpriced.length === 0 ? null : (
         <p>
           <T>Not in the price, because no JLCPCB part was found for them:</T> {unpriced.join(", ")}.
