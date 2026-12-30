@@ -42,6 +42,13 @@ describe("countBuildElements", () => {
 });
 
 describe("orderProjectName", () => {
+  it("uses the board name for a saved build and a standalone Circuit JSON", () => {
+    expect(orderProjectName("dist/boards/motor/circuit.json", "/project")).toBe("motor");
+    expect(orderProjectName("dist\\power\\circuit.json", "C:\\project")).toBe("power");
+    expect(orderProjectName("led.circuit.json", "/project")).toBe("led");
+    expect(orderProjectName("circuit.json", "/project")).toBe("project");
+  });
+
   it("names files after the file ordered, or the project folder when the file is just the entry", () => {
     expect(orderProjectName("boards/motor-driver.circuit.tsx", "/home/me/robot")).toBe(
       "motor-driver",

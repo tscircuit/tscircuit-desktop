@@ -5,6 +5,7 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { projectEnvironment } from "~/state/projects";
 
 import { isHashedDirectory, isHashedSourceFile } from "./builtCircuit";
+import { isCircuitJsonPath } from "./circuitSurface";
 
 /** Files RunFrame can evaluate or import, keyed by workspace-relative path. */
 export type ProjectFsMap = Record<string, string>;
@@ -76,6 +77,12 @@ export function circuitFileCandidates(fsMap: ProjectFsMap): string[] {
   return entry === null || isImportedPart(entry) ? others : [entry, ...others];
 }
 
+// The Circuit tab reads explicit results directly, even in skipped folders like dist/.
+function orderFilePath(fsMap: ProjectFsMap, relativePath: string): string | null {
+  const path = relativePath.replaceAll("\\", "/");
+  return isCircuitJsonPath(path) || Object.hasOwn(fsMap, path) ? path : null;
+}
+
 /**
  * The file the Order tab orders: the one chosen there, else the Circuit tab's,
  * else the project's only circuit. Null when it has to ask.
@@ -87,12 +94,10 @@ export function pickFileToOrder(input: {
   readonly circuitTabFile: string | undefined | null;
 }): string | null {
   const { fsMap, chosen, circuitTabFile } = input;
-  if (chosen !== null && chosen in fsMap) return chosen;
-  if (circuitTabFile !== null) {
-    return circuitTabFile !== undefined && circuitTabFile in fsMap
-      ? circuitTabFile
-      : pickEntryFile(fsMap);
-  }
+  const selected = chosen === null ? null : orderFilePath(fsMap, chosen);
+  if (selected !== null) return selected;
+  if (circuitTabFile === undefined) return pickEntryFile(fsMap);
+  if (circuitTabFile !== null) return orderFilePath(fsMap, circuitTabFile);
   const candidates = circuitFileCandidates(fsMap);
   return candidates.length === 1 ? (candidates[0] ?? null) : null;
 }

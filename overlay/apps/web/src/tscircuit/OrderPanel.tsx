@@ -25,7 +25,7 @@ import type { QuoteHistoryStore } from "./quoteHistory";
 import { expectedBuild, sourceFilesystemHash } from "./builtCircuit";
 import { useTimelineStore } from "./timelineBuilds";
 import { Cover, Notice, useBuiltCircuit } from "./CircuitPanel";
-import { circuitTabFile } from "./circuitSurface";
+import { circuitTabFile, isCircuitJsonPath } from "./circuitSurface";
 import {
   circuitPanelReducer,
   countErrors,
@@ -133,21 +133,25 @@ export default function OrderPanel(props: {
   // A build of the sources as they are now is ordered as it is, without running them again.
   // A completed preview of these exact inputs can also supply exports and estimates.
   const scope = JSON.stringify([environmentId, cwd, entryFile]);
-  const inputHash = project && entryFile ? sourceFilesystemHash(project.fsMap) : null;
+  const explicitResult = entryFile !== null && isCircuitJsonPath(entryFile);
+  const inputHash =
+    project && entryFile && !explicitResult ? sourceFilesystemHash(project.fsMap) : null;
   const previewText = useTimelineStore(
     (state) =>
       state.builds.findLast((build) => build.scope === scope && build.sourceHash === inputHash)
         ?.text ?? null,
   );
+  const build = explicitResult
+    ? { path: entryFile, sourceHash: null }
+    : entryFile && project?.hashedFiles
+      ? expectedBuild(entryFile, project.hashedFiles)
+      : null;
   const built = useBuiltCircuit({
     environmentId,
     cwd,
     visible,
     workspaceMutationId,
-    build:
-      entryFile === null || !project?.hashedFiles
-        ? null
-        : expectedBuild(entryFile, project.hashedFiles),
+    build,
   });
 
   if (!cwd || project === null || (candidates.length === 0 && entryFile === null)) {
@@ -195,26 +199,48 @@ export default function OrderPanel(props: {
       />
     );
   }
+  // A saved result is the design itself. Never substitute a timeline preview or run source.
+  const buildText =
+    built.status === "current"
+      ? (built.files.fsMap[built.files.mainComponentPath] ?? null)
+      : explicitResult
+        ? null
+        : previewText;
+  if (
+    explicitResult &&
+    built.status !== "checking" &&
+    (buildText === null || countBuildElements(buildText) === null)
+  ) {
+    return (
+      <div className="relative flex min-h-0 flex-1 flex-col bg-background" data-order-panel>
+        <Cover>
+          <Notice
+            title={resolveMessage(msg("Couldn't read the selected Circuit JSON"))}
+            description={entryFile}
+            action={
+              candidates.length > 0 ? (
+                <Button size="sm" variant="outline" onClick={() => setChoosing(true)}>
+                  <T>Choose another circuit</T>
+                </Button>
+              ) : null
+            }
+          />
+        </Cover>
+      </div>
+    );
+  }
   return (
     <OrderPage
       mode={mode}
       quoteHistory={quoteHistory}
-      sourceHash={
-        project.hashedFiles
-          ? (expectedBuild(entryFile, project.hashedFiles)?.sourceHash ?? null)
-          : null
-      }
+      sourceHash={build?.sourceHash ?? null}
       visible={visible}
       onOpenCircuithub={() => openCircuithubPane(threadRef, entryFile)}
       onOpenCircuithubEstimate={() => openCircuithubEstimatePane(threadRef, entryFile)}
       key={viewerAttempt}
       fsMap={project.fsMap}
       lookingForBuild={built.status === "checking"}
-      buildText={
-        built.status === "current"
-          ? (built.files.fsMap[built.files.mainComponentPath] ?? null)
-          : previewText
-      }
+      buildText={buildText}
       entryFile={entryFile}
       projectName={orderProjectName(entryFile, cwd)}
       truncated={project.truncated}
