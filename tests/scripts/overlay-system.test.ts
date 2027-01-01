@@ -9,7 +9,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { test } from "node:test"
-import { NOTE_PLACEHOLDER } from "../../scripts/lib/patch-files.ts"
+import { NOTE_PLACEHOLDER, patchFileName, readNote } from "../../scripts/lib/patch-files.ts"
 
 const UPSTREAM_FILE = `${["one", "two", "three", "four", "five", "six", "seven", "eight"].join("\n")}\n`
 
@@ -36,6 +36,7 @@ function createSandbox(extraUpstreamFiles: Record<string, string | Buffer> = {})
   git(upstream, "config", "uploadpack.allowAnySHA1InWant", "true")
   writeFileSync(join(upstream, "app.txt"), UPSTREAM_FILE)
   for (const [path, content] of Object.entries(extraUpstreamFiles)) {
+    mkdirSync(dirname(join(upstream, path)), { recursive: true })
     writeFileSync(join(upstream, path), content)
   }
   const commitUpstream = (message: string) => {
@@ -100,6 +101,47 @@ test("export puts new files in overlay/ and edits to upstream files in patches/"
   assert.match(patch, /^-two$/m)
   assert.match(patch, /^\+TWO$/m)
   assert.equal(existsSync(join(repo, "overlay", "app.txt")), false)
+})
+
+test("export and setup preserve files that used to share one patch name", () => {
+  const nested = "views/panel.ts"
+  const flat = "views__panel.ts"
+  const { repo, checkout, script } = createSandbox({
+    [nested]: "first\n",
+    [flat]: "second\n",
+  })
+  assert.equal(script("setup", "--no-install").status, 0)
+  writeFileSync(join(checkout, nested), "first edit\n")
+  writeFileSync(join(checkout, flat), "second edit\n")
+
+  assert.equal(script("export").status, 0)
+  for (const name of readdirSync(join(repo, "patches"))) {
+    const patch = join(repo, "patches", name)
+    writeFileSync(patch, readFileSync(patch, "utf8").replace(NOTE_PLACEHOLDER, name))
+  }
+  assert.equal(script("export", "--check").status, 0)
+  assert.equal(script("setup", "--no-install").status, 0)
+  assert.equal(readFileSync(join(checkout, nested), "utf8"), "first edit\n")
+  assert.equal(readFileSync(join(checkout, flat), "utf8"), "second edit\n")
+})
+
+test("an old patch note follows its original file when its name becomes ambiguous", () => {
+  const { repo, checkout, script } = createSandbox({
+    "views/panel.ts": "nested\n",
+    "views__panel.ts": "flat\n",
+  })
+  assert.equal(script("setup", "--no-install").status, 0)
+  writeFileSync(join(checkout, "views__panel.ts"), "flat edit\n")
+  const patches = join(repo, "patches")
+  mkdirSync(patches, { recursive: true })
+  const oldDiff = git(checkout, "diff", "--full-index", "--", "views__panel.ts")
+  writeFileSync(join(patches, "views__panel.ts.patch"), "Keep the flat view.\n\n" + oldDiff + "\n")
+
+  writeFileSync(join(checkout, "views/panel.ts"), "nested edit\n")
+  assert.equal(script("export").status, 0)
+  const note = (file: string) => readNote(readFileSync(join(patches, patchFileName(file)), "utf8"))
+  assert.equal(note("views__panel.ts"), "Keep the flat view.")
+  assert.equal(note("views/panel.ts"), NOTE_PLACEHOLDER)
 })
 
 test("export --check fails until every patch says why it exists", () => {

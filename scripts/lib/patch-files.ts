@@ -11,13 +11,24 @@ export const NOTE_PLACEHOLDER = "TODO: say why tscircuit desktop changes this fi
 
 const DIFF_START = /^diff --git /m
 
-/** `apps/web/src/a.ts` → `apps__web__src__a.ts.patch` */
-export const patchFileName = (upstreamPath: string): string =>
-  `${upstreamPath.replaceAll("/", "__")}.patch`
+export const legacyPatchFileName = (path: string): string =>
+  path.replaceAll("/", "__") + ".patch"
 
-/** Inverse of `patchFileName`. */
-export const upstreamPathOf = (fileName: string): string =>
-  fileName.replace(/\.patch$/, "").replaceAll("__", "/")
+/**
+ * An underscore before another underscore or a slash could start a false
+ * separator. Escape it and the escape marker, leaving names like
+ * apps__web__src__routes___chat.tsx.patch unchanged.
+ */
+export function patchFileName(upstreamPath: string): string {
+  const escaped = upstreamPath.replaceAll("%", "%25").replace(/_(?=[_/])/g, "%5F")
+  return legacyPatchFileName(escaped)
+}
+
+/** Decode the separators before restoring literal underscores and percents. */
+export function upstreamPathOf(fileName: string): string {
+  const path = fileName.replace(/\.patch$/, "").replaceAll("__", "/")
+  return path.replaceAll("%5F", "_").replaceAll("%25", "%")
+}
 
 /** The human note above the diff, without surrounding blank lines. */
 export function readNote(patchText: string): string {
